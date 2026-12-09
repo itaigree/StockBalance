@@ -18,7 +18,7 @@ interface Cat {
   weights: Map<string, number>;
   /** Current value (USD) of each target ticker. */
   values: Map<string, number>;
-  /** Groups of stocks balanced as one: see docs/DESIGN.md, "Stock groups". */
+  /** Groups of stocks balanced as one: see docs/CALCULATION.md, "Stock groups". */
   groups: Map<string, Group>;
   /** Group name of each target ticker that is in a group. */
   groupOf: Map<string, string>;
@@ -38,7 +38,7 @@ interface Group {
 /** Per category: ticker → dollars (ideal buys) or ticker → shares (rounded buys). */
 type PerCat = Map<string, number>[];
 
-/** Compute what to buy. See docs/DESIGN.md, "The allocation algorithm". */
+/** Compute what to buy. See docs/CALCULATION.md, "The allocation algorithm". */
 export function planPurchase(input: PlanInput): PlanResult {
   const { categories, prices, usdIls, fxFeePercent, budgetsIls, options } = input;
   const errors: string[] = [];
@@ -507,7 +507,7 @@ export function balanceObjective(input: PlanInput, buys: Record<string, Record<s
     if (tsum <= 0) continue;
     const v = valueCategory(c, input.prices);
     const total = v.investedUsd + (input.budgetsIls[c.id] ?? 0) / rate;
-    // A group of stocks counts as one (see docs/DESIGN.md, "Stock groups").
+    // A group of stocks counts as one (see docs/CALCULATION.md, "Stock groups").
     const units = new Map<string, { w: number; value: number }>();
     for (const t of targets) {
       const key = t.group ? `group:${t.group}` : t.ticker;

@@ -49,7 +49,7 @@ export interface PlanOptions {
   /**
    * How a category's money is spread over its stocks: 'balance' (default) raises all the stocks
    * below target together; 'fewest' fills the one furthest below target first, then the next, so
-   * fewer different stocks are bought. See docs/DESIGN.md, "Fewest orders".
+   * fewer different stocks are bought. See docs/CALCULATION.md, "Fewest orders".
    */
   strategy?: BuyStrategy;
 }

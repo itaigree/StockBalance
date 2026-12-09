@@ -70,7 +70,7 @@ the price services.
 - Static site with no backend: React, TypeScript and Vite, built and published to GitHub Pages on
   every push to `main`. Data lives in the browser's storage.
 - No screen may scroll sideways on a 390px-wide phone (checked by the browser tests).
-- The calculation is documented in `docs/DESIGN.md`. That file describes the maths, not the look.
+- The calculation is documented in `docs/CALCULATION.md`.
 
 ## Brand Commitments
 
@@ -84,7 +84,7 @@ the price services.
 
 - Sample data (`src/data/sample.ts`): three categories (Pension, Kids, Investments) with overlapping
   stocks, demo prices and an exchange rate, so every screen can be tried.
-- The README and `docs/DESIGN.md` explain the features and the calculation.
+- The README and `docs/CALCULATION.md` explain the features and the calculation.
 - There are no testimonials, user numbers, screenshots or performance figures. Do not invent any,
   and do not claim returns or anything that sounds like investment advice.
 

@@ -90,7 +90,7 @@ The free plan allows 100,000 requests a day; refreshing prices uses one per stoc
 
 ## How the calculation works
 
-See [docs/DESIGN.md](docs/DESIGN.md) for the details. In short:
+See [docs/CALCULATION.md](docs/CALCULATION.md) for the details. In short:
 
 1. Each category gets its budget (₪ → $ at the current rate, minus the conversion fee if you set
    one).

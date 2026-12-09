@@ -3,7 +3,7 @@ import { fmtIls, fmtPercent } from '../lib/format';
 import { apportion } from './apportion';
 import type { SplitResult } from './types';
 
-/** Split a total ILS amount between categories by their contribution rules. See docs/DESIGN.md. */
+/** Split a total ILS amount between categories by their contribution rules. See docs/CALCULATION.md. */
 export function splitContribution(
   totalIls: number,
   categories: Pick<Category, 'id' | 'name' | 'contribution'>[],

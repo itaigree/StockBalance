@@ -1,5 +1,5 @@
 /**
- * Ratio water-filling (see docs/DESIGN.md, step 1).
+ * Ratio water-filling (see docs/CALCULATION.md, step 1).
  *
  * Spends `budget` over positions with current values `values` and target fractions `weights`, so
  * that every position that receives money ends at the same ratio value / weight (the "level"), and
@@ -49,7 +49,7 @@ export function waterfill(values: number[], weights: number[], budget: number, m
 }
 
 /**
- * "Fewest orders" filling (see docs/DESIGN.md): the position furthest below its target value gets
+ * "Fewest orders" filling (see docs/CALCULATION.md): the position furthest below its target value gets
  * money first, up to its target, then the next one, until the budget runs out. Positions at or
  * above target get nothing; ties go to the earlier position. Positions can share a cap (`shared.of[i]`
  * is an index into `shared.caps`, e.g. a group of stocks that together may only fill its own gap):

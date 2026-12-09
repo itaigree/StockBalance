@@ -33,7 +33,7 @@ export function yahooChartUrl(symbol: string, proxyUrl = ''): string {
 }
 
 /**
- * Fetch current USD prices. Provider order per settings.priceProvider (see docs/DESIGN.md):
+ * Fetch current USD prices. Provider order per settings.priceProvider (see docs/CALCULATION.md):
  * 'auto' = Yahoo via local proxy, then Finnhub (if a key is set) for the tickers still missing;
  * 'yahoo' / 'finnhub' = only that one; 'manual' = fetch nothing (every ticker is a failure with a
  * "manual prices" reason). Never throws; per-ticker failures go to `failures`. Requests run with

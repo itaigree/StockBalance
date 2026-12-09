@@ -74,6 +74,14 @@ export function categoriesKey(categories: Category[]): string {
 export interface InvestDraft {
   inputs: InvestInputs;
   saved: SavedPlan;
+  /** Orders the user marked as placed in the broker (`ticker@shares`; missing in older drafts). */
+  placed?: string[];
+}
+
+/** Remember which orders are placed, in the draft that is already saved (if any). */
+export function savePlaced(placed: string[], storage: Storage | null = safeStorage()): void {
+  const draft = loadDraft(storage);
+  if (draft) saveDraft({ ...draft, placed }, storage);
 }
 
 /**

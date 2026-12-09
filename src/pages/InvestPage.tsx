@@ -3,7 +3,7 @@ import type { BuyStrategy, Category } from '../types';
 import { planPurchase, splitContribution, transactionFromPlan, type PlanOptions } from '../engine';
 import { priceMap, useApp } from '../state/AppState';
 import { navigateTo } from '../lib/router';
-import { fmtAgo, fmtDateTime, fmtIls, fmtRate, fmtUsd, isZeroMoney } from '../lib/format';
+import { fmtAgo, fmtDateTime, fmtIls, fmtOrderShares, fmtRate, fmtUsd, isZeroMoney } from '../lib/format';
 import { newId } from '../lib/ids';
 import {
   categoriesKey,
@@ -12,14 +12,15 @@ import {
   planStillFits,
   purchasesKey,
   saveDraft,
+  savePlaced,
   usableDraft,
   type InvestInputs,
   type SavedPlan,
 } from '../lib/investDraft';
-import { describeRule } from '../lib/rules';
+import { shortRule } from '../lib/rules';
 import { MarketBar } from '../components/MarketBar';
 import { NumberField } from '../components/NumberField';
-import { PlanResultView } from '../components/PlanResultView';
+import { CategoryDetails, Chevron, ReceiptOrders } from '../components/PlanResultView';
 import { RecordPurchaseModal } from '../components/RecordPurchaseModal';
 import { BuyStrategyChoice } from '../components/BuyStrategyChoice';
 import { UndoModal } from '../components/AllPurchases';
@@ -48,6 +49,8 @@ export function InvestPage() {
   /** Stocks unticked in the orders list: skipped this time, their money goes to the other stocks. */
   const [excluded, setExcluded] = useState<string[]>(restored?.excluded ?? []);
   const [strategy, setStrategy] = useState<BuyStrategy>(restored?.strategy ?? settings.buyStrategy);
+  /** Orders marked as placed in the broker (`orderKey`); kept with the saved plan, not an input. */
+  const [placed, setPlaced] = useState<string[]>(draft?.placed ?? []);
   /**
    * The restored plan, shown instead of recalculating until the user changes something — only if
    * the categories are still as they were when it was made.
@@ -75,6 +78,7 @@ export function InvestPage() {
     setOverrides({});
     setRestId(null);
     setExcluded([]);
+    setPlaced([]);
     setRecording(null);
     forgetAmountText();
     clearDraft();
@@ -130,12 +134,23 @@ export function InvestPage() {
 
   const usdIls = rateOverride ?? data.fx?.usdIls ?? null;
   const split = useMemo(() => splitContribution(total ?? 0, categories), [total, categories]);
+  const rest = restId !== null && categories.some((c) => c.id === restId) ? restId : null;
+  // A typed amount comes out of the total first; the categories still on their rules share what is
+  // left by those rules, so "whatever is left" really gets what is left. (With a category taking "all
+  // the rest", that one absorbs the difference instead.)
+  const typedIls = categories.reduce((s, c) => (c.id in overrides ? s + (overrides[c.id] ?? 0) : s), 0);
+  const ruleSplit =
+    rest === null && categories.some((c) => c.id in overrides)
+      ? splitContribution(
+          Math.max(0, (total ?? 0) - typedIls),
+          categories.filter((c) => !(c.id in overrides)),
+        )
+      : split;
   const newMoney: Record<string, number> = {};
   const budgets: Record<string, number> = {};
   for (const c of categories) {
-    newMoney[c.id] = c.id in overrides ? (overrides[c.id] ?? 0) : (split.amounts[c.id] ?? 0);
+    newMoney[c.id] = c.id in overrides ? (overrides[c.id] ?? 0) : (ruleSplit.amounts[c.id] ?? 0);
   }
-  const rest = restId !== null && categories.some((c) => c.id === restId) ? restId : null;
   if (rest !== null) {
     const others = categories.reduce((s, c) => (c.id === rest ? s : s + newMoney[c.id]), 0);
     newMoney[rest] = Math.max(0, Math.round(((total ?? 0) - others) * 100) / 100);
@@ -176,6 +191,8 @@ export function InvestPage() {
     (feePercent === null || feePercent >= 0);
   const negativeAmount = (total ?? 0) < 0 || Object.values(overrides).some((v) => v !== null && v < 0);
   const amountsValid = !unreadableAmount && !negativeAmount;
+  /** The categories' amounts, as typed, don't add up to the total: there is nothing honest to plan. */
+  const mismatch = edited && total !== null && !unreadableAmount && Math.abs(sumNew - total) >= 0.01;
 
   const prices = useMemo(() => priceMap(data.prices), [data.prices]);
   // Planning takes a few milliseconds, so it simply runs on every change.
@@ -196,7 +213,7 @@ export function InvestPage() {
       : null;
   // No plan (not even the restored one) while a number can't be read.
   const shown: SavedPlan | null =
-    unreadableShown.length > 0
+    unreadableShown.length > 0 || mismatch
       ? null
       : (frozen ??
         (livePlan && usdIls !== null
@@ -209,7 +226,7 @@ export function InvestPage() {
   const planKey = livePlan && shown ? JSON.stringify({ ...shown, savedAt: '' }) : '';
   /** The total of the plan saved last (null when it was made from the categories' amounts alone). */
   const savedTotal = useRef<number | null>(restored?.total ?? null);
-  const inputsOk = optionsValid && amountsValid;
+  const inputsOk = optionsValid && amountsValid && !mismatch;
   useEffect(() => {
     if (frozen) return;
     // Emptying the total of the saved plan forgets it; an amount being corrected (unreadable or below
@@ -230,6 +247,7 @@ export function InvestPage() {
     savedTotal.current = total;
     saveDraft({
       inputs,
+      placed,
       saved: {
         ...shown,
         savedAt: new Date().toISOString(),
@@ -240,6 +258,15 @@ export function InvestPage() {
     });
     // `inputs`, `shown`, the categories and the purchases are fully described by these keys.
   }, [frozen, started, inputsOk, inputsKey, planKey, latestTxId, unreadable]);
+  // Placed orders change nothing in the plan: they are only added to the draft already saved.
+  const firstPlaced = useRef(true);
+  useEffect(() => {
+    if (firstPlaced.current) {
+      firstPlaced.current = false;
+      return;
+    }
+    savePlaced(placed);
+  }, [placed]);
 
   const afterRecording = (kind: 'purchase' | 'cash', txId: string) => {
     setRecording(null);
@@ -252,6 +279,7 @@ export function InvestPage() {
     setOverrides({});
     setRestId(null);
     setExcluded([]);
+    setPlaced([]);
     window.scrollTo?.(0, 0);
   };
 
@@ -286,34 +314,112 @@ export function InvestPage() {
     maxTickers !== settings.maxTickersPerPurchase ||
     (feePercent ?? 0) !== settings.fxFeePercent ||
     strategy !== settings.buyStrategy;
+  /** The options that differ from the defaults in Settings, for the folded Options line. */
+  const changedOptions = [
+    strategy !== settings.buyStrategy && (strategy === 'fewest' ? 'Fewest orders' : 'Balance all stocks'),
+    wholeShares !== settings.wholeShares && (wholeShares ? 'whole shares' : 'fractional shares'),
+    (minOrder ?? 0) !== settings.minOrderUsd && (minOrder ? `orders of at least ${fmtUsd(minOrder, true)}` : 'no minimum order'),
+    maxTickers !== settings.maxTickersPerPurchase &&
+      (maxTickers ? `at most ${maxTickers} different stock${maxTickers === 1 ? '' : 's'}` : 'any number of stocks'),
+    (feePercent ?? 0) !== settings.fxFeePercent && `${feePercent ?? 0}% conversion fee`,
+    rateOverride !== null && usdIls !== null && `rate ${fmtRate(usdIls)}`,
+  ].filter((x): x is string => typeof x === 'string');
+
+  const toInvest = Object.values(budgets).reduce((a, b) => a + b, 0);
+  const resetToRules = () => {
+    setOverrides({});
+    setRestId(null);
+    forgetAmountText();
+  };
+  const canRecord = !!plan && !!shown && plan.errors.length === 0 && plan.orders.length > 0;
+  const recordedOrders = recordedTx?.orders ?? [];
+  const recordedCash = recordedTx
+    ? data.categories.filter((c) => recordedTx.cash.some((x) => x.categoryId === c.id) && !isZeroMoney(c.cashIls))
+    : [];
+
+  // Why there is nothing to buy yet, shown where the orders would be.
+  const blockers: React.ReactNode[] = [];
+  if (unreadableShown.length > 0) {
+    blockers.push(
+      <div key="unreadable" className="banner warn receipt-note" role="alert">
+        Some numbers can't be read{unreadableOption ? ' (see the Options)' : ''}. Use digits and a dot for decimals, e.g. 2.5,
+        to see what to buy.
+      </div>,
+    );
+  } else if (negativeAmount) {
+    blockers.push(
+      <div key="negative" className="banner warn receipt-note" role="alert">
+        An amount is below 0. Enter 0 or more to see what to buy.
+      </div>,
+    );
+  } else if (mismatch && total !== null) {
+    blockers.push(
+      <div key="mismatch" className="banner warn receipt-note" role="alert">
+        {sumNew < total
+          ? `${fmtIls(total - sumNew)} of the ${fmtIls(total)} isn't assigned to any category.`
+          : `The amounts add up to ${fmtIls(sumNew)}, which is more than the ${fmtIls(total)} you entered.`}{' '}
+        Change a category's amount, or the amount to invest, to see what to buy.
+        {sumNew > 0 && (
+          <div className="row">
+            <button
+              type="button"
+              className="small"
+              onClick={() => {
+                // Keep every category's amount as it is now (a new total would split the rules anew).
+                setOverrides(Object.fromEntries(categories.filter((c) => c.id !== rest).map((c) => [c.id, newMoney[c.id]])));
+                setTotal(Math.round(sumNew * 100) / 100);
+              }}
+            >
+              Make the amount {fmtIls(sumNew)}
+            </button>
+          </div>
+        )}
+      </div>,
+    );
+  } else if (started && !optionsValid) {
+    blockers.push(
+      <div key="options" className="banner warn receipt-note" role="alert">
+        Check the Options: the minimum order and the fee must be 0 or more, and max different stocks a whole number.
+      </div>,
+    );
+  }
+  if (started && (usdIls === null || !(usdIls > 0))) blockers.push(<MissingRate key="rate" />);
+  if (started && missingPrices.length > 0) blockers.push(<MissingPrices key="prices" tickers={missingPrices} />);
 
   return (
-    <>
-      <div className="page-header">
-        <div>
-          <h1>Invest</h1>
-          <p className="muted">Enter the money you have, and see exactly what to buy to keep every category balanced.</p>
-        </div>
-      </div>
-
-      <MarketBar />
+    <div className="invest-page">
+      <h1>Invest</h1>
 
       {recorded && recordedTx && (
-        <div className="banner info" role="status">
-          {recorded.kind === 'purchase'
-            ? "Purchase recorded. Your holdings and cash were updated; it's listed on each category's page."
-            : "Saved. The money was added to each category's cash and will be included next time."}{' '}
-          <button type="button" className="link-button" onClick={() => setUndoing(true)}>
-            Undo
-          </button>
-          {' · '}
-          {backedUp ? (
-            'Backed up.'
+        <div className="banner success recap" role="status">
+          {recorded.kind === 'purchase' ? (
+            <>
+              <strong>Purchase recorded:</strong>{' '}
+              {recordedOrders.map((o) => `${fmtOrderShares(o.shares)} ${o.ticker}`).join(', ')} for{' '}
+              {fmtUsd(recordedOrders.reduce((s, o) => s + o.shares * o.priceUsd, 0))}. Your holdings and cash were
+              updated; it's listed on each category's page.
+            </>
           ) : (
-            <button type="button" className="link-button" onClick={async () => setBackedUp(await backup.backUp())}>
-              Back up now
-            </button>
+            "Saved. The money was added to each category's cash and will be included next time."
           )}
+          {recordedCash.length > 0 && (
+            <div>
+              Cash for next time: {recordedCash.map((c) => `${c.name} ${fmtIls(c.cashIls)}`).join(' · ')}
+            </div>
+          )}
+          <div className="recap-actions">
+            <button type="button" className="link-button" onClick={() => setUndoing(true)}>
+              Undo
+            </button>
+            {' · '}
+            {backedUp ? (
+              'Backed up.'
+            ) : (
+              <button type="button" className="link-button" onClick={async () => setBackedUp(await backup.backUp())}>
+                Back up now
+              </button>
+            )}
+          </div>
           {backup.error && <div className="error-text">{backup.error}</div>}
         </div>
       )}
@@ -330,142 +436,137 @@ export function InvestPage() {
         />
       )}
 
-      <section className="card" aria-labelledby="amount-title">
-        <label className="field amount-field">
-          <h2 id="amount-title">How much money do you have to invest now?</h2>
-          <NumberField
-            className="big"
-            value={total}
-            onChange={(v) => {
-              setTotal(v);
-              setRecorded(null);
-            }}
-            prefix="₪"
-            placeholder="10,000"
-            aria-label="Amount to invest in ILS"
-            autoFocus
-            onValidityChange={trackReadable('total')}
-          />
-          {unreadable.has('total') && <span className="error-text">{UNREADABLE}</span>}
-        </label>
-      </section>
-
-      <section className="card" aria-labelledby="split-title">
-        <div className="card-header">
-          <h2 id="split-title">Split between categories</h2>
-          {edited && (
-            <button
-              type="button"
-              className="secondary small"
-              onClick={() => {
-                setOverrides({});
-                setRestId(null);
-                forgetAmountText();
+      <div className="card receipt">
+        <section className="receipt-section" aria-labelledby="money-title">
+          <div className="receipt-head-row">
+            <h2 id="money-title" className="receipt-head">
+              Money in
+            </h2>
+            {edited && (
+              <button type="button" className="link-button" onClick={resetToRules}>
+                Reset to rules
+              </button>
+            )}
+          </div>
+          <label className="receipt-line amount-line">
+            <span className="line-name">Amount to invest</span>
+            <NumberField
+              className="big"
+              value={total}
+              onChange={(v) => {
+                setTotal(v);
+                setRecorded(null);
               }}
-            >
-              Reset to rules
-            </button>
-          )}
-        </div>
-        <div className="table-wrap">
-          <table className="split-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th className="num">New money</th>
-                {hasCash && <th className="num hide-sm">Cash from before</th>}
-                <th className="num">To invest now</th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories.map((c) => (
-                <SplitRow
-                  key={c.id}
-                  category={c}
-                  amount={newMoney[c.id]}
-                  overridden={c.id in overrides}
-                  isRest={c.id === rest}
-                  showCash={hasCash}
-                  useCash={useCash}
-                  budget={budgets[c.id]}
-                  onChange={(v) => setOverrides((o) => ({ ...o, [c.id]: v }))}
-                  onValidityChange={trackReadable(`amount:${c.id}`)}
-                  unreadable={unreadable.has(`amount:${c.id}`)}
-                  onToggleRest={() => {
-                    if (c.id === rest) {
-                      // Keep the amount it had, as a normal typed amount.
-                      setOverrides((o) => ({ ...o, [c.id]: newMoney[c.id] }));
-                      setRestId(null);
-                    } else {
-                      setOverrides((o) => {
-                        const next = { ...o };
-                        delete next[c.id];
-                        return next;
-                      });
-                      setRestId(c.id);
-                    }
-                  }}
-                />
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td>Total</td>
-                <td className="num">{fmtIls(sumNew)}</td>
-                {hasCash && <td className="num hide-sm">{useCash ? fmtIls(categories.reduce((s, c) => s + c.cashIls, 0)) : '—'}</td>}
-                <td className="num">{fmtIls(Object.values(budgets).reduce((a, b) => a + b, 0))}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        {hasCash && (
-          <label className="checkbox">
-            <input type="checkbox" checked={useCash} onChange={(e) => setUseCash(e.target.checked)} />
-            Include cash left over (or overspent) from earlier purchases
+              prefix="₪"
+              aria-label="Amount to invest in ILS"
+              autoFocus
+              onValidityChange={trackReadable('total')}
+            />
           </label>
-        )}
-        {!edited && split.warnings.length > 0 && (
-          <div className="banner warn">
-            {split.warnings.map((w) => (
-              <div key={w}>{w}</div>
-            ))}
+          {unreadable.has('total') && <div className="error-text line-error">{UNREADABLE}</div>}
+          {categories.map((c) => (
+            <CategoryLine
+              key={c.id}
+              category={c}
+              amount={newMoney[c.id]}
+              overridden={c.id in overrides}
+              isRest={c.id === rest}
+              useCash={useCash}
+              onChange={(v) => setOverrides((o) => ({ ...o, [c.id]: v }))}
+              onValidityChange={trackReadable(`amount:${c.id}`)}
+              unreadable={unreadable.has(`amount:${c.id}`)}
+              onToggleRest={() => {
+                if (c.id === rest) {
+                  // Keep the amount it had, as a normal typed amount.
+                  setOverrides((o) => ({ ...o, [c.id]: newMoney[c.id] }));
+                  setRestId(null);
+                } else {
+                  setOverrides((o) => {
+                    const next = { ...o };
+                    delete next[c.id];
+                    return next;
+                  });
+                  setRestId(c.id);
+                }
+              }}
+            />
+          ))}
+          {hasCash && (
+            <label className="checkbox receipt-check">
+              <input type="checkbox" checked={useCash} onChange={(e) => setUseCash(e.target.checked)} />
+              Include cash left over (or overspent) from earlier purchases
+            </label>
+          )}
+          {!edited && split.warnings.length > 0 && (
+            <div className="banner warn receipt-note">
+              {split.warnings.map((w) => (
+                <div key={w}>{w}</div>
+              ))}
+            </div>
+          )}
+          <div className="receipt-subtotal">
+            <span>To invest</span>
+            <span className="num">{fmtIls(toInvest)}</span>
+          </div>
+        </section>
+
+        {blockers}
+        {blockers.length === 0 && !started && (
+          <div className="receipt-section receipt-empty">
+            <p>Enter an amount to see what to buy.</p>
+            {useCash && categories.some((c) => c.cashIls > 0 && !isZeroMoney(c.cashIls)) && (
+              <p className="muted">To invest only the cash left from earlier purchases, enter 0.</p>
+            )}
           </div>
         )}
-        {edited && total !== null && !unreadableAmount && Math.abs(sumNew - total) >= 0.01 && (
-          <div className="banner warn">
-            {sumNew < total
-              ? `${fmtIls(total - sumNew)} of the ${fmtIls(total)} isn't assigned to any category.`
-              : `The amounts add up to ${fmtIls(sumNew)}, which is more than the ${fmtIls(total)} you entered.`}
+        {frozen && shown && (
+          <div className="banner info receipt-note" role="status">
+            This is the plan you made {fmtAgo(frozen.savedAt)} ({fmtDateTime(frozen.savedAt)}), with the prices from then.
+            If you already bought, press "I made a purchase" below.{' '}
+            <button type="button" className="link-button" onClick={() => setFrozen(null)}>
+              Recalculate with today's prices
+            </button>
           </div>
         )}
-      </section>
+        {plan && shown && (
+          <ReceiptOrders
+            plan={plan}
+            categories={categories}
+            usdIls={shown.usdIls}
+            fxFeePercent={shown.fxFeePercent}
+            onKeepCash={Object.values(shown.newMoneyIls).some((v) => v > 0) ? keepAsCash : undefined}
+            excluded={excluded}
+            onSkip={(t) => setExcluded((xs) => (xs.includes(t) ? xs : [...xs, t].sort()))}
+            onUnskip={(t) => setExcluded((xs) => xs.filter((x) => x !== t))}
+            placed={placed}
+            onTogglePlaced={(k) => setPlaced((ps) => (ps.includes(k) ? ps.filter((p) => p !== k) : [...ps, k]))}
+          />
+        )}
+      </div>
+
+      {canRecord && (
+        <button type="button" className="record-button" onClick={() => setRecording(shown)}>
+          I made a purchase
+        </button>
+      )}
+
+      <MarketBar />
 
       <details className="card options">
         <summary>
           <h2>Options</h2>
-          <span className="muted small-text">
-            {strategy === 'fewest' ? 'Fewest orders' : 'Balance all stocks'} · {wholeShares ? 'whole shares' : 'fractional shares'} ·{' '}
-            {minOrder ? `orders of at least ${fmtUsd(minOrder, true)}` : 'no minimum order'} ·{' '}
-            {maxTickers ? `at most ${maxTickers} different stock${maxTickers === 1 ? '' : 's'}` : 'any number of stocks'} · rate{' '}
-            {usdIls ? fmtRate(usdIls) : '—'}
-            {feePercent ? ` + ${feePercent}% fee` : ''}
-          </span>
+          <span className="options-summary">{changedOptions.length > 0 ? `This round: ${changedOptions.join(' · ')}` : 'As in Settings'}</span>
+          <Chevron />
         </summary>
         <BuyStrategyChoice name="strategy" value={strategy} onChange={setStrategy} />
         <div className="options-grid">
-          <label className="checkbox">
+          <label className="checkbox options-whole">
             <input type="checkbox" checked={wholeShares} onChange={(e) => setWholeShares(e.target.checked)} />
             My broker only sells whole shares
           </label>
           <label className="field">
             Minimum order
-            <NumberField
-              value={minOrder}
-              onChange={setMinOrder}
-              prefix="$"
-              placeholder="0"
-              onValidityChange={trackReadable('minOrder')}
-            />
+            <NumberField value={minOrder} onChange={setMinOrder} prefix="$" placeholder="0" onValidityChange={trackReadable('minOrder')} />
             <span className="hint">Skip a stock if less than this would be bought this time.</span>
             {minOrder !== null && minOrder < 0 && <span className="error-text">0 or more (or empty).</span>}
             {unreadable.has('minOrder') && <span className="error-text">{UNREADABLE}</span>}
@@ -539,58 +640,7 @@ export function InvestPage() {
         )}
       </details>
 
-      {started && (usdIls === null || !(usdIls > 0)) && <MissingRate />}
-      {started && missingPrices.length > 0 && <MissingPrices tickers={missingPrices} />}
-      {unreadableShown.length > 0 ? (
-        <div className="banner warn" role="alert">
-          Some numbers can't be read{unreadableOption ? ' (see the Options)' : ''}. Use digits and a dot for decimals, e.g.
-          2.5, to see what to buy.
-        </div>
-      ) : (
-        <>
-          {negativeAmount && (
-            <div className="banner warn" role="alert">
-              An amount is below 0. Enter 0 or more to see what to buy.
-            </div>
-          )}
-          {started && amountsValid && !optionsValid && (
-            <div className="banner warn" role="alert">
-              Check the Options: the minimum order and the fee must be 0 or more, and max different stocks a whole number.
-            </div>
-          )}
-        </>
-      )}
-
-      {!started && !unreadableAmount && !negativeAmount && (
-        <>
-          <p className="muted center">Enter an amount to see what to buy.</p>
-          {useCash && categories.some((c) => c.cashIls > 0 && !isZeroMoney(c.cashIls)) && (
-            <p className="muted center small-text">To invest only the cash left from earlier purchases, enter 0.</p>
-          )}
-        </>
-      )}
-
-      {frozen && shown && (
-        <div className="banner info" role="status">
-          This is the plan you made {fmtAgo(frozen.savedAt)} ({fmtDateTime(frozen.savedAt)}), with the prices from then. If
-          you already bought, press "I made a purchase" below.{' '}
-          <button type="button" className="link-button" onClick={() => setFrozen(null)}>
-            Recalculate with today's prices
-          </button>
-        </div>
-      )}
-
-      {plan && shown && (
-        <PlanResultView
-          plan={plan}
-          categories={categories}
-          wholeShares={wholeShares}
-          onRecord={() => setRecording(shown)}
-          onKeepCash={Object.values(shown.newMoneyIls).some((v) => v > 0) ? keepAsCash : undefined}
-          excluded={excluded}
-          onToggleExclude={(t) => setExcluded((xs) => (xs.includes(t) ? xs.filter((x) => x !== t) : [...xs, t].sort()))}
-        />
-      )}
+      {plan && shown && <CategoryDetails plan={plan} categories={categories} wholeShares={wholeShares} />}
 
       {recording && (
         <RecordPurchaseModal
@@ -602,18 +652,17 @@ export function InvestPage() {
           onRecorded={(txId) => afterRecording('purchase', txId)}
         />
       )}
-    </>
+    </div>
   );
 }
 
-function SplitRow({
+/** One category's line in "Money in": its amount for this round, its rule and any cash from before. */
+function CategoryLine({
   category,
   amount,
   overridden,
   isRest,
-  showCash,
   useCash,
-  budget,
   onChange,
   onValidityChange,
   unreadable,
@@ -623,64 +672,75 @@ function SplitRow({
   amount: number;
   overridden: boolean;
   isRest: boolean;
-  showCash: boolean;
   useCash: boolean;
-  budget: number;
   onChange: (v: number | null) => void;
   onValidityChange: (valid: boolean) => void;
   unreadable: boolean;
   onToggleRest: () => void;
 }) {
+  const cash = category.cashIls;
+  // The amount and the words after it: the amount never breaks across lines, the words may.
+  const cashNote: [string, string] | null = isZeroMoney(cash)
+    ? null
+    : cash > 0
+      ? useCash
+        ? [`+${fmtIls(cash)}`, ' cash from before']
+        : [fmtIls(cash), ' cash from before, not used']
+      : useCash
+        ? [`−${fmtIls(-cash)}`, ' overspent before']
+        : [fmtIls(-cash), ' overspent before, not counted'];
   return (
-    <tr>
-      <td>
+    <div className="receipt-line category-line">
+      <div className="line-name">
         <div className="row nowrap">
           <span className="dot" style={{ background: category.color }} />
           <strong>{category.name}</strong>
           {overridden && !isRest && <span className="badge">edited</span>}
-          {isRest && <span className="badge good">all the rest</span>}
         </div>
-        <div className="muted small-text hide-sm">{describeRule(category.contribution)}</div>
-      </td>
-      <td className="num">
-        <div className="amount-cell">
-          {isRest ? (
-            <span className="rest-amount" aria-label={`New money for ${category.name}`}>
-              {fmtIls(amount)}
-            </span>
-          ) : (
-            <NumberField
-              // While the typed amount can't be read it stays as typed (not replaced by the 0 it counts as).
-              value={unreadable ? null : amount}
-              onChange={onChange}
-              prefix="₪"
-              aria-label={`New money for ${category.name}`}
-              onValidityChange={onValidityChange}
-            />
+        <div className="line-note">
+          {shortRule(category.contribution)}
+          {cashNote && (
+            <>
+              {' · '}
+              <span className={`cash-note${cash < 0 && useCash ? ' bad-text' : ''}`}>
+                <span className="nowrap">{cashNote[0]}</span>
+                {cashNote[1]}
+              </span>
+            </>
           )}
+        </div>
+      </div>
+      <div className="amount-cell">
+        {isRest ? (
+          <span className="rest-amount" aria-label={`New money for ${category.name}`}>
+            {fmtIls(amount)}
+          </span>
+        ) : (
+          <NumberField
+            // While the typed amount can't be read it stays as typed (not replaced by the 0 it counts as).
+            value={unreadable ? null : amount}
+            onChange={onChange}
+            prefix="₪"
+            aria-label={`New money for ${category.name}`}
+            onValidityChange={onValidityChange}
+          />
+        )}
+        {(isRest || category.contribution.kind !== 'remainder') && (
           <button
             type="button"
-            className={`small ${isRest ? '' : 'secondary'}`}
+            className="rest-toggle"
             aria-pressed={isRest}
-            title={isRest ? 'Stop giving this category the rest' : 'Give this category whatever is left of the total'}
             aria-label={`All the rest to ${category.name}`}
+            title={isRest ? 'Stop giving this category the rest' : 'Give this category whatever is left of the amount'}
             onClick={onToggleRest}
           >
-            The rest
+            {isRest ? 'gets the rest' : 'the rest'}
           </button>
-        </div>
-        {amount < 0 && <div className="error-text">0 or more.</div>}
-        {unreadable && !isRest && <div className="error-text">{UNREADABLE}</div>}
-      </td>
-      {showCash && (
-        <td className={`num hide-sm${category.cashIls < 0 && !isZeroMoney(category.cashIls) ? ' bad-text' : ''}`}>
-          {isZeroMoney(category.cashIls) ? '—' : useCash ? fmtIls(category.cashIls) : <span className="muted">not used</span>}
-        </td>
-      )}
-      <td className="num">
-        <strong>{fmtIls(budget)}</strong>
-      </td>
-    </tr>
+        )}
+      </div>
+      {amount < 0 && <div className="error-text line-error">0 or more.</div>}
+      {unreadable && !isRest && <div className="error-text line-error">{UNREADABLE}</div>}
+    </div>
   );
 }
 
@@ -691,7 +751,7 @@ function MissingRate() {
   const [rate, setRate] = useState<number | null>(null);
   return (
     <section className="banner error" role="alert">
-      <strong>The USD/ILS exchange rate is missing.</strong> Refresh prices above, or type it in:{' '}
+      <strong>The USD/ILS exchange rate is missing.</strong> Refresh prices below, or type it in:{' '}
       <form
         className="inline-form"
         onSubmit={(e) => {
@@ -711,7 +771,7 @@ function MissingRate() {
 function MissingPrices({ tickers }: { tickers: string[] }) {
   return (
     <section className="banner error" role="alert">
-      <strong>Some prices are missing.</strong> Refresh prices above, or type them in:
+      <strong>Some prices are missing.</strong> Refresh prices below, or type them in:
       <div className="missing-prices">
         {tickers.map((t) => (
           <MissingPriceRow key={t} ticker={t} />

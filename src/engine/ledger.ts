@@ -5,7 +5,7 @@ import type { ExecutedPurchase, PlanResult } from './types';
 
 const SHARE_DECIMALS = 6;
 
-/** Build a transaction from a plan and what was actually executed. See docs/DESIGN.md. */
+/** Build a transaction from a plan and what was actually executed. See docs/CALCULATION.md. */
 export function transactionFromPlan(plan: PlanResult, executed: ExecutedPurchase, id: string): Transaction {
   if (!(Number.isFinite(executed.usdIls) && executed.usdIls > 0)) throw new Error('The exchange rate must be more than 0.');
   if (!(Number.isFinite(executed.fxFeePercent) && executed.fxFeePercent >= 0)) {

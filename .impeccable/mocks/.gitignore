@@ -1,0 +1,5 @@
+*
+!.gitignore
+!decision/
+decision/*
+!decision/receipt.html

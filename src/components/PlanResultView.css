@@ -1,33 +1,283 @@
-.plan-headline .headline-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 2.5rem;
+/* The orders half of the Invest page's receipt, and the folded per-category details. */
+
+.receipt .orders td {
+  padding: 0.2rem 0.3rem;
+  border-bottom: none;
 }
-.orders .order-shares {
-  font-weight: 700;
+.receipt .orders tbody tr + tr td {
+  border-top: 1px solid var(--border);
+}
+.receipt .orders tbody tr.skip-confirm td {
+  border-top: none;
+}
+.orders .placed-col {
+  width: 44px;
+  padding-left: 0;
+}
+.placed-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -0.5rem;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 50%;
+}
+.placed-toggle:hover {
+  filter: none;
+}
+.placed-toggle svg {
+  box-sizing: border-box;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.25rem;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+.placed-toggle:hover svg {
+  border-color: var(--good);
+}
+.placed-toggle[aria-pressed='true'] svg {
+  background: var(--good);
+  border-color: var(--good);
+  stroke: var(--surface);
+}
+.orders .ticker {
   font-size: 1.05rem;
 }
-.for-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.4rem;
+.orders tr.placed td {
+  background: var(--good-soft);
 }
-.section-title {
-  margin: 1.5rem 0 0.5rem;
+.orders tr.placed .ticker,
+.orders tr.placed .order-cost {
+  color: var(--muted);
+}
+/* The ticker and its ⋯ always share one line; the category chips under them may wrap. */
+.orders .order-stock {
+  white-space: nowrap;
+}
+.order-owners {
+  display: block;
+  white-space: normal;
+  margin-top: 0.15rem;
+}
+.order-owners .owner-chip + .owner-chip {
+  margin-left: 0.25rem;
+}
+.copy-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.25rem 0.3rem;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline dashed;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+.copy-num:hover,
+.copy-num.flash {
+  filter: none;
+  background: var(--accent-soft);
+}
+.order-shares .copy-num {
+  font-size: 1.1rem;
+}
+.orders .order-price {
+  white-space: nowrap;
+}
+.orders .order-price::before {
+  content: '×';
+  color: var(--muted);
+}
+.orders .order-cost {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.receipt .orders td:last-child {
+  padding-right: 0;
+}
+.more-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  /* Drawn 32px wide so the row fits a narrow phone; the tap area below is still 44px. */
+  width: 32px;
+  height: 44px;
+  margin: -0.25rem 0 -0.25rem 0.15rem;
+  vertical-align: middle;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.more-button::after {
+  content: '';
+  position: absolute;
+  inset: 0 -6px;
+}
+.more-button svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: currentColor;
+}
+.more-button:hover,
+.more-button[aria-expanded='true'] {
+  filter: none;
+  background: var(--surface-2);
+}
+.skip-confirm td {
+  padding: 0.65rem 0.75rem !important;
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+.skip-confirm p {
+  margin: 0 0 0.5rem;
+}
+.orders .excluded-row .ticker {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.orders .excluded-row td {
+  font-size: 0.93rem;
+}
+.receipt .orders tfoot td {
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--border);
+  font-weight: 700;
+  vertical-align: top;
+}
+.orders-ils {
+  display: block;
+  font-size: 0.93rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.receipt-grand {
+  margin-top: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 2px solid var(--text);
+}
+.receipt-grand-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.receipt-grand-sub {
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.receipt-empty + button {
+  margin-top: 0.75rem;
+}
+.copy-note {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  z-index: 20;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.18);
+}
+.copy-note:empty {
+  padding: 0;
+  box-shadow: none;
+  background: none;
+}
+
+/* ---------- Folded sections ---------- */
+
+.chevron {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 180ms ease-out;
+}
+details[open] > summary .chevron {
+  transform: rotate(90deg);
+}
+.per-category summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+.per-category summary::-webkit-details-marker {
+  display: none;
+}
+.per-category summary h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.per-category .note {
+  margin: 0.75rem 0 0;
+  font-size: 0.93rem;
+}
+.category-plan {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.category-plan h3 {
+  margin: 0;
 }
 .plan-money {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
+  font-size: 0.93rem;
 }
-tr.buying td:first-child {
-  box-shadow: inset 3px 0 0 var(--accent);
+.category-plan tr.buying .gets {
+  font-weight: 700;
 }
-.orders .check-col {
-  width: 2rem;
-  padding-right: 0;
+
+@media (max-width: 640px) {
+  .order-owners {
+    display: none;
+  }
 }
-.orders .excluded-row .ticker {
-  color: var(--muted);
-  text-decoration: line-through;
+@media (max-width: 400px) {
+  .receipt .orders td {
+    padding-left: 0.15rem;
+    padding-right: 0.15rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .placed-toggle svg {
+    transition: none;
+  }
 }

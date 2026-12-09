@@ -8,8 +8,15 @@ const orderRows = () =>
   within(screen.getByRole('region', { name: 'Orders to place' }))
     .getAllByRole('row')
     .slice(1, -1)
-    .filter((r) => !r.classList.contains('excluded-row'))
-    .map((r) => within(r).getAllByRole('cell').slice(1, 3).map((c) => c.textContent).join(' '));
+    .filter((r) => !r.classList.contains('excluded-row') && !r.classList.contains('skip-confirm'))
+    .map((r) => {
+      const cells = within(r).getAllByRole('cell');
+      return `${cells[1].querySelector('.order-ticker')?.textContent} ${cells[2].textContent}`;
+    });
+
+/** The "To invest" subtotal under the categories' amounts. */
+const toInvest = () =>
+  within(screen.getByRole('region', { name: 'Money in' })).getByText('To invest').nextElementSibling?.textContent;
 
 describe('InvestPage', () => {
   it('splits the money and lists one order per stock', async () => {
@@ -33,9 +40,11 @@ describe('InvestPage', () => {
     expect(expected.orders.length).toBeGreaterThan(0);
     const orders = screen.getByRole('region', { name: 'Orders to place' });
     const rows = within(orders).getAllByRole('row').slice(1, -1);
-    expect(rows.map((r) => within(r).getAllByRole('cell')[1].textContent)).toEqual(expected.orders.map((o) => o.ticker));
+    expect(rows.map((r) => within(r).getAllByRole('cell')[1].querySelector('.order-ticker')?.textContent)).toEqual(
+      expected.orders.map((o) => o.ticker),
+    );
     rows.forEach((r, i) => expect(within(r).getAllByRole('cell')[2].textContent).toBe(String(expected.orders[i].shares)));
-    expect(screen.getByText(`${expected.orders.length} order${expected.orders.length === 1 ? '' : 's'}`)).toBeInTheDocument();
+    expect(rows).toHaveLength(expected.orders.length);
   });
 
   it('lets the user change one category amount and reset to the rules', async () => {
@@ -45,10 +54,48 @@ describe('InvestPage', () => {
     await user.clear(kids);
     await user.type(kids, '2000');
     expect(screen.getByText('edited')).toBeInTheDocument();
-    expect(screen.getByText(/more than the ₪10,000.00 you entered/)).toBeInTheDocument();
+    // The other categories share what is left by their rules: 70% of ₪8,000, and whatever is left.
+    expect(screen.getByLabelText('New money for Pension')).toHaveValue('5,600');
+    expect(screen.getByLabelText('New money for Investments')).toHaveValue('2,400');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Orders to place' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Reset to rules' }));
     expect(screen.getByLabelText('New money for Kids')).toHaveValue('1,000');
     expect(screen.queryByText('edited')).not.toBeInTheDocument();
+  });
+
+  it('plans nothing while the categories add up to more than the amount, and can make the amount match', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const kids = screen.getByLabelText('New money for Kids');
+    await user.clear(kids);
+    await user.type(kids, '12000');
+    // Kids alone is ₪12,000 of the ₪10,000: no orders for money that wasn't entered.
+    expect(screen.getByRole('alert')).toHaveTextContent('more than the ₪10,000.00 you entered');
+    expect(screen.queryByRole('region', { name: 'Orders to place' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'I made a purchase' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Make the amount ₪12,000.00' }));
+    // Every category keeps its amount; only the total changes.
+    expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('12,000');
+    expect(screen.getByLabelText('New money for Pension')).toHaveValue('0');
+    expect(screen.getByLabelText('New money for Kids')).toHaveValue('12,000');
+    expect(screen.getByLabelText('New money for Investments')).toHaveValue('0');
+    expect(screen.getByRole('region', { name: 'Orders to place' })).toBeInTheDocument();
+  });
+
+  it('marks orders as placed without changing the plan, and keeps them marked after a reload', async () => {
+    const first = renderApp('invest', sample());
+    await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const before = orderRows();
+    const ticker = before[0].split(' ')[0];
+    await first.user.click(screen.getByRole('button', { name: `Placed ${ticker}` }));
+    expect(screen.getByRole('button', { name: `Placed ${ticker}` })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(`1 of ${before.length} placed`)).toBeInTheDocument();
+    expect(orderRows()).toEqual(before);
+    first.unmount();
+    renderApp('invest', savedData());
+    expect(orderRows()).toEqual(before);
+    expect(screen.getByRole('button', { name: `Placed ${ticker}` })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('records the purchase into holdings, cash and the purchase list, and can undo it', async () => {
@@ -94,7 +141,7 @@ describe('InvestPage', () => {
     const fewest = orderRows();
     expect(balanced).toHaveLength(5);
     expect(fewest).toHaveLength(4);
-    expect(screen.getByText(/^Fewest orders · whole shares/)).toBeInTheDocument();
+    expect(screen.getByText('This round: Fewest orders')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save these options as the default' }));
     await waitFor(() => expect(savedData().settings.buyStrategy).toBe('fewest'));
   });
@@ -142,7 +189,7 @@ describe('InvestPage', () => {
     expect(savedData().transactions[0]).toMatchObject({ orders: [], allocations: [] });
     // Next time the cash is part of the budget.
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '1500');
-    expect(screen.getByText('₪2,500.00', { selector: 'strong' })).toBeInTheDocument();
+    expect(toInvest()).toBe('₪2,500.00');
     expect(screen.getByRole('region', { name: 'Orders to place' })).toBeInTheDocument();
   });
 
@@ -318,9 +365,7 @@ describe('InvestPage', () => {
     data.categories[1].cashIls = 300;
     const { user } = renderApp('invest', data);
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
-    const split = screen.getByRole('region', { name: 'Split between categories' });
-    const totalRow = within(split).getAllByRole('row').at(-1)!;
-    expect(within(totalRow).getAllByRole('cell').at(-1)!.textContent).toBe('₪10,000.00');
+    expect(toInvest()).toBe('₪10,000.00');
   });
 
   it('gives one category all the rest of the total', async () => {
@@ -346,12 +391,14 @@ describe('InvestPage', () => {
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
     const before = orderRows();
     const skip = before[0].split(' ')[0];
-    await user.click(screen.getByRole('checkbox', { name: `Buy ${skip}` }));
+    // Skipping asks first, because the other orders change.
+    await user.click(screen.getByRole('button', { name: `Skip ${skip}…` }));
+    expect(screen.getByText(/the other orders will change/)).toBeInTheDocument();
+    expect(orderRows()).toEqual(before);
+    await user.click(screen.getByRole('button', { name: `Skip ${skip}` }));
     expect(orderRows().some((r) => r.startsWith(`${skip} `))).toBe(false);
-    expect(screen.getByText(/Skipped this time/)).toBeInTheDocument();
-    // The rest of the money is still invested (no category is left with its budget as cash).
-    expect(screen.getByRole('checkbox', { name: `Buy ${skip}` })).not.toBeChecked();
-    await user.click(screen.getByRole('checkbox', { name: `Buy ${skip}` }));
+    expect(screen.getByText(/Skipped this round/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Buy ${skip} again` }));
     expect(orderRows()).toEqual(before);
   });
 

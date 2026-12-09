@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>sketch d</title><style>
+:root{--bg:#f6f7f9;--surface:#fff;--surface-2:#f1f3f6;--border:#dde1e7;--text:#1b1f24;--muted:#5f6b7a;--accent:#2563eb;--accent-soft:#e0e9fd;--good:#15803d;--good-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--c1:#2a78d6;--c2:#1baf7a;--c3:#eb6834}
+*{box-sizing:border-box}html,body{margin:0}
+body{width:390px;height:844px;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+.hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:8px 12px 0}
+.brand{font-weight:700;font-size:15px}
+.tabs{display:flex;gap:18px;margin-top:6px}.tabs span{padding:6px 0 9px;color:var(--muted);font-weight:500}.tabs .on{color:var(--accent);border-bottom:2px solid var(--accent)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08)}
+.t{font-family:var(--mono);font-weight:700}
+.muted{color:var(--muted)}.sm{font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;font-weight:600;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;padding:10px 14px}
+.btn.sec{background:var(--surface);color:var(--text);border-color:var(--border)}
+.copy{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:6px 10px;font-weight:600;font-size:13px;color:var(--accent)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.inp{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden}
+.inp b{background:var(--surface-2);color:var(--muted);font-weight:500;padding:6px 8px}.inp i{font-style:normal;padding:6px 10px;font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.num{font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--muted)}
+.badge.good{background:var(--good-soft);color:var(--good)}
+</style></head><body>
+<style>
+.rc{margin:10px 12px;padding:4px 14px 12px}
+.sh{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--muted);padding:10px 0 4px}
+.ln{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
+.ln small{display:block;color:var(--muted);font-size:12px}
+.sub{display:flex;justify-content:space-between;padding:7px 0;border-top:1px dashed var(--border);font-weight:700}
+.amt{display:flex;justify-content:space-between;align-items:center;padding:4px 0 6px}
+.amt .inp i{font-size:22px;padding:4px 10px}
+.ck{width:24px;height:24px;border:2px solid var(--border);border-radius:50%;display:inline-block;vertical-align:middle;margin-right:8px}
+.ck.done{background:var(--good);border-color:var(--good);color:#fff;text-align:center;font-weight:700;line-height:20px;font-size:13px}
+.cp{color:var(--accent);font-weight:600;border-bottom:1px dashed var(--accent)}
+.grand{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0 2px;border-top:2px solid var(--text);font-weight:700}
+.rec{margin:0 12px;width:calc(100% - 24px);padding:13px}
+</style>
+<div class="hdr"><div class="brand">⚖️ StockBalance</div><div class="tabs"><span>Portfolio</span><span class="on">Invest</span><span>Categories</span><span>Settings</span></div></div>
+<div class="card rc">
+<div class="sh">MONEY IN</div>
+<div class="amt"><b>New money</b><span class="inp" style="border:2px solid var(--accent)"><b>₪</b><i>5,000</i></span></div>
+<div class="ln"><span><span class="dot" style="background:var(--c1)"></span>Pension<small>70% after fixed</small></span><span class="inp"><b>₪</b><i>2,800</i></span></div>
+<div class="ln"><span><span class="dot" style="background:var(--c2)"></span>Kids<small>fixed · +₪250 cash from before</small></span><span class="inp"><b>₪</b><i>1,000</i></span></div>
+<div class="ln"><span><span class="dot" style="background:var(--c3)"></span>Investments<small>the rest</small></span><span class="inp"><b>₪</b><i>1,200</i></span></div>
+<div class="sub"><span>To invest</span><span class="num">₪5,250.00</span></div>
+<div class="sh">ORDERS · TAP A NUMBER TO COPY</div>
+<div class="ln"><span><span class="ck done">✓</span><b class="t">BND</b> <span class="cp num">13</span> × <span class="cp num">$72.90</span></span><b class="num">$947.70</b></div>
+<div class="ln"><span><span class="ck"></span><b class="t">GLD</b> <span class="cp num">1</span> × <span class="cp num">$310.50</span></span><b class="num">$310.50</b></div>
+<div class="sub"><span>Orders<small style="display:block;font-weight:400;color:var(--muted);font-size:12px">≈ ₪4,593.94 at 3.6512 · the broker converts</small></span><span class="num">$1,258.20</span></div>
+<div class="grand"><span>Stays as cash</span><span class="num">₪656.06</span></div>
+<div class="muted sm">Kids ₪589.76 · Investments ₪66.30</div>
+</div>
+<span class="btn rec">I made a purchase</span>
+</body></html>

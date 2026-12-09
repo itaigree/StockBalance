@@ -2,7 +2,7 @@ import type { Category } from '../types';
 import { mergedTargets, validPrice } from './targets';
 import type { CategoryValuation, PositionView } from './types';
 
-/** Value a category's holdings at the given USD prices. See docs/DESIGN.md. */
+/** Value a category's holdings at the given USD prices. See docs/CALCULATION.md. */
 export function valueCategory(category: Category, prices: Record<string, number>): CategoryValuation {
   const targets = mergedTargets(category);
   const sum = targets.reduce((a, t) => a + t.percent, 0);

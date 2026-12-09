@@ -143,20 +143,29 @@ function bigNumber(region: Locator, label: string): Locator {
 }
 
 /** Read the plan shown on the Invest page. */
+/** Opens the folded "How each category is balanced" section, where each category's plan is. */
+async function openCategoryDetails(page: Page) {
+  const details = page.locator('details.per-category');
+  if ((await details.count()) > 0 && !(await details.evaluate((d) => (d as HTMLDetailsElement).open))) {
+    await details.locator('summary').click();
+  }
+}
+
 async function readPlan(page: Page, categoryNames: string[]): Promise<ReadPlan> {
   const orders: ReadPlan['orders'] = [];
-  const rows = page.getByRole('region', { name: 'Orders to place' }).locator('tbody tr:not(.excluded-row)');
+  const rows = page.getByRole('region', { name: 'Orders to place' }).locator('tbody tr:not(.excluded-row):not(.skip-confirm)');
   const n = await rows.count();
   for (let i = 0; i < n; i++) {
     const cells = rows.nth(i).locator('td');
     orders.push({
-      ticker: (await cells.nth(1).textContent())!.trim(),
+      ticker: (await cells.nth(1).locator('.order-ticker').textContent())!.trim(),
       shares: Number((await cells.nth(2).textContent())!.replace(/,/g, '')),
       priceUsd: money(await cells.nth(3).textContent()),
       costUsd: money(await cells.nth(4).textContent()),
     });
   }
   const categories: ReadPlan['categories'] = {};
+  await openCategoryDetails(page);
   for (const name of categoryNames) {
     const card = page.getByRole('region', { name: `${name} plan`, exact: true });
     if ((await card.count()) === 0) continue;
@@ -177,10 +186,9 @@ async function readPlan(page: Page, categoryNames: string[]): Promise<ReadPlan> 
       buys,
     };
   }
-  const convert = page
-    .getByRole('region', { name: 'What to do' })
-    .locator('.headline-items > div', { hasText: '1. Convert' });
-  return { orders, categories, convertIls: money(await convert.locator('.big-number').textContent()) };
+  // The orders' total says what they cost in shekels ("≈ ₪4,593.94 at 3.6512").
+  const convert = page.getByRole('region', { name: 'Orders to place' }).locator('.orders-ils');
+  return { orders, categories, convertIls: money(await convert.textContent()) };
 }
 
 /** The plan is consistent with itself: whole shares, costs, per-category parts and money. */
@@ -463,10 +471,7 @@ async function planOnInvestPage(page: Page, amount: string, split: Record<string
 
 /** Record exactly what was recommended. */
 async function recordExactly(page: Page, plan: ReadPlan) {
-  await page
-    .getByRole('region', { name: 'Orders to place' })
-    .getByRole('button', { name: 'I made a purchase' })
-    .click();
+  await page.getByRole('button', { name: 'I made a purchase' }).click();
   const record = page.getByRole('dialog', { name: 'Record the purchase' });
   await expect(record.getByRole('radio', { name: 'I bought exactly what was recommended' })).toBeChecked();
   for (const o of plan.orders) await expect(record).toContainText(`${o.shares} × ${o.ticker} @ ${usd(o.priceUsd)}`);
@@ -585,10 +590,7 @@ test('phone, first run by hand: a 60/40 group made in the group box, ₪15,000 i
 
   // The user looks at "I bought something different" (the planned orders are filled in, and a
   // stock can be added) before choosing "exactly what was recommended".
-  await page
-    .getByRole('region', { name: 'Orders to place' })
-    .getByRole('button', { name: 'I made a purchase' })
-    .click();
+  await page.getByRole('button', { name: 'I made a purchase' }).click();
   const record = page.getByRole('dialog', { name: 'Record the purchase' });
   await record.getByRole('radio', { name: 'I bought something different' }).check();
   for (const o of plan.orders) {

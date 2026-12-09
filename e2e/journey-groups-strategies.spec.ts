@@ -566,25 +566,25 @@ interface ShownPlan {
 
 /** Everything the Invest page shows about the plan, read from the page. */
 async function readPlan(page: Page): Promise<ShownPlan> {
-  await expect(page.getByRole('region', { name: 'What to do' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Orders to place' })).toBeVisible();
   const raw = await page.evaluate(() => {
     const text = (el: Element | null | undefined) => (el?.textContent ?? '').trim();
     const ordersSection = [...document.querySelectorAll('section')].find(
       (s) => text(s.querySelector('h2')) === 'Orders to place',
     );
     const orders = ordersSection
-      ? [...ordersSection.querySelectorAll('tbody tr:not(.excluded-row)')].map((tr) => {
+      ? [...ordersSection.querySelectorAll('tbody tr:not(.excluded-row):not(.skip-confirm)')].map((tr) => {
           const td = tr.querySelectorAll('td');
           return {
-            ticker: text(td[1]),
+            ticker: text(td[1].querySelector('.order-ticker')),
             shares: text(td[2]),
             price: text(td[3]),
             cost: text(td[4]),
-            owners: [...td[5].querySelectorAll('.owner-chip')].map((c) => text(c)),
+            owners: [...td[1].querySelectorAll('.owner-chip')].map((c) => text(c)),
           };
         })
       : [];
-    const total = ordersSection ? text(ordersSection.querySelector('tfoot td:nth-child(5)')) : '';
+    const total = ordersSection ? text(ordersSection.querySelector('tfoot td.num')) : '';
     const cats = [...document.querySelectorAll('section[aria-label$=" plan"]')].map((s) => ({
       name: s.getAttribute('aria-label')!.replace(/ plan$/, ''),
       money: [...s.querySelectorAll('.plan-money > span')].map((x) => text(x)),
@@ -601,11 +601,10 @@ async function readPlan(page: Page): Promise<ShownPlan> {
         };
       }),
     }));
-    const convert = [...document.querySelectorAll('.headline-items > div')].find((d) =>
-      text(d).startsWith('1. Convert'),
-    );
+    // The orders' total says what they cost in shekels ("≈ ₪4,593.94 at 3.6512").
+    const convert = ordersSection?.querySelector('.orders-ils');
     const warn = document.querySelector('.banner.warn ul');
-    return { orders, total, cats, convert: text(convert?.querySelector('.big-number')), warnings: text(warn) };
+    return { orders, total, cats, convert: text(convert), warnings: text(warn) };
   });
   const plan: ShownPlan = {
     orders: raw.orders.map((o) => ({
@@ -652,6 +651,12 @@ interface Options {
   minOrder: number | null;
 }
 
+/** Skip a stock this round: "Skip X…" asks first, because the other orders change. */
+async function skipStock(orders: Locator, ticker: string) {
+  await orders.getByRole('button', { name: `Skip ${ticker}…`, exact: true }).click();
+  await orders.getByRole('button', { name: `Skip ${ticker}`, exact: true }).click();
+}
+
 async function setOptions(page: Page, o: Options) {
   const options = page.locator('details.options');
   if (!(await options.evaluate((d) => (d as HTMLDetailsElement).open))) await options.locator('summary').click();
@@ -663,14 +668,16 @@ async function setOptions(page: Page, o: Options) {
   await options
     .getByRole('textbox', { name: /^Max different stocks/ })
     .fill(o.maxTickers === null ? '' : String(o.maxTickers));
-  // The summary line says what the plan below was made with.
-  const summary = [
-    o.strategy === 'fewest' ? 'Fewest orders' : 'Balance all stocks',
-    o.wholeShares ? 'whole shares' : 'fractional shares',
-    o.minOrder ? `orders of at least $${o.minOrder.toLocaleString('en-US')}` : 'no minimum order',
-    o.maxTickers ? `at most ${o.maxTickers} different stock${o.maxTickers === 1 ? '' : 's'}` : 'any number of stocks',
-  ].join(' · ');
-  await expect(options.locator('summary')).toContainText(summary);
+  // The summary line says how this round differs from the defaults in Settings (never changed here).
+  const changed = [
+    o.strategy === 'fewest' && 'Fewest orders',
+    !o.wholeShares && 'fractional shares',
+    o.minOrder && `orders of at least $${o.minOrder.toLocaleString('en-US')}`,
+    o.maxTickers && `at most ${o.maxTickers} different stock${o.maxTickers === 1 ? '' : 's'}`,
+  ].filter(Boolean);
+  await expect(options.locator('summary')).toContainText(
+    changed.length > 0 ? `This round: ${changed.join(' · ')}` : 'As in Settings',
+  );
 }
 
 /**
@@ -865,8 +872,8 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
   expect(plan.orders.map((x) => x.ticker)).toContain('AMZN');
 
   // Untick AMZN: Corporates keeps its 10%, so its money goes to AAPL — and only up to the group's target.
-  await orders.getByRole('checkbox', { name: 'Buy AMZN' }).uncheck();
-  await expect(orders.locator('tr.excluded-row', { hasText: 'AMZN' })).toContainText('Skipped this time');
+  await skipStock(orders, 'AMZN');
+  await expect(orders.locator('tr.excluded-row', { hasText: 'AMZN' })).toContainText('Skipped this round');
   plan = await readPlan(page);
   await checkPlan(page, plan, o, price, NAMES, ['AMZN']);
   const inv = await storedCategory(page, 'Investments');
@@ -877,7 +884,7 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
   expect(inv.holdings.AAPL * price.AAPL + aapl.cost, 'Corporates reaches its 10% exactly').toBeCloseTo(0.1 * T, 1);
 
   // Untick VOO too: Pension's only other target is Abroad, which now gets all of Pension's money.
-  await orders.getByRole('checkbox', { name: 'Buy VOO' }).uncheck();
+  await skipStock(orders, 'VOO');
   await expect(orders.locator('tr.excluded-row')).toHaveCount(2);
   plan = await readPlan(page);
   await checkPlan(page, plan, o, price, NAMES, ['AMZN', 'VOO']);
@@ -888,8 +895,8 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
   expect(plan.cats.Pension.spentIls, 'Pension spends its whole budget').toBeCloseTo(plan.cats.Pension.budgetIls, 0);
 
   // Tick them again: the first plan comes back.
-  await orders.getByRole('checkbox', { name: 'Buy VOO' }).check();
-  await orders.getByRole('checkbox', { name: 'Buy AMZN' }).check();
+  await orders.getByRole('button', { name: 'Buy VOO again' }).click();
+  await orders.getByRole('button', { name: 'Buy AMZN again' }).click();
   await expect(orders.locator('tr.excluded-row')).toHaveCount(0);
   await checkPlan(page, await readPlan(page), o, price);
 
@@ -900,8 +907,8 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
   plan = await readPlan(page);
   await checkPlan(page, plan, f, price);
   expect(plan.orders.map((x) => x.ticker)).toContain('VOO');
-  await orders.getByRole('checkbox', { name: 'Buy VOO' }).uncheck();
-  await expect(orders.locator('tr.excluded-row', { hasText: 'VOO' })).toContainText('Skipped this time');
+  await skipStock(orders, 'VOO');
+  await expect(orders.locator('tr.excluded-row', { hasText: 'VOO' })).toContainText('Skipped this round');
   plan = await readPlan(page);
   await checkPlan(page, plan, f, price, NAMES, ['VOO']);
   // Kids (VOO 80 · BND 20) can only buy BND now. Pension's only other target is Abroad, now its whole
@@ -912,7 +919,7 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
     pensionBuys.map((r) => r.group),
     'Pension buys one stock, in Abroad',
   ).toEqual(['Abroad']);
-  await orders.getByRole('checkbox', { name: 'Buy VOO' }).check();
+  await orders.getByRole('button', { name: 'Buy VOO again' }).click();
   await expect(orders.locator('tr.excluded-row')).toHaveCount(0);
 });
 
@@ -1078,10 +1085,12 @@ test('merge and split categories with groups: category pages and the plan agree 
   await checkCategoryPage(page, 'Pension B', price);
   await checkCategoryPage(page, 'Investments', price);
 
-  // A plan for the three: Pension B gets ₪2,000 typed for this purchase.
+  // A plan for the three: Pension B gets ₪2,000 typed for this purchase, out of the ₪12,000; the other
+  // two share the ₪10,000 left by their rules.
   await gotoTab(page, 'Invest');
   await page.getByLabel('Amount to invest in ILS').fill('12000');
   await page.getByLabel('New money for Pension B', { exact: true }).fill('2000');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   const names = ['Pension', 'Pension B', 'Investments'];
   for (const strategy of ['balance', 'fewest'] as const) {
     for (const wholeShares of [true, false]) {
@@ -1089,10 +1098,10 @@ test('merge and split categories with groups: category pages and the plan agree 
       await test.step(JSON.stringify(o), async () => {
         await setOptions(page, o);
         const plan = await readPlan(page);
-        // Pension: 70% of ₪12,000 + ₪125 cash; Investments: the other 30%; Pension B: ₪2,000 + ₪125.
-        expect(plan.cats.Pension.budgetIls).toBeCloseTo(8525, 2);
+        // Pension: 70% of ₪10,000 + ₪125 cash; Investments: the other 30%; Pension B: ₪2,000 + ₪125.
+        expect(plan.cats.Pension.budgetIls).toBeCloseTo(7125, 2);
         expect(plan.cats['Pension B'].budgetIls).toBeCloseTo(2125, 2);
-        expect(plan.cats.Investments.budgetIls).toBeCloseTo(3600, 2);
+        expect(plan.cats.Investments.budgetIls).toBeCloseTo(3000, 2);
         await checkPlan(page, plan, o, price, names);
       });
     }

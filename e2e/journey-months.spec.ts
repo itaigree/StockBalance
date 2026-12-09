@@ -210,14 +210,20 @@ function bigNumber(region: Locator, label: string): Locator {
   return region.locator('.grid > div', { has: region.page().getByText(label, { exact: true }) }).locator('.big-number');
 }
 
-/** New money and "to invest now" of each category in the split table. */
+/**
+ * New money of each category in "Money in", and what it invests now: the new money plus the cash from
+ * before that its line shows ("+₪250.00 cash from before", "−₪300.00 overspent before").
+ */
 async function readSplit(page: Page): Promise<Record<Name, { newMoney: number; budget: number }>> {
   const out = {} as Record<Name, { newMoney: number; budget: number }>;
   for (const name of NAMES) {
     const field = page.getByLabel(`New money for ${name}`, { exact: true });
     const text = await field.evaluate((el) => (el instanceof HTMLInputElement ? el.value : el.textContent));
-    const row = page.locator('table.split-table tbody tr', { has: page.getByText(name, { exact: true }) });
-    out[name] = { newMoney: money(text), budget: money(await row.locator('td').last().textContent()) };
+    const line = page.locator('.category-line', { has: page.getByText(name, { exact: true }) });
+    const note = line.locator('.line-note .nowrap');
+    const cashText = (await note.count()) > 0 ? await note.textContent() : null;
+    const cash = cashText && !/not used|not counted/.test(cashText) ? money(cashText) : 0;
+    out[name] = { newMoney: money(text), budget: Math.max(0, round(money(text) + cash, 2)) };
   }
   return out;
 }
@@ -227,9 +233,23 @@ interface ReadPlan {
   categories: Record<Name, { budgetIls: number; spentIls: number; leftoverIls: number; buys: Record<string, Part> }>;
   convertIls: number;
 }
+/** Opens the folded "How each category is balanced" section, where each category's plan is. */
+async function openCategoryDetails(page: Page) {
+  const details = page.locator('details.per-category');
+  if ((await details.count()) > 0 && !(await details.evaluate((d) => (d as HTMLDetailsElement).open))) {
+    await details.locator('summary').click();
+  }
+}
+
+/** Skip a stock this round: "Skip X…" asks first, because the other orders change. */
+async function skipStock(orders: Locator, ticker: string) {
+  await orders.getByRole('button', { name: `Skip ${ticker}…`, exact: true }).click();
+  await orders.getByRole('button', { name: `Skip ${ticker}`, exact: true }).click();
+}
+
 async function readPlan(page: Page): Promise<ReadPlan> {
   const orders: ReadPlan['orders'] = [];
-  const rows = page.getByRole('region', { name: 'Orders to place' }).locator('tbody tr:not(.excluded-row)');
+  const rows = page.getByRole('region', { name: 'Orders to place' }).locator('tbody tr:not(.excluded-row):not(.skip-confirm)');
   for (let i = 0; i < (await rows.count()); i++) {
     const cells = rows.nth(i).locator('td');
     orders.push({
@@ -240,6 +260,7 @@ async function readPlan(page: Page): Promise<ReadPlan> {
     });
   }
   const categories = {} as ReadPlan['categories'];
+  await openCategoryDetails(page);
   for (const name of NAMES) {
     const card = page.getByRole('region', { name: `${name} plan`, exact: true });
     await expect(card).toBeVisible();
@@ -262,10 +283,9 @@ async function readPlan(page: Page): Promise<ReadPlan> {
       buys,
     };
   }
-  const convert = page
-    .getByRole('region', { name: 'What to do' })
-    .locator('.headline-items > div', { hasText: '1. Convert' });
-  return { orders, categories, convertIls: money(await convert.locator('.big-number').textContent()) };
+  // The orders' total says what they cost in shekels ("≈ ₪4,593.94 at 3.6512").
+  const convert = page.getByRole('region', { name: 'Orders to place' }).locator('.orders-ils');
+  return { orders, categories, convertIls: money(await convert.textContent()) };
 }
 
 /** The plan agrees with itself and with the split table. */
@@ -581,15 +601,17 @@ async function checkInvestCash(page: Page) {
   const data = await stored(page);
   await gotoTab(page, 'Invest');
   await expect(page.getByLabel('Amount to invest in ILS')).toHaveValue('');
+  const split = await readSplit(page);
   for (const name of NAMES) {
     const c = data.categories.find((x) => x.id === ID[name])!;
-    const row = page.locator('table.split-table tbody tr', { has: page.getByText(name, { exact: true }) });
-    await expect(row.locator('td').nth(2), `${name}: cash from before on Invest`).toHaveText(
-      Math.abs(c.cashIls) < 0.005 ? '—' : ils(c.cashIls),
-    );
-    await expect(row.locator('td').nth(3), `${name}: to invest now, with no new money`).toHaveText(
-      ils(Math.max(0, c.cashIls)),
-    );
+    const line = page.locator('.category-line', { has: page.getByText(name, { exact: true }) });
+    const note = line.locator('.line-note .nowrap');
+    if (Math.abs(c.cashIls) < 0.005) await expect(note, `${name}: no cash from before on Invest`).toHaveCount(0);
+    else
+      await expect(note, `${name}: cash from before on Invest`).toHaveText(
+        c.cashIls > 0 ? `+${ils(c.cashIls)} cash from before` : `−${ils(-c.cashIls)} overspent before`,
+      );
+    expect(split[name].budget, `${name}: to invest now, with no new money`).toBeCloseTo(Math.max(0, c.cashIls), 2);
   }
 }
 
@@ -642,7 +664,8 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     expect(split.Pension).toEqual({ newMoney: 5000, budget: 5000 });
     expect(split.Kids).toEqual({ newMoney: 1000, budget: 1250 });
     expect(split.Investments).toEqual({ newMoney: 3000, budget: 3000 });
-    await expect(page.locator('table.split-table tfoot td').nth(1)).toHaveText(ils(9000));
+    // "To invest": the ₪9,000 plus Kids' ₪250 cash.
+    await expect(page.getByRole('region', { name: 'Money in' }).locator('.receipt-subtotal')).toContainText(ils(9250));
     await expect(page.getByRole('region', { name: 'Orders to place' })).toBeVisible();
     const plan = await readPlan(page);
     checkPlan(plan, split, 0);
@@ -664,10 +687,10 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     for (const n of NAMES)
       expect(split[n].budget, `${n}: new money + its cash`).toBeCloseTo(split[n].newMoney + book[n].cash, 2);
     const orders = page.getByRole('region', { name: 'Orders to place' });
-    await expect(orders.getByRole('checkbox', { name: 'Buy BND' })).toBeChecked();
-    await orders.getByRole('checkbox', { name: 'Buy BND' }).uncheck();
+    await expect(orders.getByRole('button', { name: 'Skip BND…', exact: true })).toBeVisible();
+    await skipStock(orders, 'BND');
     await expect(orders.locator('tr.excluded-row')).toContainText('BND');
-    await expect(orders.getByRole('checkbox', { name: 'Buy BND' })).not.toBeChecked();
+    await expect(orders.getByRole('button', { name: 'Buy BND again' })).toBeVisible();
     const plan = await readPlan(page);
     expect(plan.orders.map((o) => o.ticker)).not.toContain('BND');
     for (const n of NAMES) expect(plan.categories[n].buys.BND, `${n} buys no BND`).toBeUndefined();
@@ -682,7 +705,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await page.getByLabel('Amount to invest in ILS').fill('6000');
     await page.locator('details.options > summary').click();
     await page.getByLabel('Currency conversion fee').fill('0.5');
-    await expect(page.locator('details.options > summary')).toContainText('+ 0.5% fee');
+    await expect(page.locator('details.options > summary')).toContainText('This round: 0.5% conversion fee');
     // The stock unticked in July is back in this purchase.
     await expect(page.locator('tr.excluded-row')).toHaveCount(0);
     const split = await readSplit(page);

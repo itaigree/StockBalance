@@ -39,3 +39,11 @@ From `.impeccable/critique/` (2026-12-09, 28/40): F1, F3, F4, F5, F6, F8, F14, F
 
 ## Open
 Where each line's "the rest" control sits (small inline toggle or the ⋯ menu): the build decides unless the owner says.
+
+## Direction contract
+THESIS: The round is one receipt read top to bottom, money in to cash left, so every shekel is visibly accounted for on one phone screen. It refuses the settings-form-then-results stack of separate cards.
+OWN-WORLD: The incumbent StockBalance system unchanged: cool grey ground, white cards, blue accent for actions and copyable numbers, green for placed, system sans with tabular numerals, mono tickers, category colour dots. Receipt structure comes from hairline and dashed rules, subtotal and grand-total lines, and small section heads, never from paper texture or receipt fonts.
+STORY: The user types the amount, adjusts a category's share for this round, sees the orders appear in the same card, copies each order's shares and limit into the broker, ticks it placed, then records the purchase and sees what was bought and what stays as cash.
+FIRST VIEWPORT: Phone 390x844: app header, a compact "Invest" title, then the receipt card: Money in (amount field, one line per category with amount field, rule and cash note), To invest subtotal, Orders to place (lines: placed circle, ticker, shares × price as copy targets, cost), Orders total with the shekel cost, Stays as cash. "I made a purchase" directly below the card. Signature move: tap a number to copy it, with a "Copied 13" confirmation.
+FORM: receipt, position 4 of my ordered list, seed:b9b67c1673234a71
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

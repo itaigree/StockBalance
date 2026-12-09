@@ -494,9 +494,12 @@ test('two tabs: Undo after recording on the Invest page never undoes the purchas
   const afterSecond = await saved(page2);
   expect(afterSecond.transactions).toHaveLength(2);
   const second = afterSecond.transactions[1];
-  // Tab 1 has taken the new data: its split table shows the categories' cash after both purchases.
-  const totalCash = afterSecond.categories.reduce((s, c) => s + c.cashIls, 0);
-  await expect(page.locator('.split-table tfoot')).toContainText(ils(totalCash));
+  // Tab 1 has taken the new data: with no amount typed, "To invest" is the categories' cash after both
+  // purchases.
+  const totalCash = afterSecond.categories.reduce((s, c) => s + Math.max(0, c.cashIls), 0);
+  await expect(page.getByRole('region', { name: 'Money in' }).locator('.receipt-subtotal')).toContainText(
+    ils(totalCash),
+  );
 
   // Tab 1 still says "Purchase recorded … Undo". If it offers Undo, it must undo tab 1's own purchase.
   const undo = page.getByRole('status').filter({ hasText: 'Purchase recorded' }).getByRole('button', { name: 'Undo' });

@@ -1,35 +1,163 @@
-.amount-field h2 {
-  margin-bottom: 0.5rem;
+/* The Invest page: one receipt, money in to cash left, then the controls that shape it. */
+
+.invest-page {
+  max-width: 640px;
+  margin: 0 auto;
 }
-.number-field.big input[type='text'] {
-  font-size: 1.6rem;
+.invest-page > h1 {
+  margin-bottom: 0.75rem;
+}
+
+/* ---------- The receipt ---------- */
+
+.receipt {
+  padding-top: 0.25rem;
+}
+.receipt-section {
+  padding-top: 0.75rem;
+}
+.receipt-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.15rem;
+}
+.receipt-head {
+  margin: 0;
+  font-size: 0.95rem;
   font-weight: 700;
-  width: 12rem;
-  padding: 0.45rem 0.7rem;
+  color: var(--muted);
 }
-.number-field.big .affix {
-  font-size: 1.3rem;
+.receipt-hint {
+  font-size: 0.93rem;
+  color: var(--muted);
 }
-.split-table td {
-  vertical-align: middle;
+.receipt-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding: 0.4rem 0;
+}
+.line-name {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.amount-line .line-name {
+  font-weight: 700;
+}
+.line-note {
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.line-note .nowrap {
+  white-space: nowrap;
+}
+.line-error {
+  flex-basis: 100%;
+  text-align: right;
 }
 .row.nowrap {
   flex-wrap: nowrap;
   white-space: nowrap;
 }
-.split-table + .checkbox {
-  margin-top: 0.75rem;
+.amount-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
+.receipt .number-field input[type='text'] {
+  min-height: 2.75rem;
+}
+.category-line .number-field input[type='text'] {
+  width: 6rem;
+}
+.number-field.big input[type='text'] {
+  font-size: 1.5rem;
+  font-weight: 700;
+  width: 9.5rem;
+  padding: 0.35rem 0.7rem;
+}
+.number-field.big .affix {
+  font-size: 1.2rem;
+}
+.rest-amount {
+  display: inline-block;
+  min-width: 6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding: 0 0.6rem;
+}
+.rest-toggle {
+  min-height: 2.75rem;
+}
+.receipt-check {
+  margin: 0.35rem 0 0.25rem;
+  font-size: 0.93rem;
+}
+.receipt-subtotal {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.35rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--border);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.receipt-note {
+  margin: 0.75rem 0 0;
+}
+.receipt-note .row {
+  margin-top: 0.5rem;
+}
+.receipt-empty {
+  color: var(--muted);
+}
+.receipt-empty p {
+  margin: 0.4rem 0 0;
+}
+.record-button {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  margin: -0.25rem 0 1.25rem;
+  font-size: 1.05rem;
+}
+
+/* ---------- After recording ---------- */
+
+.banner.success {
+  background: var(--good-soft);
+  border-color: color-mix(in srgb, var(--good) 35%, transparent);
+}
+.recap-actions {
+  margin-top: 0.35rem;
+}
+
+/* ---------- Options ---------- */
+
 .options summary {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0.25rem 0.75rem;
   cursor: pointer;
+  list-style: none;
+}
+.options summary::-webkit-details-marker {
+  display: none;
 }
 .options summary h2 {
-  display: inline;
   margin: 0;
+  font-size: 1.05rem;
+}
+.options-summary {
+  flex: 1;
+  font-size: 0.93rem;
+  color: var(--muted);
 }
 .options[open] summary {
   margin-bottom: 1rem;
@@ -41,6 +169,12 @@
   align-items: start;
   margin-bottom: 0.75rem;
 }
+.options-whole {
+  grid-column: 1 / -1;
+}
+
+/* ---------- Missing prices ---------- */
+
 .missing-prices {
   display: flex;
   flex-direction: column;
@@ -50,49 +184,19 @@
 .missing-prices .ticker {
   min-width: 4rem;
 }
-.center {
-  text-align: center;
-}
+
 @media (max-width: 640px) {
-  .split-table .number-field input[type='text'] {
-    width: 5.5rem;
+  .category-line .number-field input[type='text'] {
+    width: 5rem;
   }
-  .number-field.big input[type='text'] {
-    width: 9rem;
+  .category-line .number-field .affix {
+    padding: 0 0.35rem;
   }
-}
-.amount-cell {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem;
-}
-.rest-amount {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  padding: 0.45rem 0.6rem;
-}
-@media (max-width: 640px) {
-  .amount-cell {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.25rem;
+  .rest-toggle {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
   }
-  .split-table th,
-  .split-table td {
-    padding-left: 0.3rem;
-    padding-right: 0.3rem;
-  }
-}
-@media (max-width: 640px) {
-  .split-table .row.nowrap {
-    flex-wrap: wrap;
-    white-space: normal;
-  }
-  .split-table .number-field input[type='text'] {
-    width: 4.6rem;
-  }
-  .split-table .number-field .affix {
-    padding: 0 0.3rem;
+  .rest-amount {
+    min-width: 5.5rem;
   }
 }

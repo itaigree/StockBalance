@@ -35,7 +35,8 @@ possible, and later trust that every page agrees with what was really bought.
 
 Categories are labels kept in the app, not separate accounts: the same stock can belong to several
 categories, and a category can own part of a share. All categories' buys are merged into one order
-per stock for a single broker account, and the app says how many shekels to convert to dollars.
+per stock for a single broker account. The owner's broker converts shekels to dollars
+automatically, so the app shows what the orders cost in shekels as information, not as a step.
 There is no account and no server: everything stays in the browser, and only ticker symbols go to
 the price services.
 

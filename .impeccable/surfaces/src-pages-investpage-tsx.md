@@ -1,0 +1,41 @@
+---
+version: 1
+slug: "src-pages-investpage-tsx"
+primary_target: "src/pages/InvestPage.tsx"
+related_targets: ["src/components/PlanResultView.tsx"]
+---
+
+# Invest page: surface brief
+
+Confirmed with the owner on 2026-12-09 (`/impeccable shape`). No direction contract yet: the build writes it.
+
+## Scope and mode
+Operate. The Invest page only: `src/pages/InvestPage.tsx`, `src/components/PlanResultView.tsx`, and where Options sits. Untouched: the calculation engine, other pages, the app header, visual tokens and components (the established look stays).
+
+## Who and when
+The owner or a family member on a phone, beside the broker app, every investing round. They change the split most rounds, place limit orders (shares and a limit price), and sometimes skip a stock on purpose (they expect the other orders to change). The broker converts shekels to dollars automatically: conversion is not a step.
+
+## Success
+A typical round (3 categories, 2-4 orders) reads as one list on one phone screen: money in, split, orders, cash left. Each number can be copied into the broker app, each order marked placed, and the totals agree with what is recorded.
+
+## Selected direction: the receipt
+Locked sketch: `.impeccable/mocks/decision/receipt.html` (390x844, sample data, ₪5,000). Chosen from a second roll (seed:b9b67c1673234a71), card 4. One card, read top to bottom:
+- Money in: the amount, then one line per category with its amount field, its rule underneath ("70% after fixed", "the rest") and any cash from before.
+- To invest: subtotal.
+- Orders: one line each, ticker · shares × limit = cost. Tap shares or limit to copy; a circle marks the order placed.
+- Orders total: "$1,258.20" with "≈ ₪4,593.94 at 3.6512" as information (no copy, no step).
+- Stays as cash: the grand line, split by category.
+- "I made a purchase" below the card.
+Focal moment: the order lines. Anti-goals: no paper-receipt costume (torn edges, receipt fonts, cream paper), no new modals, no new colours, no numbered steps.
+
+## States
+Empty amount (lines show rules, "Enter an amount" where orders go); amount 0 (invest cash left only); unreadable number, missing rate, missing price (message in the orders slot with the fix field); split ≠ total (mismatch line under To invest, no orders, recording disabled, one-tap fixes); restored plan (banner and Recalculate stay); prices refreshed after orders are shown (plan frozen, "prices changed - recalculate?" line); some orders placed (saved in the draft, survive reload); skipped stock (from the line's ⋯ menu after a warning that the other orders change; stays visible struck through, "skipped this round", with Undo); after recording (the receipt becomes a recap with Undo and Back up now). Ranges: 1-8 categories, up to about 10 orders (more in fractional mode); beyond one screen it scrolls.
+
+## Interaction
+"Copied 13" feedback; placed circle and copy targets at least 44px; changing a category amount updates the lines below at once; Options becomes one line below the card listing only non-default settings; per-category now-vs-target detail below Options, collapsed; plan changes announced politely to screen readers; desktop is the same receipt in one column about 600px wide.
+
+## Critique findings this build covers
+From `.impeccable/critique/` (2026-12-09, 28/40): F1, F3, F4, F5, F6, F8, F14, F15, F19, F21, F22, F23, F30, F31, F34, F36. F2 is withdrawn (the split is edited most rounds, so it stays open). F26 no longer applies (no numbered steps). The rest go to harden, adapt, clarify, typeset and polish.
+
+## Open
+Where each line's "the rest" control sits (small inline toggle or the ⋯ menu): the build decides unless the owner says.

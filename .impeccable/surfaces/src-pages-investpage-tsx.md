@@ -38,7 +38,9 @@ Empty amount (lines show rules, "Enter an amount" where orders go); amount 0 (in
 From `.impeccable/critique/` (2026-12-09, 28/40): F1, F3, F4, F5, F6, F8, F14, F15, F19, F21, F22, F23, F30, F31, F34, F36. F2 is withdrawn (the split is edited most rounds, so it stays open). F26 no longer applies (no numbered steps). The rest go to harden, adapt, clarify, typeset and polish.
 
 ## Open
-Where each line's "the rest" control sits (small inline toggle or the ⋯ menu): the build decides unless the owner says.
+- Settled in the build: "the rest" is a quiet text toggle on each line, not offered where the rule already is "whatever is left".
+- For the adapt pass: the order line has about 15px to spare at 360px with 3-letter tickers and whole shares. A 5-6 letter ticker (GOOGL, MXWO.L), fractional shares ("10.5195") or a price of $1,000 or more may push it past the card. Capture those at 360 and 390.
+- For the typeset pass: a category taking "the rest" shows its amount as "₪2,800.00" while the fields show "2,800".
 
 ## Direction contract
 THESIS: The round is one receipt read top to bottom, money in to cash left, so every shekel is visibly accounted for on one phone screen. It refuses the settings-form-then-results stack of separate cards.

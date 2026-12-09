@@ -45,21 +45,28 @@ export function ReceiptOrders({
   onTogglePlaced,
 }: OrdersProps) {
   const [copied, setCopied] = useState<string | null>(null);
+  /** The number just copied (`ticker:shares` or `ticker:price`), lit up where it was tapped. */
+  const [flash, setFlash] = useState<string | null>(null);
   /** The stock whose "skip" is being confirmed. */
   const [asking, setAsking] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const byId = new Map(categories.map((c) => [c.id, c]));
 
-  const copy = async (text: string, what: string) => {
+  const copy = async (text: string, what: string, id: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(`Copied ${what}`);
+      setFlash(id);
     } catch {
       setCopied("Couldn't copy: select the number and copy it yourself.");
+      setFlash(null);
     }
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(null), 2500);
+    timer.current = setTimeout(() => {
+      setCopied(null);
+      setFlash(null);
+    }, 2500);
   };
 
   if (plan.errors.length > 0) {
@@ -120,8 +127,6 @@ export function ReceiptOrders({
                 <th>Shares</th>
                 <th>Price</th>
                 <th>Cost</th>
-                <th>For</th>
-                <th>Skip</th>
               </tr>
             </thead>
             <tbody>
@@ -145,13 +150,40 @@ export function ReceiptOrders({
                         </svg>
                       </button>
                     </td>
-                    <td className="ticker">{o.ticker}</td>
+                    <td className="order-stock">
+                      <span className="ticker order-ticker">{o.ticker}</span>
+                        <button
+                          type="button"
+                          className="more-button"
+                          aria-label={`Skip ${o.ticker}…`}
+                          aria-expanded={asking === o.ticker}
+                          onClick={() => setAsking(asking === o.ticker ? null : o.ticker)}
+                        >
+                          <svg viewBox="0 0 16 16" aria-hidden="true">
+                            <circle cx="3" cy="8" r="1.4" />
+                            <circle cx="8" cy="8" r="1.4" />
+                            <circle cx="13" cy="8" r="1.4" />
+                          </svg>
+                        </button>
+                      <span className="order-owners">
+                        {owners.map((c) => {
+                          const cat = byId.get(c.categoryId);
+                          const b = c.buys.find((x) => x.ticker === o.ticker)!;
+                          return (
+                            <span key={c.categoryId} className="owner-chip">
+                              <span className="dot" style={{ background: cat?.color }} />
+                              {cat?.name} {fmtShares(b.shares)}
+                            </span>
+                          );
+                        })}
+                      </span>
+                    </td>
                     <td className="num order-shares">
                       <button
                         type="button"
-                        className="copy-num"
+                        className={`copy-num${flash === `${o.ticker}:shares` ? ' flash' : ''}`}
                         aria-label={`Copy ${shares} shares of ${o.ticker}`}
-                        onClick={() => copy(String(o.shares), shares)}
+                        onClick={() => copy(String(o.shares), shares, `${o.ticker}:shares`)}
                       >
                         {shares}
                       </button>
@@ -159,47 +191,20 @@ export function ReceiptOrders({
                     <td className="num order-price">
                       <button
                         type="button"
-                        className="copy-num"
+                        className={`copy-num${flash === `${o.ticker}:price` ? ' flash' : ''}`}
                         aria-label={`Copy price of ${o.ticker}, ${fmtUsd(o.priceUsd)}`}
-                        onClick={() => copy(o.priceUsd.toFixed(2), fmtUsd(o.priceUsd))}
+                        onClick={() => copy(o.priceUsd.toFixed(2), fmtUsd(o.priceUsd), `${o.ticker}:price`)}
                       >
                         {fmtUsd(o.priceUsd)}
                       </button>
                     </td>
                     <td className="num order-cost">{fmtUsd(o.costUsd)}</td>
-                    <td className="order-for">
-                      {owners.map((c) => {
-                        const cat = byId.get(c.categoryId);
-                        const b = c.buys.find((x) => x.ticker === o.ticker)!;
-                        return (
-                          <span key={c.categoryId} className="owner-chip">
-                            <span className="dot" style={{ background: cat?.color }} />
-                            {cat?.name} {fmtShares(b.shares)}
-                          </span>
-                        );
-                      })}
-                    </td>
-                    <td className="skip-col">
-                      <button
-                        type="button"
-                        className="more-button"
-                        aria-label={`Skip ${o.ticker}…`}
-                        aria-expanded={asking === o.ticker}
-                        onClick={() => setAsking(asking === o.ticker ? null : o.ticker)}
-                      >
-                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                          <circle cx="3" cy="8" r="1.4" />
-                          <circle cx="8" cy="8" r="1.4" />
-                          <circle cx="13" cy="8" r="1.4" />
-                        </svg>
-                      </button>
-                    </td>
                   </tr>,
                 ];
                 if (asking === o.ticker) {
                   rows.push(
                     <tr key={`${o.ticker}-ask`} className="skip-confirm">
-                      <td colSpan={7}>
+                      <td colSpan={5}>
                         <p>
                           Skip <strong>{o.ticker}</strong> this round? Its money goes to the other stocks, so the other
                           orders will change.
@@ -228,8 +233,10 @@ export function ReceiptOrders({
               {excluded.map((t) => (
                 <tr key={t} className="excluded-row">
                   <td className="placed-col" />
-                  <td className="ticker">{t}</td>
-                  <td colSpan={5}>
+                  <td className="order-stock">
+                    <span className="ticker order-ticker">{t}</span>
+                  </td>
+                  <td colSpan={3}>
                     <span className="muted">Skipped this round; its money went to the other stocks.</span>{' '}
                     <button type="button" className="link-button" aria-label={`Buy ${t} again`} onClick={() => onUnskip(t)}>
                       Buy again
@@ -249,8 +256,6 @@ export function ReceiptOrders({
                   </span>
                 </td>
                 <td className="num">{fmtUsd(plan.totals.spentUsd)}</td>
-                <td className="order-for" />
-                <td />
               </tr>
             </tfoot>
           </table>

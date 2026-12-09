@@ -11,14 +11,14 @@
   border-top: none;
 }
 .orders .placed-col {
-  width: 2.75rem;
+  width: 44px;
   padding-left: 0;
 }
 .placed-toggle {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 44px;
+  height: 44px;
   margin-left: -0.5rem;
   padding: 0;
   background: none;
@@ -55,12 +55,31 @@
 .orders .ticker {
   font-size: 1.05rem;
 }
+.orders tr.placed td {
+  background: var(--good-soft);
+}
 .orders tr.placed .ticker,
 .orders tr.placed .order-cost {
   color: var(--muted);
 }
+/* The ticker and its ⋯ always share one line; the category chips under them may wrap. */
+.orders .order-stock {
+  white-space: nowrap;
+}
+.order-owners {
+  display: block;
+  white-space: normal;
+  margin-top: 0.15rem;
+}
+.order-owners .owner-chip + .owner-chip {
+  margin-left: 0.25rem;
+}
 .copy-num {
-  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0.25rem 0.3rem;
   background: none;
   border: none;
@@ -73,7 +92,8 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 0.3em;
 }
-.copy-num:hover {
+.copy-num:hover,
+.copy-num.flash {
   filter: none;
   background: var(--accent-soft);
 }
@@ -91,27 +111,28 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.order-for {
-  font-size: 0.93rem;
-}
-.order-for .owner-chip + .owner-chip {
-  margin-left: 0.25rem;
-}
-.orders .skip-col {
-  width: 2.75rem;
+.receipt .orders td:last-child {
   padding-right: 0;
-  text-align: right;
 }
 .more-button {
+  position: relative;
   display: inline-grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  /* Drawn 32px wide so the row fits a narrow phone; the tap area below is still 44px. */
+  width: 32px;
+  height: 44px;
+  margin: -0.25rem 0 -0.25rem 0.15rem;
+  vertical-align: middle;
   padding: 0;
   background: none;
   border: none;
   border-radius: 8px;
   color: var(--muted);
+}
+.more-button::after {
+  content: '';
+  position: absolute;
+  inset: 0 -6px;
 }
 .more-button svg {
   width: 1.1rem;
@@ -159,9 +180,10 @@
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  font-size: 1.05rem;
+  font-size: 1.15rem;
   font-weight: 700;
 }
+
 .receipt-grand-sub {
   font-size: 0.93rem;
   color: var(--muted);
@@ -243,8 +265,14 @@ details[open] > summary .chevron {
 }
 
 @media (max-width: 640px) {
-  .order-for {
+  .order-owners {
     display: none;
+  }
+}
+@media (max-width: 400px) {
+  .receipt .orders td {
+    padding-left: 0.15rem;
+    padding-right: 0.15rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

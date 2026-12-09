@@ -15,5 +15,19 @@ export function describeRule(rule: ContributionRule): string {
   }
 }
 
+/** The same rule in a few words, for a line that has no room for a sentence ("70% after fixed"). */
+export function shortRule(rule: ContributionRule): string {
+  switch (rule.kind) {
+    case 'fixed':
+      return `${fmtIls(rule.amountIls, true)} first`;
+    case 'percent':
+      return `${fmtPercent(rule.percent, rule.percent % 1 === 0 ? 0 : 1)} after fixed`;
+    case 'remainder':
+      return 'whatever is left';
+    case 'none':
+      return 'typed each time';
+  }
+}
+
 export const RULE_EXPLANATION =
   'When you invest, fixed amounts are taken first, then percentages of what is left, and whatever remains is shared equally by the "whatever is left" categories. You can always change the amounts before buying.';

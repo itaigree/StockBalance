@@ -220,7 +220,7 @@ async function readSplit(page: Page): Promise<Record<Name, { newMoney: number; b
     const field = page.getByLabel(`New money for ${name}`, { exact: true });
     const text = await field.evaluate((el) => (el instanceof HTMLInputElement ? el.value : el.textContent));
     const line = page.locator('.category-line', { has: page.getByText(name, { exact: true }) });
-    const note = line.locator('.line-note .nowrap');
+    const note = line.locator('.line-note .cash-note');
     const cashText = (await note.count()) > 0 ? await note.textContent() : null;
     const cash = cashText && !/not used|not counted/.test(cashText) ? money(cashText) : 0;
     out[name] = { newMoney: money(text), budget: Math.max(0, round(money(text) + cash, 2)) };
@@ -253,7 +253,7 @@ async function readPlan(page: Page): Promise<ReadPlan> {
   for (let i = 0; i < (await rows.count()); i++) {
     const cells = rows.nth(i).locator('td');
     orders.push({
-      ticker: (await cells.nth(1).textContent())!.trim(),
+      ticker: (await cells.nth(1).locator('.order-ticker').textContent())!.trim(),
       shares: num(await cells.nth(2).textContent()),
       priceUsd: money(await cells.nth(3).textContent()),
       costUsd: money(await cells.nth(4).textContent()),
@@ -605,7 +605,7 @@ async function checkInvestCash(page: Page) {
   for (const name of NAMES) {
     const c = data.categories.find((x) => x.id === ID[name])!;
     const line = page.locator('.category-line', { has: page.getByText(name, { exact: true }) });
-    const note = line.locator('.line-note .nowrap');
+    const note = line.locator('.line-note .cash-note');
     if (Math.abs(c.cashIls) < 0.005) await expect(note, `${name}: no cash from before on Invest`).toHaveCount(0);
     else
       await expect(note, `${name}: cash from before on Invest`).toHaveText(
@@ -654,11 +654,9 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await gotoTab(page, 'Invest');
     await page.getByLabel('Amount to invest in ILS').fill('9000');
     await page.getByLabel('New money for Pension', { exact: true }).fill('5000');
-    await page.getByRole('button', { name: 'All the rest to Investments' }).click();
-    await expect(page.getByRole('button', { name: 'All the rest to Investments' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    // Investments' rule is "whatever is left", so it takes what Pension's typed ₪5,000 and Kids' rule
+    // leave: no "the rest" toggle is offered for it.
+    await expect(page.getByRole('button', { name: 'All the rest to Investments' })).toHaveCount(0);
     const split = await readSplit(page);
     // Kids keeps its rule (₪1,000 first) and its ₪250 cash; Investments gets 9,000 − 5,000 − 1,000.
     expect(split.Pension).toEqual({ newMoney: 5000, budget: 5000 });

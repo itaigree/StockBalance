@@ -17,7 +17,7 @@ import {
   type InvestInputs,
   type SavedPlan,
 } from '../lib/investDraft';
-import { describeRule } from '../lib/rules';
+import { shortRule } from '../lib/rules';
 import { MarketBar } from '../components/MarketBar';
 import { NumberField } from '../components/NumberField';
 import { CategoryDetails, Chevron, ReceiptOrders } from '../components/PlanResultView';
@@ -134,12 +134,23 @@ export function InvestPage() {
 
   const usdIls = rateOverride ?? data.fx?.usdIls ?? null;
   const split = useMemo(() => splitContribution(total ?? 0, categories), [total, categories]);
+  const rest = restId !== null && categories.some((c) => c.id === restId) ? restId : null;
+  // A typed amount comes out of the total first; the categories still on their rules share what is
+  // left by those rules, so "whatever is left" really gets what is left. (With a category taking "all
+  // the rest", that one absorbs the difference instead.)
+  const typedIls = categories.reduce((s, c) => (c.id in overrides ? s + (overrides[c.id] ?? 0) : s), 0);
+  const ruleSplit =
+    rest === null && categories.some((c) => c.id in overrides)
+      ? splitContribution(
+          Math.max(0, (total ?? 0) - typedIls),
+          categories.filter((c) => !(c.id in overrides)),
+        )
+      : split;
   const newMoney: Record<string, number> = {};
   const budgets: Record<string, number> = {};
   for (const c of categories) {
-    newMoney[c.id] = c.id in overrides ? (overrides[c.id] ?? 0) : (split.amounts[c.id] ?? 0);
+    newMoney[c.id] = c.id in overrides ? (overrides[c.id] ?? 0) : (ruleSplit.amounts[c.id] ?? 0);
   }
-  const rest = restId !== null && categories.some((c) => c.id === restId) ? restId : null;
   if (rest !== null) {
     const others = categories.reduce((s, c) => (c.id === rest ? s : s + newMoney[c.id]), 0);
     newMoney[rest] = Math.max(0, Math.round(((total ?? 0) - others) * 100) / 100);
@@ -668,15 +679,16 @@ function CategoryLine({
   onToggleRest: () => void;
 }) {
   const cash = category.cashIls;
-  const cashNote = isZeroMoney(cash)
+  // The amount and the words after it: the amount never breaks across lines, the words may.
+  const cashNote: [string, string] | null = isZeroMoney(cash)
     ? null
     : cash > 0
       ? useCash
-        ? `+${fmtIls(cash)} cash from before`
-        : `${fmtIls(cash)} cash from before, not used`
+        ? [`+${fmtIls(cash)}`, ' cash from before']
+        : [fmtIls(cash), ' cash from before, not used']
       : useCash
-        ? `−${fmtIls(-cash)} overspent before`
-        : `${fmtIls(-cash)} overspent before, not counted`;
+        ? [`−${fmtIls(-cash)}`, ' overspent before']
+        : [fmtIls(-cash), ' overspent before, not counted'];
   return (
     <div className="receipt-line category-line">
       <div className="line-name">
@@ -684,14 +696,16 @@ function CategoryLine({
           <span className="dot" style={{ background: category.color }} />
           <strong>{category.name}</strong>
           {overridden && !isRest && <span className="badge">edited</span>}
-          {isRest && <span className="badge good">all the rest</span>}
         </div>
         <div className="line-note">
-          {describeRule(category.contribution)}
+          {shortRule(category.contribution)}
           {cashNote && (
             <>
               {' · '}
-              <span className={`nowrap${cash < 0 && useCash ? ' bad-text' : ''}`}>{cashNote}</span>
+              <span className={`cash-note${cash < 0 && useCash ? ' bad-text' : ''}`}>
+                <span className="nowrap">{cashNote[0]}</span>
+                {cashNote[1]}
+              </span>
             </>
           )}
         </div>
@@ -711,15 +725,18 @@ function CategoryLine({
             onValidityChange={onValidityChange}
           />
         )}
-        <button
-          type="button"
-          className={`small rest-toggle${isRest ? '' : ' secondary'}`}
-          aria-pressed={isRest}
-          aria-label={`All the rest to ${category.name}`}
-          onClick={onToggleRest}
-        >
-          The rest
-        </button>
+        {(isRest || category.contribution.kind !== 'remainder') && (
+          <button
+            type="button"
+            className="rest-toggle"
+            aria-pressed={isRest}
+            aria-label={`All the rest to ${category.name}`}
+            title={isRest ? 'Stop giving this category the rest' : 'Give this category whatever is left of the amount'}
+            onClick={onToggleRest}
+          >
+            {isRest ? 'gets the rest' : 'the rest'}
+          </button>
+        )}
       </div>
       {amount < 0 && <div className="error-text line-error">0 or more.</div>}
       {unreadable && !isRest && <div className="error-text line-error">{UNREADABLE}</div>}

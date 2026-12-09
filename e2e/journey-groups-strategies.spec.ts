@@ -576,11 +576,11 @@ async function readPlan(page: Page): Promise<ShownPlan> {
       ? [...ordersSection.querySelectorAll('tbody tr:not(.excluded-row):not(.skip-confirm)')].map((tr) => {
           const td = tr.querySelectorAll('td');
           return {
-            ticker: text(td[1]),
+            ticker: text(td[1].querySelector('.order-ticker')),
             shares: text(td[2]),
             price: text(td[3]),
             cost: text(td[4]),
-            owners: [...td[5].querySelectorAll('.owner-chip')].map((c) => text(c)),
+            owners: [...td[1].querySelectorAll('.owner-chip')].map((c) => text(c)),
           };
         })
       : [];
@@ -1085,14 +1085,12 @@ test('merge and split categories with groups: category pages and the plan agree 
   await checkCategoryPage(page, 'Pension B', price);
   await checkCategoryPage(page, 'Investments', price);
 
-  // A plan for the three: Pension B gets ₪2,000 typed for this purchase. That makes the categories
-  // add up to ₪14,000, more than the ₪12,000 typed, so the page asks first and offers to make it ₪14,000.
+  // A plan for the three: Pension B gets ₪2,000 typed for this purchase, out of the ₪12,000; the other
+  // two share the ₪10,000 left by their rules.
   await gotoTab(page, 'Invest');
   await page.getByLabel('Amount to invest in ILS').fill('12000');
   await page.getByLabel('New money for Pension B', { exact: true }).fill('2000');
-  await expect(page.getByRole('alert')).toContainText('more than the ₪12,000.00 you entered');
-  await expect(page.getByRole('region', { name: 'Orders to place' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Make the amount ₪14,000.00' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   const names = ['Pension', 'Pension B', 'Investments'];
   for (const strategy of ['balance', 'fewest'] as const) {
     for (const wholeShares of [true, false]) {
@@ -1100,10 +1098,10 @@ test('merge and split categories with groups: category pages and the plan agree 
       await test.step(JSON.stringify(o), async () => {
         await setOptions(page, o);
         const plan = await readPlan(page);
-        // Pension: 70% of ₪12,000 + ₪125 cash; Investments: the other 30%; Pension B: ₪2,000 + ₪125.
-        expect(plan.cats.Pension.budgetIls).toBeCloseTo(8525, 2);
+        // Pension: 70% of ₪10,000 + ₪125 cash; Investments: the other 30%; Pension B: ₪2,000 + ₪125.
+        expect(plan.cats.Pension.budgetIls).toBeCloseTo(7125, 2);
         expect(plan.cats['Pension B'].budgetIls).toBeCloseTo(2125, 2);
-        expect(plan.cats.Investments.budgetIls).toBeCloseTo(3600, 2);
+        expect(plan.cats.Investments.budgetIls).toBeCloseTo(3000, 2);
         await checkPlan(page, plan, o, price, names);
       });
     }

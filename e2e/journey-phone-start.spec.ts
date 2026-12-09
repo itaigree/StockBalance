@@ -158,7 +158,7 @@ async function readPlan(page: Page, categoryNames: string[]): Promise<ReadPlan> 
   for (let i = 0; i < n; i++) {
     const cells = rows.nth(i).locator('td');
     orders.push({
-      ticker: (await cells.nth(1).textContent())!.trim(),
+      ticker: (await cells.nth(1).locator('.order-ticker').textContent())!.trim(),
       shares: Number((await cells.nth(2).textContent())!.replace(/,/g, '')),
       priceUsd: money(await cells.nth(3).textContent()),
       costUsd: money(await cells.nth(4).textContent()),

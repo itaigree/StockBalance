@@ -92,7 +92,23 @@
   padding: 0 0.6rem;
 }
 .rest-toggle {
-  min-height: 2.75rem;
+  min-height: 44px;
+  padding: 0 0.4rem;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--accent);
+  font-size: 0.93rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rest-toggle:hover {
+  filter: none;
+  background: var(--accent-soft);
+}
+.rest-toggle[aria-pressed='true'] {
+  background: var(--good-soft);
+  color: var(--good);
 }
 .receipt-check {
   margin: 0.35rem 0 0.25rem;
@@ -191,10 +207,6 @@
   }
   .category-line .number-field .affix {
     padding: 0 0.35rem;
-  }
-  .rest-toggle {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
   }
   .rest-amount {
     min-width: 5.5rem;

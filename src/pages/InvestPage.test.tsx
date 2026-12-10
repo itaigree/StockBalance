@@ -74,7 +74,7 @@ describe('InvestPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('more than the ₪10,000.00 you entered');
     expect(screen.queryByRole('region', { name: 'Orders to place' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'I made a purchase' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Make the amount ₪12,000.00' }));
+    await user.click(screen.getByRole('button', { name: 'Change the amount to ₪12,000.00' }));
     // Every category keeps its amount; only the total changes.
     expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('12,000');
     expect(screen.getByLabelText('New money for Pension')).toHaveValue('0');
@@ -109,9 +109,9 @@ describe('InvestPage', () => {
     );
     saveFromOtherCopy(changed);
     expect(orderRows()).toEqual(before);
-    expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
+    expect(screen.getByText(/Prices changed after these orders were worked out/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
-    expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Prices changed after these orders/)).not.toBeInTheDocument();
     expect(orderRows()).not.toEqual(before);
   });
 
@@ -347,7 +347,7 @@ describe('InvestPage', () => {
     expect(rate).toHaveValue('');
     await user.type(rate, '3.65');
     expect(rate).toHaveValue('3.65');
-    expect(screen.getByText(/rate 3\.6500/)).toBeInTheDocument();
+    expect(screen.getByText('This round: rate 3.6500')).toBeInTheDocument();
   });
 
   it('shows fractional orders with every decimal that is recorded', async () => {

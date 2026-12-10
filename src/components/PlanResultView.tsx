@@ -292,8 +292,8 @@ export function ReceiptOrders({
                 <td colSpan={stacked ? 2 : 3}>
                   Orders
                   <span className="orders-ils">
-                    ≈ {fmtIls(plan.totals.spentIls)} at {fmtRate(usdIls)}
-                    {fxFeePercent ? ` + ${fxFeePercent}% fee` : ''}
+                    ≈ {fmtIls(plan.totals.spentIls)} (rate {fmtRate(usdIls)}
+                    {fxFeePercent ? ` + ${fxFeePercent}% fee` : ''})
                   </span>
                 </td>
                 <td className="num" colSpan={stacked ? 2 : 1}>

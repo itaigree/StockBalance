@@ -221,6 +221,24 @@ export function InvestPage() {
           : null));
   const plan = shown?.plan ?? null;
 
+  // Prices or the rate changed (e.g. "Refresh prices") while orders are on screen: keep the plan the
+  // person may be placing, and offer to recalculate, instead of changing the orders under them.
+  const marketKey = JSON.stringify([data.prices, data.fx?.usdIls ?? null]);
+  const lastMarketKey = useRef(marketKey);
+  const lastShown = useRef<SavedPlan | null>(null);
+  useEffect(() => {
+    if (lastMarketKey.current === marketKey) return;
+    lastMarketKey.current = marketKey;
+    const before = lastShown.current;
+    if (!frozen && before && before.plan.errors.length === 0 && before.plan.orders.length > 0) {
+      setFrozen({ ...before, savedAt: new Date().toISOString() });
+    }
+  }, [marketKey]);
+  // After the check above, so it still sees the plan from before the prices changed.
+  useEffect(() => {
+    lastShown.current = shown;
+  });
+
   // Keep the latest plan so it survives a reload; forget it once there is nothing to plan. While an
   // amount or option is being corrected, the last good plan stays saved.
   const planKey = livePlan && shown ? JSON.stringify({ ...shown, savedAt: '' }) : '';
@@ -544,6 +562,15 @@ export function InvestPage() {
         )}
       </div>
 
+      {/* What the plan says, for screen readers, whenever it changes. */}
+      <div className="visually-hidden" aria-live="polite">
+        {plan && shown && plan.errors.length === 0
+          ? plan.orders.length > 0
+            ? `${plan.orders.length} order${plan.orders.length === 1 ? '' : 's'} to place, ${fmtUsd(plan.totals.spentUsd)}. ${fmtIls(plan.totals.leftoverIls)} stays as cash.`
+            : 'Nothing to buy with these amounts this time.'
+          : ''}
+      </div>
+
       {canRecord && (
         <button type="button" className="record-button" onClick={() => setRecording(shown)}>
           I made a purchase
@@ -692,7 +719,7 @@ function CategoryLine({
   return (
     <div className="receipt-line category-line">
       <div className="line-name">
-        <div className="row nowrap">
+        <div className="row category-name">
           <span className="dot" style={{ background: category.color }} />
           <strong>{category.name}</strong>
           {overridden && !isRest && <span className="badge">edited</span>}

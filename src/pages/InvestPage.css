@@ -136,6 +136,12 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.subtotal-note {
+  display: block;
+  font-size: 0.93rem;
+  font-weight: 400;
+  color: var(--muted);
+}
 .receipt-note {
   margin: 0.75rem 0 0;
 }

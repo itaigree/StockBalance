@@ -116,11 +116,11 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
     : !rowsValid
       ? exact
         ? 'Enter the price you paid for each stock.'
-        : 'Enter the shares bought (0 if none) and a price above 0 for each stock.'
+        : 'Check the shares and prices above.'
       : !extrasValid
         ? `Finish the added stock: ${firstExtraError ?? ''}`
         : !anyBought
-          ? 'At least one stock must have shares bought.'
+          ? 'Enter the shares of at least one stock you bought.'
           : !rateValid
             ? 'Enter the USD/ILS rate you got.'
             : !feeValid
@@ -213,6 +213,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                   <NumberField
                     className="narrow"
                     prefix="$"
+                    decimals={2}
                     value={rows[i]?.price ?? null}
                     aria-label={`Price paid for ${o.ticker}`}
                     onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, price: v } : x)))}
@@ -222,8 +223,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
             </ul>
             <div>
               Total {fmtUsd(totalUsd)}
-              {totalIls !== null && ` · ${fmtIls(totalIls)} at ${fmtRate(usedRate)}`}
-              {usedFee > 0 && ` + ${usedFee}% fee`}
+              {totalIls !== null && ` · ${fmtIls(totalIls)} (rate ${fmtRate(usedRate)}${usedFee > 0 ? ` + ${usedFee}% fee` : ''})`}
             </div>
           </div>
         ) : (
@@ -261,6 +261,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                         <NumberField
                           className="narrow"
                           prefix="$"
+                          decimals={2}
                           value={r.price}
                           aria-label={`Price paid for ${r.ticker}`}
                           onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, price: v } : x)))}
@@ -350,6 +351,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                             <NumberField
                               className="narrow"
                               prefix="$"
+                              decimals={2}
                               value={x.price}
                               placeholder={known !== null ? String(known) : ''}
                               aria-label={`Price of added stock ${i + 1}`}

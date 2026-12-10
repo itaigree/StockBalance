@@ -9,6 +9,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
   prefix?: string;
   /** Text shown after the input, e.g. "%". */
   suffix?: string;
+  /** Decimals always shown when the field isn't being edited, e.g. 2 for a price ("72.90"). */
+  decimals?: number;
   /**
    * Told whether the text can be read as a number (empty counts as readable), and the text, so a form
    * can refuse to save "5.5." or "100%" instead of treating it like an empty field. A field that goes
@@ -19,7 +21,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
   initialText?: string;
 };
 
-const format = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 10 });
+const format = (n: number, decimals = 0) =>
+  n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: Math.max(10, decimals) });
 
 /**
  * Text input for numbers that lets the user type freely ("1,000", "0.", "") and reports the parsed
@@ -33,6 +36,7 @@ export function NumberField({
   onChange,
   prefix,
   suffix,
+  decimals = 0,
   className,
   onBlur,
   onFocus,
@@ -40,14 +44,14 @@ export function NumberField({
   initialText,
   ...rest
 }: Props) {
-  const [text, setText] = useState(() => initialText ?? (value === null ? '' : format(value)));
+  const [text, setText] = useState(() => initialText ?? (value === null ? '' : format(value, decimals)));
   const lastEmitted = useRef<number | null>(value);
   const focused = useRef(false);
 
   useEffect(() => {
     if (value === lastEmitted.current) return;
     if (focused.current && lastEmitted.current === null && value !== null) return;
-    setText(value === null ? '' : format(value));
+    setText(value === null ? '' : format(value, decimals));
     lastEmitted.current = value;
   }, [value]);
 
@@ -86,9 +90,9 @@ export function NumberField({
           const n = parseNumber(text);
           if (value !== lastEmitted.current) {
             // The value changed (or was filled in by the parent) while typing: show it now.
-            setText(value === null ? '' : format(value));
+            setText(value === null ? '' : format(value, decimals));
             lastEmitted.current = value;
-          } else if (n !== null) setText(format(n));
+          } else if (n !== null) setText(format(n, decimals));
           onBlur?.(e);
         }}
       />

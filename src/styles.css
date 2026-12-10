@@ -721,6 +721,13 @@ label {
   flex-direction: column;
   gap: 0.4rem;
 }
+.exact-hint {
+  margin: 0 0 0.5rem;
+}
+.footer-reason {
+  margin-right: auto;
+  align-self: center;
+}
 .exact-list {
   list-style: none;
   padding: 0;

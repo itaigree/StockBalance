@@ -39,7 +39,7 @@ From `.impeccable/critique/` (2026-12-09, 28/40): F1, F3, F4, F5, F6, F8, F14, F
 
 ## Open
 - Settled in the build: "the rest" is a quiet text toggle on each line, not offered where the rule already is "whatever is left".
-- For the adapt pass: the order line has about 15px to spare at 360px with 3-letter tickers and whole shares. A 5-6 letter ticker (GOOGL, MXWO.L), fractional shares ("10.5195") or a price of $1,000 or more may push it past the card. Capture those at 360 and 390.
+- For the adapt pass: the order line has about 15px to spare at 360px with 3-letter tickers and whole shares. A 5-6 letter ticker (GOOGL, MXWO.L), fractional shares ("10.5195"), a price of $1,000 or more, or a six-figure cost (a ₪1,000,000 round: "$139,222.60" pushes the table about 20px past the card at 360) may push it past the card. Capture those at 360 and 390.
 - For the typeset pass: a category taking "the rest" shows its amount as "₪2,800.00" while the fields show "2,800".
 
 ## Direction contract

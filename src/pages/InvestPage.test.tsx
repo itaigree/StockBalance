@@ -98,6 +98,57 @@ describe('InvestPage', () => {
     expect(screen.getByRole('button', { name: `Placed ${ticker}` })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('keeps the orders shown when prices change, and offers to recalculate', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const before = orderRows();
+    // Prices drop by a fifth (e.g. "Refresh prices", here saved by another tab).
+    const changed = savedData();
+    changed.prices = Object.fromEntries(
+      Object.entries(changed.prices).map(([t, p]) => [t, { ...p, priceUsd: Math.round(p.priceUsd * 80) / 100 }]),
+    );
+    saveFromOtherCopy(changed);
+    expect(orderRows()).toEqual(before);
+    expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
+    expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+    expect(orderRows()).not.toEqual(before);
+  });
+
+  it('records the price actually paid for the recommended shares', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const ticker = orderRows()[0].split(' ')[0];
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
+    expect(within(dialog).getByRole('radio', { name: 'I bought the recommended shares' })).toBeChecked();
+    const price = within(dialog).getByLabelText(`Price paid for ${ticker}`);
+    await user.clear(price);
+    // The button says why it can't be pressed.
+    expect(within(dialog).getByRole('button', { name: 'Record purchase' })).toBeDisabled();
+    expect(within(dialog).getByText('Enter the price you paid for each stock.')).toBeInTheDocument();
+    await user.type(price, '50.25');
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    expect(savedData().transactions[0].orders.find((o) => o.ticker === ticker)!.priceUsd).toBe(50.25);
+  });
+
+  it('keeps the record dialog open on a tap outside once something was changed, and keeps Tab inside it', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
+    await user.click(within(dialog).getByLabelText('I bought something different'));
+    await user.click(document.querySelector('.modal-backdrop')!);
+    expect(screen.getByRole('dialog', { name: 'Record the purchase' })).toBeInTheDocument();
+    // Tab from the last control goes round to the first, never to the page behind.
+    within(dialog).getByRole('button', { name: 'Record purchase' }).focus();
+    await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('records the purchase into holdings, cash and the purchase list, and can undo it', async () => {
     const data = sample();
     const { user } = renderApp('invest', data);

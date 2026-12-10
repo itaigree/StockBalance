@@ -59,9 +59,21 @@
   flex-basis: 100%;
   text-align: right;
 }
-.row.nowrap {
+/* A long category name wraps beside its dot rather than pushing the amount field out of the card. */
+.line-name .category-name {
   flex-wrap: nowrap;
-  white-space: nowrap;
+  align-items: baseline;
+  gap: 0 0.35rem;
+}
+.line-name .category-name strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.category-name .dot {
+  flex: none;
+}
+.category-name .badge {
+  flex: none;
 }
 .amount-cell {
   display: inline-flex;
@@ -201,9 +213,17 @@
   min-width: 4rem;
 }
 
+/* Fields grow with the amount where the browser can size a field to its content. */
+@supports (field-sizing: content) {
+  .category-line .number-field input[type='text'] {
+    field-sizing: content;
+    min-width: 5rem;
+    max-width: 8rem;
+  }
+}
 @media (max-width: 640px) {
   .category-line .number-field input[type='text'] {
-    width: 5rem;
+    width: 6rem;
   }
   .category-line .number-field .affix {
     padding: 0 0.35rem;

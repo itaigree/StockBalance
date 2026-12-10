@@ -25,7 +25,7 @@
 }
 .receipt-head {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.93rem;
   font-weight: 700;
   color: var(--muted);
 }
@@ -98,10 +98,13 @@
 .rest-amount {
   display: inline-block;
   min-width: 6rem;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
   padding: 0 0.6rem;
+}
+.rest-amount .affix {
+  margin-right: 0.35rem;
+  color: var(--muted);
 }
 .rest-toggle {
   min-height: 44px;
@@ -236,5 +239,6 @@
   }
   .rest-amount {
     min-width: 5.5rem;
+    font-size: 16px;
   }
 }

@@ -760,7 +760,8 @@ function CategoryLine({
       <div className="amount-cell">
         {isRest ? (
           <span className="rest-amount" aria-label={`New money for ${category.name}`}>
-            {fmtIls(amount)}
+            <span className="affix">₪</span>
+            {amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}
           </span>
         ) : (
           <NumberField

@@ -82,6 +82,20 @@ h4 {
   line-height: 1.25;
   margin: 0 0 0.5rem;
 }
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+p,
+li,
+.banner,
+.hint,
+.line-note,
+.receipt-grand-sub {
+  text-wrap: pretty;
+}
 h1 {
   font-size: 1.5rem;
 }
@@ -125,7 +139,7 @@ a {
 }
 .brand {
   font-weight: 700;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   padding-bottom: 0.6rem;
   white-space: nowrap;
 }
@@ -217,7 +231,7 @@ main {
   color: var(--muted);
 }
 .small-text {
-  font-size: 0.85rem;
+  font-size: 0.93rem;
 }
 .num {
   font-variant-numeric: tabular-nums;
@@ -264,7 +278,7 @@ main {
   display: inline-block;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.93rem;
   font-weight: 600;
   background: var(--surface-2);
   color: var(--muted);
@@ -328,11 +342,9 @@ td {
   vertical-align: middle;
 }
 th {
-  font-size: 0.8rem;
+  font-size: 0.93rem;
   font-weight: 600;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 th.num,
@@ -389,7 +401,7 @@ button.danger {
 }
 button.small {
   padding: 0.25rem 0.6rem;
-  font-size: 0.85rem;
+  font-size: 0.93rem;
 }
 .link-button {
   background: none;
@@ -444,7 +456,7 @@ label {
 }
 .field .hint {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.93rem;
   font-weight: 400;
 }
 .checkbox {
@@ -557,12 +569,12 @@ label {
 }
 .market-bar .failures summary {
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: 0.93rem;
 }
 .market-bar .failures ul {
   margin: 0.25rem 0 0;
   padding-left: 1.2rem;
-  font-size: 0.85rem;
+  font-size: 0.93rem;
 }
 
 /* ---------- Modal ---------- */
@@ -629,6 +641,15 @@ label {
   body {
     font-size: 14px;
   }
+  /* 16px or more: iOS Safari zooms the whole page when a smaller field is tapped. */
+  input[type='text'],
+  input[type='password'],
+  input[type='date'],
+  input[type='number'],
+  select,
+  textarea {
+    font-size: 16px;
+  }
   main {
     padding: 1rem 0.75rem 3rem;
   }
@@ -650,7 +671,7 @@ label {
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
-  font-size: 0.85rem;
+  font-size: 0.93rem;
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
   background: var(--surface-2);
@@ -658,7 +679,7 @@ label {
 
 .error-text {
   color: var(--bad);
-  font-size: 0.85rem;
+  font-size: 0.93rem;
   font-weight: 500;
 }
 .visually-hidden {

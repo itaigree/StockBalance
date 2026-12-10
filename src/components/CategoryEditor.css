@@ -93,12 +93,12 @@
   margin: 0;
 }
 .small-select {
-  font-size: 0.85rem;
+  font-size: 0.93rem;
   padding: 0.3rem 0.4rem;
   max-width: 12rem;
 }
 .stock-rows .take-out {
   display: block;
   margin-top: 0.25rem;
-  font-size: 0.8rem;
+  font-size: 0.93rem;
 }

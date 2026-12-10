@@ -427,10 +427,10 @@ describe('InvestPage', () => {
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
     await user.type(screen.getByLabelText('New money for Pension'), '1000');
     await user.click(screen.getByRole('button', { name: 'All the rest to Investments' }));
-    expect(screen.getByLabelText('New money for Investments')).toHaveTextContent('₪9,000.00');
+    expect(screen.getByLabelText('New money for Investments')).toHaveTextContent(/^₪\s*9,000$/);
     // Changing another amount updates the rest.
     await user.type(screen.getByLabelText('New money for Kids'), '1000');
-    expect(screen.getByLabelText('New money for Investments')).toHaveTextContent('₪8,000.00');
+    expect(screen.getByLabelText('New money for Investments')).toHaveTextContent(/^₪\s*8,000$/);
     expect(screen.queryByText(/isn't assigned/)).not.toBeInTheDocument();
     // Turning it off keeps the amount as a typed one.
     await user.click(screen.getByRole('button', { name: 'All the rest to Investments' }));

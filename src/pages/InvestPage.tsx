@@ -56,6 +56,8 @@ export function InvestPage() {
    * the categories are still as they were when it was made.
    */
   const catsKey = categoriesKey(categories);
+  /** Why the shown plan is kept as it was: restored after a reload, or prices changed while it was shown. */
+  const [frozenBy, setFrozenBy] = useState<'reload' | 'prices'>('reload');
   const [frozen, setFrozen] = useState<SavedPlan | null>(() =>
     draft && planStillFits(draft.saved, categories) ? draft.saved : null,
   );
@@ -221,6 +223,25 @@ export function InvestPage() {
           : null));
   const plan = shown?.plan ?? null;
 
+  // Prices or the rate changed (e.g. "Refresh prices") while orders are on screen: keep the plan the
+  // person may be placing, and offer to recalculate, instead of changing the orders under them.
+  const marketKey = JSON.stringify([data.prices, data.fx?.usdIls ?? null]);
+  const lastMarketKey = useRef(marketKey);
+  const lastShown = useRef<SavedPlan | null>(null);
+  useEffect(() => {
+    if (lastMarketKey.current === marketKey) return;
+    lastMarketKey.current = marketKey;
+    const before = lastShown.current;
+    if (!frozen && before && before.plan.errors.length === 0 && before.plan.orders.length > 0) {
+      setFrozenBy('prices');
+      setFrozen({ ...before, savedAt: new Date().toISOString() });
+    }
+  }, [marketKey]);
+  // After the check above, so it still sees the plan from before the prices changed.
+  useEffect(() => {
+    lastShown.current = shown;
+  });
+
   // Keep the latest plan so it survives a reload; forget it once there is nothing to plan. While an
   // amount or option is being corrected, the last good plan stays saved.
   const planKey = livePlan && shown ? JSON.stringify({ ...shown, savedAt: '' }) : '';
@@ -357,7 +378,7 @@ export function InvestPage() {
       <div key="mismatch" className="banner warn receipt-note" role="alert">
         {sumNew < total
           ? `${fmtIls(total - sumNew)} of the ${fmtIls(total)} isn't assigned to any category.`
-          : `The amounts add up to ${fmtIls(sumNew)}, which is more than the ${fmtIls(total)} you entered.`}{' '}
+          : `The categories' amounts add up to ${fmtIls(sumNew)}, which is more than the ${fmtIls(total)} you entered.`}{' '}
         Change a category's amount, or the amount to invest, to see what to buy.
         {sumNew > 0 && (
           <div className="row">
@@ -370,7 +391,7 @@ export function InvestPage() {
                 setTotal(Math.round(sumNew * 100) / 100);
               }}
             >
-              Make the amount {fmtIls(sumNew)}
+              Change the amount to {fmtIls(sumNew)}
             </button>
           </div>
         )}
@@ -505,7 +526,15 @@ export function InvestPage() {
             </div>
           )}
           <div className="receipt-subtotal">
-            <span>To invest</span>
+            <span>
+              To invest
+              {useCash && !isZeroMoney(toInvest - sumNew) && (
+                <span className="subtotal-note">
+                  {fmtIls(sumNew)} {toInvest > sumNew ? '+' : '−'} {fmtIls(Math.abs(toInvest - sumNew))}{' '}
+                  {toInvest > sumNew ? 'cash from before' : 'overspent before'}
+                </span>
+              )}
+            </span>
             <span className="num">{fmtIls(toInvest)}</span>
           </div>
         </section>
@@ -521,7 +550,16 @@ export function InvestPage() {
         )}
         {frozen && shown && (
           <div className="banner info receipt-note" role="status">
-            This is the plan you made {fmtAgo(frozen.savedAt)} ({fmtDateTime(frozen.savedAt)}), with the prices from then.
+            {frozenBy === 'prices' ? (
+              <>
+                Prices changed after these orders were worked out. They stay as they were, so you can keep placing them.
+              </>
+            ) : (
+              <>
+                This is the plan you made {fmtAgo(frozen.savedAt)} ({fmtDateTime(frozen.savedAt)}), with the prices from
+                then.
+              </>
+            )}{' '}
             If you already bought, press "I made a purchase" below.{' '}
             <button type="button" className="link-button" onClick={() => setFrozen(null)}>
               Recalculate with today's prices
@@ -542,6 +580,15 @@ export function InvestPage() {
             onTogglePlaced={(k) => setPlaced((ps) => (ps.includes(k) ? ps.filter((p) => p !== k) : [...ps, k]))}
           />
         )}
+      </div>
+
+      {/* What the plan says, for screen readers, whenever it changes. */}
+      <div className="visually-hidden" aria-live="polite">
+        {plan && shown && plan.errors.length === 0
+          ? plan.orders.length > 0
+            ? `${plan.orders.length} order${plan.orders.length === 1 ? '' : 's'} to place, ${fmtUsd(plan.totals.spentUsd)}. ${fmtIls(plan.totals.leftoverIls)} stays as cash.`
+            : 'Nothing to buy with these amounts this time.'
+          : ''}
       </div>
 
       {canRecord && (
@@ -692,7 +739,7 @@ function CategoryLine({
   return (
     <div className="receipt-line category-line">
       <div className="line-name">
-        <div className="row nowrap">
+        <div className="row category-name">
           <span className="dot" style={{ background: category.color }} />
           <strong>{category.name}</strong>
           {overridden && !isRest && <span className="badge">edited</span>}
@@ -713,7 +760,8 @@ function CategoryLine({
       <div className="amount-cell">
         {isRest ? (
           <span className="rest-amount" aria-label={`New money for ${category.name}`}>
-            {fmtIls(amount)}
+            <span className="affix">₪</span>
+            {amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}
           </span>
         ) : (
           <NumberField
@@ -759,7 +807,7 @@ function MissingRate() {
           if (rate !== null && rate > 0) actions.setManualFx(rate);
         }}
       >
-        <NumberField value={rate} onChange={setRate} className="narrow" aria-label="USD/ILS rate" placeholder="3.70" />
+        <NumberField value={rate} onChange={setRate} className="narrow" aria-label="USD/ILS rate" placeholder="e.g. 3.70" />
         <button type="submit" className="small" disabled={rate === null || !(rate > 0)}>
           Use this rate
         </button>

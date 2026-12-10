@@ -7,13 +7,20 @@ interface Props {
   /** Buttons shown at the bottom. */
   footer?: ReactNode;
   wide?: boolean;
+  /**
+   * Something typed in the dialog would be lost: a click outside it or Escape doesn't close it (Cancel
+   * and × still do), so a stray tap can't throw the edits away.
+   */
+  keepOpen?: boolean;
 }
 
-/** Simple accessible modal dialog. Closes on Escape or backdrop click. */
-export function Modal({ title, onClose, children, footer, wide }: Props) {
+/** Simple accessible modal dialog. Closes on Escape or backdrop click; Tab stays inside it. */
+export function Modal({ title, onClose, children, footer, wide, keepOpen = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const keepOpenRef = useRef(keepOpen);
+  keepOpenRef.current = keepOpen;
   // Where focus was when the dialog opened, read while rendering — before an autoFocus field inside
   // the dialog takes it — so it can go back there on close.
   const [previous] = useState(() => document.activeElement as HTMLElement | null);
@@ -29,7 +36,26 @@ export function Modal({ title, onClose, children, footer, wide }: Props) {
     // In development React runs this twice, and the first cleanup has given focus back to `previous`.
     else (initialFocus.current ?? ref.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
+      if (e.key === 'Escape' && !keepOpenRef.current) onCloseRef.current();
+      // Tab and Shift+Tab go round the dialog's own controls, never to the page behind it.
+      if (e.key === 'Tab' && ref.current) {
+        const focusable = [
+          ...ref.current.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+          ),
+        ].filter((el) => !el.closest('[hidden]'));
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const inside = ref.current.contains(document.activeElement);
+        if (e.shiftKey && (!inside || document.activeElement === first || document.activeElement === ref.current)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => {
@@ -55,7 +81,7 @@ export function Modal({ title, onClose, children, footer, wide }: Props) {
         if (e.target !== e.currentTarget) pressedOutside.current = false;
       }}
       onClick={(e) => {
-        if (pressedOutside.current && e.target === e.currentTarget) onCloseRef.current();
+        if (pressedOutside.current && e.target === e.currentTarget && !keepOpen) onCloseRef.current();
         pressedOutside.current = false;
       }}
     >

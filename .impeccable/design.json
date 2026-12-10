@@ -1,0 +1,635 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T20:44:03+00:00",
+  "title": "Design System: StockBalance",
+  "extensions": {
+    "colorMeta": {
+      "order-blue": {
+        "role": "primary",
+        "displayName": "Order Blue",
+        "canonical": "#2563eb",
+        "oklch": "oklch(54.6% 0.215 262.9)",
+        "dark": "#5b8def",
+        "tonalRamp": [
+          "#000234",
+          "#001967",
+          "#07359b",
+          "#1b54d1",
+          "#3d79f9",
+          "#6aa1ff",
+          "#99c8ff",
+          "#ccefff"
+        ]
+      },
+      "order-blue-soft": {
+        "role": "primary",
+        "displayName": "Order Blue Wash",
+        "canonical": "#e0e9fd",
+        "oklch": "oklch(93.3% 0.029 266.4)",
+        "dark": "#1c2b4a",
+        "tonalRamp": [
+          "#090b11",
+          "#21252e",
+          "#3c424f",
+          "#5a6171",
+          "#7b8293",
+          "#9ea5b4",
+          "#c3c9d6",
+          "#eaeef8"
+        ]
+      },
+      "on-order-blue": {
+        "role": "primary",
+        "displayName": "On Order Blue",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "dark": "#0b1020",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "cool-ground": {
+        "role": "neutral",
+        "displayName": "Cool Ground",
+        "canonical": "#f6f7f9",
+        "oklch": "oklch(97.6% 0.003 264.5)",
+        "dark": "#0f1216",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414243",
+          "#606163",
+          "#818284",
+          "#a4a5a7",
+          "#c8c9cb",
+          "#edeef0"
+        ]
+      },
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "dark": "#171b21",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "quiet-panel": {
+        "role": "neutral",
+        "displayName": "Quiet Panel",
+        "canonical": "#f1f3f6",
+        "oklch": "oklch(96.3% 0.005 258.3)",
+        "dark": "#1f242c",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#242527",
+          "#404244",
+          "#606164",
+          "#818285",
+          "#a3a5a8",
+          "#c7c9cc",
+          "#edeff2"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#dde1e7",
+        "oklch": "oklch(90.8% 0.009 258.3)",
+        "dark": "#2d343e",
+        "tonalRamp": [
+          "#090b0f",
+          "#22252a",
+          "#3f4247",
+          "#5e6167",
+          "#7f8388",
+          "#a1a5ab",
+          "#c5c9cf",
+          "#ebeff5"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1b1f24",
+        "oklch": "oklch(23.7% 0.011 254.1)",
+        "dark": "#e6e9ee",
+        "tonalRamp": [
+          "#080b10",
+          "#21252b",
+          "#3e4248",
+          "#5d6268",
+          "#7e8389",
+          "#a0a6ac",
+          "#c4cad1",
+          "#e9eff6"
+        ]
+      },
+      "slate-note": {
+        "role": "neutral",
+        "displayName": "Slate Note",
+        "canonical": "#5f6b7a",
+        "oklch": "oklch(52.3% 0.028 254.1)",
+        "dark": "#9aa5b4",
+        "tonalRamp": [
+          "#080b11",
+          "#1f262e",
+          "#3a434e",
+          "#576270",
+          "#788492",
+          "#9ca6b3",
+          "#c1cad5",
+          "#e9eff7"
+        ]
+      },
+      "done-green": {
+        "role": "state",
+        "displayName": "Done Green",
+        "canonical": "#15803d",
+        "oklch": "oklch(52.7% 0.137 150.1)",
+        "dark": "#4ade80",
+        "tonalRamp": [
+          "#001200",
+          "#00300a",
+          "#00511f",
+          "#127537",
+          "#3f9757",
+          "#70b880",
+          "#a0daab",
+          "#d2fbd9"
+        ]
+      },
+      "done-green-soft": {
+        "role": "state",
+        "displayName": "Done Green Wash",
+        "canonical": "#dcfce7",
+        "oklch": "oklch(96.2% 0.043 156.7)",
+        "dark": "#12301f",
+        "tonalRamp": [
+          "#050e08",
+          "#1a2920",
+          "#33483b",
+          "#4e6858",
+          "#6f8a79",
+          "#94ac9c",
+          "#bbcfc2",
+          "#e4f3e9"
+        ]
+      },
+      "heed-amber": {
+        "role": "state",
+        "displayName": "Heed Amber",
+        "canonical": "#b45309",
+        "oklch": "oklch(55.5% 0.146 49.0)",
+        "dark": "#fbbf24",
+        "tonalRamp": [
+          "#1f0000",
+          "#461000",
+          "#702800",
+          "#9c4300",
+          "#c2662d",
+          "#e08e61",
+          "#fcb793",
+          "#ffe2c8"
+        ]
+      },
+      "heed-amber-soft": {
+        "role": "state",
+        "displayName": "Heed Amber Wash",
+        "canonical": "#fef3c7",
+        "oklch": "oklch(96.2% 0.058 95.6)",
+        "dark": "#3a2c0b",
+        "tonalRamp": [
+          "#0f0b01",
+          "#2b250e",
+          "#494224",
+          "#6a613d",
+          "#8c835d",
+          "#aea585",
+          "#d0caae",
+          "#f4efdb"
+        ]
+      },
+      "stop-red": {
+        "role": "state",
+        "displayName": "Stop Red",
+        "canonical": "#b91c1c",
+        "oklch": "oklch(50.5% 0.190 27.5)",
+        "dark": "#f87171",
+        "tonalRamp": [
+          "#260000",
+          "#520000",
+          "#800309",
+          "#b0221f",
+          "#d84b42",
+          "#f67b6f",
+          "#ffa99d",
+          "#ffd9cf"
+        ]
+      },
+      "stop-red-soft": {
+        "role": "state",
+        "displayName": "Stop Red Wash",
+        "canonical": "#fee2e2",
+        "oklch": "oklch(93.6% 0.031 17.7)",
+        "dark": "#3b1414",
+        "tonalRamp": [
+          "#110909",
+          "#2e2121",
+          "#4e3d3d",
+          "#715b5b",
+          "#937c7c",
+          "#b49f9f",
+          "#d6c4c4",
+          "#f8ebeb"
+        ]
+      },
+      "series-1": {
+        "role": "data",
+        "displayName": "Chart colour 1",
+        "canonical": "#2a78d6",
+        "oklch": "oklch(57.5% 0.163 255.5)",
+        "dark": "#3987e5",
+        "tonalRamp": [
+          "#000829",
+          "#002256",
+          "#004085",
+          "#145fb5",
+          "#3c83db",
+          "#6ca7f5",
+          "#9bccff",
+          "#cef2ff"
+        ]
+      },
+      "series-2": {
+        "role": "data",
+        "displayName": "Chart colour 2",
+        "canonical": "#eb6834",
+        "oklch": "oklch(67.1% 0.175 40.6)",
+        "dark": "#d95926",
+        "tonalRamp": [
+          "#230000",
+          "#4d0100",
+          "#7a1900",
+          "#a93300",
+          "#d05827",
+          "#ed845d",
+          "#ffb090",
+          "#ffddc6"
+        ]
+      },
+      "series-3": {
+        "role": "data",
+        "displayName": "Chart colour 3",
+        "canonical": "#1baf7a",
+        "oklch": "oklch(66.9% 0.141 162.1)",
+        "dark": "#199e70",
+        "tonalRamp": [
+          "#001204",
+          "#003117",
+          "#00532f",
+          "#007749",
+          "#069a6a",
+          "#5bbb8f",
+          "#92dcb7",
+          "#c9fde1"
+        ]
+      },
+      "series-4": {
+        "role": "data",
+        "displayName": "Chart colour 4",
+        "canonical": "#eda100",
+        "oklch": "oklch(76.4% 0.161 75.1)",
+        "dark": "#c98500",
+        "tonalRamp": [
+          "#1c0400",
+          "#401900",
+          "#683300",
+          "#914f00",
+          "#b57200",
+          "#d4983a",
+          "#f1c07a",
+          "#ffe8b8"
+        ]
+      },
+      "series-5": {
+        "role": "data",
+        "displayName": "Chart colour 5",
+        "canonical": "#e87ba4",
+        "oklch": "oklch(71.6% 0.141 357.4)",
+        "dark": "#d55181",
+        "tonalRamp": [
+          "#1e000b",
+          "#450a25",
+          "#6e2142",
+          "#993b62",
+          "#bf5d83",
+          "#de86a5",
+          "#fab1c9",
+          "#ffddef"
+        ]
+      },
+      "series-6": {
+        "role": "data",
+        "displayName": "Chart colour 6",
+        "canonical": "#008300",
+        "oklch": "oklch(52.9% 0.180 142.5)",
+        "dark": "#008300",
+        "tonalRamp": [
+          "#001200",
+          "#003100",
+          "#005300",
+          "#007700",
+          "#379a33",
+          "#6bbb66",
+          "#9cdd97",
+          "#cffdcb"
+        ]
+      },
+      "series-other": {
+        "role": "data",
+        "displayName": "Chart Other",
+        "canonical": "#a3a9b1",
+        "oklch": "oklch(73.2% 0.013 255.5)",
+        "dark": "#5c6470",
+        "tonalRamp": [
+          "#080b11",
+          "#21252c",
+          "#3d4249",
+          "#5c6269",
+          "#7d838a",
+          "#a0a6ae",
+          "#c3cad2",
+          "#e9eff8"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Headline numbers such as category totals and summary figures."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The page title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section and card headings."
+      },
+      "total": {
+        "displayName": "Total",
+        "purpose": "The grand total of a receipt, and the share counts copied into the broker."
+      },
+      "subhead": {
+        "displayName": "Subhead",
+        "purpose": "h3, folded-section titles, the app name and tickers in an order list."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All running text and controls; 15px on desktop, 14px on phones."
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "Rule notes, hints, secondary lines; the floor for text a person must read on a phone."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table column headings, badges and small buttons; the Note size, set apart by weight."
+      },
+      "ticker": {
+        "displayName": "Ticker",
+        "purpose": "Stock symbols only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-lift",
+        "value": "0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08)",
+        "purpose": "Every card in light mode; none in dark."
+      },
+      {
+        "name": "toast",
+        "value": "0 4px 12px rgba(16, 24, 40, 0.18)",
+        "purpose": "The floating \"Copied\" confirmation."
+      },
+      {
+        "name": "dialog",
+        "value": "0 20px 50px rgba(0, 0, 0, 0.25)",
+        "purpose": "Modal dialogs over a 50% ink backdrop."
+      }
+    ],
+    "motion": [
+      {
+        "name": "disclosure",
+        "value": "transform 180ms ease-out",
+        "purpose": "The chevron of a folded section turning 90° when it opens."
+      },
+      {
+        "name": "state-fill",
+        "value": "background-color 150ms ease-out, border-color 150ms ease-out",
+        "purpose": "The placed check filling when pressed."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "Both transitions are off with prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow-phone",
+        "value": "400px"
+      },
+      {
+        "name": "phone",
+        "value": "640px"
+      },
+      {
+        "name": "task-column",
+        "value": "640px max width"
+      },
+      {
+        "name": "container",
+        "value": "1100px max width"
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid var(--accent); outline-offset: 2px",
+      "purpose": "Every focusable element; fields take it on the whole field."
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The view's one main action, such as \"I made a purchase\".",
+      "html": "<button class=\"ds-btn-primary\">I made a purchase</button>",
+      "css": ".ds-btn-primary { font: inherit; font-weight: 600; line-height: 1.2; border-radius: 8px; border: 1px solid var(--accent, #2563eb); background: var(--accent, #2563eb); color: var(--accent-contrast, #fff); padding: 0.5rem 0.95rem; cursor: pointer; } .ds-btn-primary:hover { filter: brightness(1.07); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Any other action beside the primary one.",
+      "html": "<button class=\"ds-btn-secondary\">Refresh prices</button>",
+      "css": ".ds-btn-secondary { font: inherit; font-weight: 600; line-height: 1.2; border-radius: 8px; border: 1px solid var(--border, #dde1e7); background: var(--surface, #fff); color: var(--text, #1b1f24); padding: 0.5rem 0.95rem; cursor: pointer; } .ds-btn-secondary:hover { filter: brightness(1.07); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }"
+    },
+    {
+      "name": "Money Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A number field with its currency affix joined on; right-aligned tabular digits.",
+      "html": "<label class=\"ds-money\"><span class=\"ds-money-affix\">₪</span><input class=\"ds-money-input\" type=\"text\" inputmode=\"decimal\" value=\"5,000\" aria-label=\"Amount to invest in ILS\"></label>",
+      "css": ".ds-money { display: inline-flex; align-items: stretch; border: 1px solid var(--border, #dde1e7); border-radius: 8px; background: var(--surface, #fff); overflow: hidden; } .ds-money:focus-within { outline: 2px solid var(--accent, #2563eb); outline-offset: 1px; } .ds-money-affix { display: flex; align-items: center; padding: 0 0.5rem; background: var(--surface-2, #f1f3f6); color: var(--muted, #5f6b7a); } .ds-money-input { font: inherit; border: none; width: 8.5rem; padding: 0.45rem 0.6rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--text, #1b1f24); background: transparent; } .ds-money-input:focus { outline: none; }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab-current",
+      "description": "The four main tabs in the sticky header.",
+      "html": "<nav class=\"ds-tabs\"><a href=\"#\">Portfolio</a><a href=\"#\" aria-current=\"page\">Invest</a><a href=\"#\">Categories</a><a href=\"#\">Settings</a></nav>",
+      "css": ".ds-tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-bottom: 1px solid var(--border, #dde1e7); } .ds-tabs a { display: block; padding: 0.45rem 0.75rem 0.65rem; color: var(--muted, #5f6b7a); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; font-weight: 500; } .ds-tabs a:hover { color: var(--text, #1b1f24); } .ds-tabs a[aria-current='page'] { color: var(--accent, #2563eb); border-bottom-color: var(--accent, #2563eb); } .ds-tabs a:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "A small state label, neutral or tinted by state.",
+      "html": "<span class=\"ds-badge\">edited</span> <span class=\"ds-badge ds-badge-done\">Placed</span>",
+      "css": ".ds-badge { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.93rem; font-weight: 600; background: var(--surface-2, #f1f3f6); color: var(--muted, #5f6b7a); } .ds-badge-done { background: var(--good-soft, #dcfce7); color: var(--good, #15803d); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The one container: white on the cool ground, barely lifted.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Options</h2><p class=\"ds-card-note\">As in Settings</p></section>",
+      "css": ".ds-card { background: var(--surface, #fff); border: 1px solid var(--border, #dde1e7); border-radius: 10px; box-shadow: var(--shadow, 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08)); padding: 1rem; color: var(--text, #1b1f24); } .ds-card-title { margin: 0 0 0.25rem; font-size: 1.05rem; } .ds-card-note { margin: 0; font-size: 0.93rem; color: var(--muted, #5f6b7a); }"
+    },
+    {
+      "name": "Warning Banner",
+      "kind": "custom",
+      "refersTo": "banner-warn",
+      "description": "Something to heed before continuing, with the fix inside it.",
+      "html": "<div class=\"ds-banner ds-banner-warn\" role=\"alert\">The amounts add up to ₪6,500.00, which is more than the ₪5,000.00 you entered.</div>",
+      "css": ".ds-banner { border-radius: 10px; padding: 0.65rem 0.9rem; border: 1px solid transparent; color: var(--text, #1b1f24); } .ds-banner-warn { background: var(--warn-soft, #fef3c7); border-color: color-mix(in srgb, var(--warn, #b45309) 35%, transparent); }"
+    },
+    {
+      "name": "Receipt Order Line",
+      "kind": "custom",
+      "refersTo": "copy-number",
+      "description": "Signature: one order in the Invest receipt, with a placed check and copyable shares and price.",
+      "html": "<div class=\"ds-order\"><button class=\"ds-placed\" aria-pressed=\"true\" aria-label=\"Placed BND\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg></button><span class=\"ds-ticker\">BND</span><button class=\"ds-copy\">13</button><span class=\"ds-times\">×</span><button class=\"ds-copy\">$72.90</button><span class=\"ds-cost\">$947.70</span></div>",
+      "css": ".ds-order { display: flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0; background: var(--good-soft, #dcfce7); border-radius: 8px; font-variant-numeric: tabular-nums; color: var(--text, #1b1f24); } .ds-placed { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; border: none; border-radius: 50%; cursor: pointer; } .ds-placed svg { box-sizing: border-box; width: 1.75rem; height: 1.75rem; padding: 0.25rem; border: 2px solid var(--border, #dde1e7); border-radius: 50%; fill: none; stroke: transparent; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: background-color 150ms ease-out, border-color 150ms ease-out; } .ds-placed[aria-pressed='true'] svg { background: var(--good, #15803d); border-color: var(--good, #15803d); stroke: var(--surface, #fff); } .ds-ticker { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; font-size: 1.05rem; min-width: 3rem; color: var(--muted, #5f6b7a); } .ds-copy { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; padding: 0.25rem 0.3rem; background: none; border: none; border-radius: 6px; font: inherit; font-weight: 700; color: var(--accent, #2563eb); text-decoration: underline dashed; text-decoration-thickness: 1px; text-underline-offset: 0.3em; cursor: pointer; } .ds-copy:hover { background: var(--accent-soft, #e0e9fd); } .ds-copy:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; } .ds-times { color: var(--muted, #5f6b7a); } .ds-cost { margin-left: auto; font-weight: 600; color: var(--muted, #5f6b7a); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calm Calculator",
+    "overview": "StockBalance is a calculator for one job: each round, the owner or a family member types the shekels they have, and the app says exactly what to buy so every category stays at its targets. The design exists to make that answer trustworthy at a glance, on a phone held beside the broker app. Calm means nothing competes with the numbers: one accent colour, a cool grey ground, white cards, and no ornament. A calculator means every figure is exact, aligned and copyable. A family member who did not build it should trust it without being taught.\n\nThe system is plain and exact. Controls are the standard ones people already know: buttons, text fields, checkboxes, tabs, folded sections. Structure comes from hairlines, dashed subtotal rules and a heavier rule above a grand total, not from boxes inside boxes. Detail that is not needed every round folds away below the answer instead of crowding it. The app follows the phone's light or dark setting, and both themes are first-class.\n\nThe one confirmed rejection: StockBalance never becomes spreadsheet-dense. A phone screen stays readable at arm's length; when there is more data than fits, it folds or moves to its own page rather than shrinking into a wall of tiny cells.",
+    "keyCharacteristics": [
+      "One accent, Order Blue, for everything you act on, and nothing else.",
+      "Tabular, right-aligned figures; money columns end on one right edge.",
+      "Mono type only for ticker symbols.",
+      "White cards on a cool grey ground with a barely-there lift; flat in dark mode.",
+      "44px touch targets on the phone.",
+      "Light and dark, always both."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Order Blue marks only what you act on or carry to the broker: buttons, links, copyable numbers, the current tab, focus. It is never decoration, and there is no second accent.",
+        "section": "colors"
+      },
+      {
+        "name": "The State Means State Rule",
+        "body": "Green, amber and red appear only when they carry meaning (done, heed, stop). A coloured surface with nothing to say is noise.",
+        "section": "colors"
+      },
+      {
+        "name": "The Both Themes Rule",
+        "body": "Every colour has a light and a dark value, and every new screen is checked in both before it ships.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every amount, share count and percentage uses tabular numerals; in a column it is right-aligned, and a column of totals ends on one right edge.",
+        "section": "typography"
+      },
+      {
+        "name": "The Closed Scale Rule",
+        "body": "Sizes come from the roles above (0.93, 1, 1.05, 1.15, 1.2, 1.5 and 1.6rem) and nothing in between. Nothing a person reads on a phone is smaller than the Note size (13px).",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Zoom Rule",
+        "body": "On phones every text field is at least 16px, so iOS Safari never zooms the page when one is tapped.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Is For Tickers Rule",
+        "body": "Monospace is used for ticker symbols and nothing else. It is how a symbol reads as a symbol, not a costume for \"technical\".",
+        "section": "typography"
+      },
+      {
+        "name": "The Answer First Rule",
+        "body": "On a task page, what the person came for comes first; settings and per-item detail fold away below it in collapsed sections with a chevron.",
+        "section": "layout"
+      },
+      {
+        "name": "The Arm's-Length Rule",
+        "body": "Phone text a person must read is at least the Note size, and a phone table never shows more columns than fit at that size. When data doesn't fit, fold it or give it its own page; don't shrink it.",
+        "section": "layout"
+      },
+      {
+        "name": "The Barely-There Lift Rule",
+        "body": "Resting surfaces never cast more than the card lift. If something needs more depth, it is floating, and it should be a toast or a dialog.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Three Corners Rule",
+        "body": "Controls 8px, containers 10px, badges pill. A new radius needs a reason.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Thumb Rule",
+        "body": "Every control a person taps during a round is at least 44px in both directions on the phone (an invisible extension may supply the width when the row is tight).",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do use Order Blue (#2563eb) only for actions, links, copyable numbers, the current tab and focus.",
+      "Do give every amount, share count and percentage tabular numerals, right-aligned, and end each column of totals on one right edge.",
+      "Do keep phone text a person must read at the Note size (0.93rem) or larger, and phone fields at 16px.",
+      "Do let headings balance their lines and running text avoid a lone last word (text-wrap: balance / pretty).",
+      "Do make every tap target in a task flow at least 44px on the phone.",
+      "Do check every new screen in light and dark, at 390px and 360px wide.",
+      "Do put the answer first and fold settings and per-item detail below it.",
+      "Do use standard controls (buttons, fields, checkboxes, tabs, folded sections) the person already knows."
+    ],
+    "donts": [
+      "Don't let a screen become spreadsheet-dense: no walls of tiny cells and no more columns on a phone than fit at the Note size. Fold detail away or give it its own page.",
+      "Don't use green, amber or red for decoration, or add a second accent colour.",
+      "Don't use monospace for anything but ticker symbols.",
+      "Don't mark a row with a coloured bar down one side; tint the row or label it.",
+      "Don't nest cards inside cards, or give a resting surface more than the card lift.",
+      "Don't open a dialog for something that can be confirmed inline."
+    ]
+  }
+}

@@ -469,12 +469,18 @@ async function planOnInvestPage(page: Page, amount: string, split: Record<string
   return plan;
 }
 
-/** Record exactly what was recommended. */
+/** Record the recommended shares at the prices the plan used. */
 async function recordExactly(page: Page, plan: ReadPlan) {
   await page.getByRole('button', { name: 'I made a purchase' }).click();
   const record = page.getByRole('dialog', { name: 'Record the purchase' });
-  await expect(record.getByRole('radio', { name: 'I bought exactly what was recommended' })).toBeChecked();
-  for (const o of plan.orders) await expect(record).toContainText(`${o.shares} × ${o.ticker} @ ${usd(o.priceUsd)}`);
+  await expect(record.getByRole('radio', { name: 'I bought the recommended shares' })).toBeChecked();
+  // Each order's shares, and the price paid filled in from the plan (it could be changed here).
+  for (const o of plan.orders) {
+    await expect(record).toContainText(`${o.shares} × ${o.ticker} at`);
+    await expect(record.getByLabel(`Price paid for ${o.ticker}`)).toHaveValue(
+      o.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 10 }),
+    );
+  }
   await expectNoSidewaysScroll(page, 'Record the purchase');
   await record.getByRole('button', { name: 'Record purchase' }).click();
   await expect(record).toBeHidden();
@@ -589,20 +595,22 @@ test('phone, first run by hand: a 60/40 group made in the group box, ₪15,000 i
   expect(await readPlan(page, ['Pension', 'Kids'])).toEqual(plan);
 
   // The user looks at "I bought something different" (the planned orders are filled in, and a
-  // stock can be added) before choosing "exactly what was recommended".
+  // stock can be added) before choosing "the recommended shares".
   await page.getByRole('button', { name: 'I made a purchase' }).click();
   const record = page.getByRole('dialog', { name: 'Record the purchase' });
   await record.getByRole('radio', { name: 'I bought something different' }).check();
   for (const o of plan.orders) {
     await expect(record.getByLabel(`Shares of ${o.ticker} bought`)).toHaveValue(String(o.shares));
-    await expect(record.getByLabel(`Price paid for ${o.ticker}`)).toHaveValue(String(o.priceUsd));
+    await expect(record.getByLabel(`Price paid for ${o.ticker}`)).toHaveValue(
+      o.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 10 }),
+    );
   }
   await expectNoSidewaysScroll(page, 'Record the purchase: something different');
   await record.getByRole('button', { name: '+ Add a stock I bought instead' }).click();
   await expect(record.getByLabel('Added stock 1', { exact: true })).toBeVisible();
   await expectNoSidewaysScroll(page, 'Record the purchase: something different, with a stock added');
   await record.getByRole('button', { name: 'Remove added stock 1' }).click();
-  await record.getByRole('radio', { name: 'I bought exactly what was recommended' }).check();
+  await record.getByRole('radio', { name: 'I bought the recommended shares' }).check();
   await record.getByRole('button', { name: 'Cancel' }).click();
   await expect(record).toBeHidden();
   await recordExactly(page, plan);

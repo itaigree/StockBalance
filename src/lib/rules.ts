@@ -25,7 +25,7 @@ export function shortRule(rule: ContributionRule): string {
     case 'remainder':
       return 'whatever is left';
     case 'none':
-      return 'typed each time';
+      return 'only what you type';
   }
 }
 

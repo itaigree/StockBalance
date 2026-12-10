@@ -16,6 +16,7 @@ target_fingerprint: "sha256:4356fa1fee264cd4156d24fb84fe0b8fc69cc18a367c7fa9cf6a
 target_path: /home/user/StockBalance/src/pages/InvestPage.tsx
 timestamp: 2026-12-09T04-32-04Z
 slug: src-pages-investpage-tsx
+closed: true
 ---
 Method: dual-agent (A: design-review agent · B: detector agent). Target: src/pages/InvestPage.tsx (Invest page), Operate mode, phone 390x844 and desktop 1280x800, sample data, ₪5,000.
 

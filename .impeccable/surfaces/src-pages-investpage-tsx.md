@@ -39,7 +39,7 @@ From `.impeccable/critique/` (2026-12-09, 28/40): F1, F3, F4, F5, F6, F8, F14, F
 
 ## Open
 - Settled in the build: "the rest" is a quiet text toggle on each line, not offered where the rule already is "whatever is left".
-- For the adapt pass: the order line has about 15px to spare at 360px with 3-letter tickers and whole shares. A 5-6 letter ticker (GOOGL, MXWO.L), fractional shares ("10.5195") or a price of $1,000 or more may push it past the card. Capture those at 360 and 390.
+- Settled in adapt: the order lines measure themselves. When one line would be wider than the receipt (long tickers, fractional shares, big prices or costs, narrow phones), each order takes two lines with its cost under the price, still on the receipt's right edge. Checked at 320, 360, 390 and 430 with typical, long-ticker, fractional and ₪1,000,000 rounds. Phones on their side get a header that scrolls away.
 - For the typeset pass: a category taking "the rest" shows its amount as "₪2,800.00" while the fields show "2,800".
 
 ## Direction contract

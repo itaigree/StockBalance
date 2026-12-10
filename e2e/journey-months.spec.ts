@@ -626,7 +626,7 @@ async function checkEverything(page: Page, purchases: Purchase[]) {
 async function recordExactly(page: Page, date: string) {
   await page.getByRole('button', { name: 'I made a purchase' }).click();
   const dialog = page.getByRole('dialog', { name: 'Record the purchase' });
-  await expect(dialog.getByRole('radio', { name: 'I bought exactly what was recommended' })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: 'I bought the recommended shares' })).toBeChecked();
   await dialog.getByLabel('Date').fill(date);
   await dialog.getByRole('button', { name: 'Record purchase' }).click();
   await expect(dialog).toBeHidden();

@@ -1,10 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Category } from '../types';
 import type { CategoryPlan, PlanResult } from '../engine';
 import { fmtIls, fmtOrderShares, fmtPercent, fmtRate, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
 import { groupOf } from '../lib/targetGroups';
 import { WeightBar } from './WeightBar';
 import './PlanResultView.css';
+
+/**
+ * Whether the order lines need two lines each: measured, not guessed. The orders are laid out on one
+ * line; if the table comes out wider than the receipt, they go to two lines (the cost under the
+ * price). When the receipt gets wider than that one-line width again, or the plan changes, they are
+ * measured on one line again. Before layout (tests) it stays false.
+ */
+function useStackedOrders(planKey: string): [boolean, (el: HTMLElement | null) => void] {
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const [stacked, setStacked] = useState(false);
+  const [, setWidth] = useState(0);
+  /** The one-line width of the orders, measured the last time they were on one line. */
+  const oneLineWidth = useRef(0);
+  useLayoutEffect(() => setStacked(false), [planKey]);
+  useEffect(() => {
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => setWidth(entries[0].contentRect.width));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [box]);
+  useLayoutEffect(() => {
+    const table = box?.querySelector('table');
+    if (!box || !table) return;
+    if (!stacked) {
+      if (table.offsetWidth > box.clientWidth + 0.5) {
+        oneLineWidth.current = table.offsetWidth;
+        setStacked(true);
+      }
+    } else if (box.clientWidth >= oneLineWidth.current) {
+      setStacked(false);
+    }
+  });
+  return [stacked, setBox];
+}
 
 /** An order as placed: the same stock and number of shares (a changed plan makes it a new order). */
 export function orderKey(o: { ticker: string; shares: number }): string {
@@ -51,6 +85,7 @@ export function ReceiptOrders({
   const [asking, setAsking] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const [stacked, measure] = useStackedOrders(JSON.stringify(plan.orders));
   const byId = new Map(categories.map((c) => [c.id, c]));
 
   const copy = async (text: string, what: string, id: string) => {
@@ -110,7 +145,7 @@ export function ReceiptOrders({
           )}
         </div>
       ) : (
-        <section className="receipt-section" aria-labelledby="orders-title">
+        <section className="receipt-section" aria-labelledby="orders-title" ref={measure}>
           <div className="receipt-head-row">
             <h2 id="orders-title" className="receipt-head">
               Orders to place
@@ -119,7 +154,7 @@ export function ReceiptOrders({
               {placedCount > 0 ? `${placedCount} of ${plan.orders.length} placed` : 'Tap a number to copy it'}
             </span>
           </div>
-          <table className="orders">
+          <table className={`orders${stacked ? ' orders-stacked' : ''}`}>
             <thead className="visually-hidden">
               <tr>
                 <th>Placed</th>
@@ -197,6 +232,12 @@ export function ReceiptOrders({
                       >
                         {fmtUsd(o.priceUsd)}
                       </button>
+                      {/* On a narrow phone the cost goes under the price; the cost cell stays for screen readers. */}
+                      {stacked && (
+                        <span className="order-cost-under" aria-hidden="true">
+                          {fmtUsd(o.costUsd)}
+                        </span>
+                      )}
                     </td>
                     <td className="num order-cost">{fmtUsd(o.costUsd)}</td>
                   </tr>,
@@ -248,14 +289,16 @@ export function ReceiptOrders({
             <tfoot>
               <tr>
                 <td />
-                <td colSpan={3}>
+                <td colSpan={stacked ? 2 : 3}>
                   Orders
                   <span className="orders-ils">
                     ≈ {fmtIls(plan.totals.spentIls)} at {fmtRate(usdIls)}
                     {fxFeePercent ? ` + ${fxFeePercent}% fee` : ''}
                   </span>
                 </td>
-                <td className="num">{fmtUsd(plan.totals.spentUsd)}</td>
+                <td className="num" colSpan={stacked ? 2 : 1}>
+                  {fmtUsd(plan.totals.spentUsd)}
+                </td>
               </tr>
             </tfoot>
           </table>

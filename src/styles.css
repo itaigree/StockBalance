@@ -748,6 +748,92 @@ label {
   flex-direction: column;
   gap: 0.4rem;
 }
+/* The record dialog's tables, as stacked labelled rows on a phone. */
+@media (max-width: 640px) {
+  .record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .record-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 0.35rem 0.6rem;
+    align-items: end;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .record-table td {
+    display: block;
+    padding: 0;
+    border: none;
+    text-align: left;
+    min-width: 0;
+  }
+  .record-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.2rem;
+    font-size: 0.93rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .record-table .number-field {
+    display: flex;
+    width: 100%;
+  }
+  .record-table .number-field input[type='text'],
+  .record-table select,
+  .record-table .ticker-input {
+    width: 100%;
+  }
+  .record-planned tr {
+    grid-template-areas:
+      'ticker ticker planned'
+      'shares price cost';
+  }
+  .record-planned .rt-ticker {
+    grid-area: ticker;
+    align-self: center;
+  }
+  .record-planned .rt-planned {
+    grid-area: planned;
+    text-align: right;
+  }
+  .record-planned .rt-shares {
+    grid-area: shares;
+  }
+  .record-planned .rt-price {
+    grid-area: price;
+  }
+  .record-planned .rt-cost {
+    grid-area: cost;
+    text-align: right;
+    align-self: center;
+  }
+  .record-added tr {
+    grid-template-areas:
+      'ticker for remove'
+      'shares price price';
+  }
+  .record-added .rt-ticker {
+    grid-area: ticker;
+  }
+  .record-added .rt-for {
+    grid-area: for;
+  }
+  .record-added .rt-remove {
+    grid-area: remove;
+  }
+  .record-added .rt-shares {
+    grid-area: shares;
+  }
+  .record-added .rt-price {
+    grid-area: price;
+  }
+}
 .exact-hint {
   margin: 0 0 0.5rem;
 }

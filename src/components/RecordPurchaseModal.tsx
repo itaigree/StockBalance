@@ -234,7 +234,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
               category you choose.
             </p>
             <div className="table-wrap">
-              <table>
+              <table className="record-table record-planned">
                 <thead>
                   <tr>
                     <th>Stock</th>
@@ -247,9 +247,11 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                 <tbody>
                   {rows.map((r, i) => (
                     <tr key={r.ticker}>
-                      <td className="ticker">{r.ticker}</td>
-                      <td className="num muted">{fmtOrderShares(r.planned)}</td>
-                      <td className="num">
+                      <td className="ticker rt-ticker">{r.ticker}</td>
+                      <td className="num muted rt-planned" data-label="Planned">
+                        {fmtOrderShares(r.planned)}
+                      </td>
+                      <td className="num rt-shares" data-label="Shares bought">
                         <NumberField
                           className="narrow"
                           value={r.shares}
@@ -257,7 +259,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                           onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, shares: v } : x)))}
                         />
                       </td>
-                      <td className="num">
+                      <td className="num rt-price" data-label="Price paid">
                         <NumberField
                           className="narrow"
                           prefix="$"
@@ -267,7 +269,9 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                           onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, price: v } : x)))}
                         />
                       </td>
-                      <td className="num">{fmtUsd((r.shares ?? 0) * (r.price ?? 0))}</td>
+                      <td className="num rt-cost" data-label="Cost">
+                        {fmtUsd((r.shares ?? 0) * (r.price ?? 0))}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -277,7 +281,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
 
             {extras.length > 0 && (
               <div className="table-wrap">
-                <table>
+                <table className="record-table record-added">
                   <thead>
                     <tr>
                       <th>Added stock</th>
@@ -295,7 +299,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                       const known = knownPrice(x.ticker);
                       return (
                         <tr key={x.key}>
-                          <td>
+                          <td className="rt-ticker" data-label="Stock">
                             <input
                               type="text"
                               className="ticker-input"
@@ -323,7 +327,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                               />
                             )}
                           </td>
-                          <td>
+                          <td className="rt-for" data-label="For">
                             <select
                               value={x.categoryId}
                               aria-label={`Category for added stock ${i + 1}`}
@@ -336,7 +340,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                               ))}
                             </select>
                           </td>
-                          <td className="num">
+                          <td className="num rt-shares" data-label="Shares">
                             <NumberField
                               className="narrow"
                               value={x.shares}
@@ -347,19 +351,19 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                               }}
                             />
                           </td>
-                          <td className="num">
+                          <td className="num rt-price" data-label="Price">
                             <NumberField
                               className="narrow"
                               prefix="$"
                               decimals={2}
                               value={x.price}
-                              placeholder={known !== null ? String(known) : ''}
+                              placeholder={known !== null ? known.toFixed(2) : ''}
                               aria-label={`Price of added stock ${i + 1}`}
                               onChange={(v) => updateExtra(x.key, { price: v })}
                               onValidityChange={trackPrice(x.key)}
                             />
                           </td>
-                          <td>
+                          <td className="rt-remove">
                             <button
                               type="button"
                               className="icon-button"

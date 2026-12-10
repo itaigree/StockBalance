@@ -183,3 +183,28 @@ test('a stock typed wrong gets a suggestion, and the one put in shows its price 
   await expect(page.getByText('AAPL 100%')).toBeVisible();
 });
 
+
+test('narrow phone: order lines that do not fit go to two lines inside the receipt, and back when wider', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load sample data' }).click();
+  await expect(page.getByText('3.6512')).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Invest' }).click();
+  // Fractional shares make the longest order lines ("12.982877").
+  await page.locator('details.options > summary').click();
+  await page.getByRole('checkbox', { name: 'My broker only sells whole shares' }).uncheck();
+  await page.getByLabel('Amount to invest in ILS').fill('5000');
+  const orders = page.getByRole('region', { name: 'Orders to place' });
+  await expect(orders.locator('table.orders-stacked')).toBeVisible();
+  await expect(orders.locator('.order-cost-under').first()).toBeVisible();
+  const inside = await page.evaluate(() => {
+    const card = document.querySelector('.receipt')!;
+    const inner = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+    return document.querySelector('table.orders')!.getBoundingClientRect().right <= inner + 0.5;
+  });
+  expect(inside, 'the orders stay inside the receipt').toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  // On a wider phone the same orders fit on one line each again.
+  await page.setViewportSize({ width: 430, height: 780 });
+  await expect(orders.locator('table.orders-stacked')).toHaveCount(0);
+});

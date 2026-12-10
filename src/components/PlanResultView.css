@@ -114,6 +114,33 @@
 .receipt .orders td:last-child {
   padding-right: 0;
 }
+/* Narrow phone, long order: two lines per order, the cost under the price on the receipt's right edge. */
+.receipt .orders-stacked tbody td.order-price {
+  padding-right: 0;
+  vertical-align: top;
+}
+.receipt .orders-stacked tbody td.order-cost {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+/* On two lines the price sits over its cost, so the "×" between shares and price goes. */
+.orders-stacked .order-price::before {
+  content: none;
+}
+.order-cost-under {
+  display: block;
+  margin: -0.4rem 0 0.35rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.orders tr.placed .order-cost-under {
+  color: var(--muted);
+}
 .more-button {
   position: relative;
   display: inline-grid;

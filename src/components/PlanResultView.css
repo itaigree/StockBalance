@@ -98,7 +98,7 @@
   background: var(--accent-soft);
 }
 .order-shares .copy-num {
-  font-size: 1.1rem;
+  font-size: 1.15rem;
 }
 .orders .order-price {
   white-space: nowrap;
@@ -126,6 +126,10 @@
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
+}
+/* Two-line rows are for long text: the shares step down to the subhead size so long fractions fit. */
+.orders-stacked .order-shares .copy-num {
+  font-size: 1.05rem;
 }
 /* On two lines the price sits over its cost, so the "×" between shares and price goes. */
 .orders-stacked .order-price::before {

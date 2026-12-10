@@ -41,6 +41,17 @@ typography:
     fontSize: "1.2rem"
     fontWeight: 700
     lineHeight: 1.25
+  total:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontSize: "1.15rem"
+    fontWeight: 700
+    lineHeight: 1.45
+    fontFeature: "'tnum' 1"
+  subhead:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontSize: "1.05rem"
+    fontWeight: 700
+    lineHeight: 1.25
   body:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
     fontSize: "15px"
@@ -53,9 +64,9 @@ typography:
     lineHeight: 1.45
   label:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-    fontSize: "0.8rem"
+    fontSize: "0.93rem"
     fontWeight: 600
-    letterSpacing: "0.02em"
+    lineHeight: 1.45
   ticker:
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
     fontWeight: 600
@@ -202,13 +213,19 @@ A restrained, cool palette: neutral greys carry the page, one clear blue marks w
 ### Hierarchy
 - **Figure** (700, 1.6rem, tabular): headline numbers such as category totals and summary figures.
 - **Headline** (700, 1.5rem, 1.25): the page title ("Invest", "Portfolio").
-- **Title** (700, 1.2rem, 1.25): section and card headings; 1.05rem for h3 and folded-section titles.
+- **Title** (700, 1.2rem, 1.25): section and card headings.
+- **Total** (700, 1.15rem, tabular): the grand total of a receipt, and the share counts you copy into the broker.
+- **Subhead** (700, 1.05rem, 1.25): h3, folded-section titles, the app's name and ticker symbols in an order list.
 - **Body** (400, 15px on desktop and 14px on phones, 1.45): all running text and controls. Labels use 500, buttons 600.
 - **Note** (400, 0.93rem, 1.45): rule notes, hints under a figure, secondary lines in the receipt. This is the floor for anything a person must read on a phone (about 13px).
-- **Label** (600, 0.8rem, 0.02em, uppercase): table column headings. At 14px this is about 11px, below the Note floor: a known gap for the next typography pass, not a pattern to copy.
+- **Label** (600, 0.93rem, sentence case): table column headings, badges and small buttons. The same size as Note, set apart by weight; never uppercase.
 - **Ticker** (mono, 600): stock symbols, wherever they appear.
 
 **The Tabular Figures Rule.** Every amount, share count and percentage uses tabular numerals; in a column it is right-aligned, and a column of totals ends on one right edge.
+
+**The Closed Scale Rule.** Sizes come from the roles above (0.93, 1, 1.05, 1.15, 1.2, 1.5 and 1.6rem) and nothing in between. Nothing a person reads on a phone is smaller than the Note size (13px).
+
+**The No-Zoom Rule.** On phones every text field is at least 16px, so iOS Safari never zooms the page when one is tapped.
 
 **The Mono Is For Tickers Rule.** Monospace is used for ticker symbols and nothing else. It is how a symbol reads as a symbol, not a costume for "technical".
 
@@ -249,7 +266,7 @@ Borders are 1px hairlines. Rules inside a card carry structure: a solid hairline
 
 ### Buttons
 Standard and confident; one primary action per view.
-- **Shape:** gently rounded (8px), 600 weight, padding 0.5rem 0.95rem; small buttons 0.25rem 0.6rem at 0.85rem.
+- **Shape:** gently rounded (8px), 600 weight, padding 0.5rem 0.95rem; small buttons 0.25rem 0.6rem at the Label size.
 - **Primary:** Order Blue fill, white text. The page's main action (such as "I made a purchase") may run full width with 3rem minimum height.
 - **Hover / Focus:** hover brightens slightly (brightness 1.07); keyboard focus shows a 2px Order Blue outline offset 2px; disabled drops to 50% opacity.
 - **Secondary:** white fill, ink text, hairline border.
@@ -257,7 +274,7 @@ Standard and confident; one primary action per view.
 - **Link button:** Order Blue underlined text with no box, for in-line actions such as "Undo", "Reset to rules", "Back up now".
 
 ### Badges and chips
-- **Style:** full pill, 0.75rem, 600 weight; neutral on Quiet Panel with Slate Note text ("edited"), green or amber washes for state.
+- **Style:** full pill at the Label size (0.93rem, 600); neutral on Quiet Panel with Slate Note text ("edited"), green or amber washes for state.
 - **Category chip:** a pill with the category's dot and name, used to show which categories share an order.
 
 ### Cards / Containers
@@ -269,7 +286,7 @@ Standard and confident; one primary action per view.
 - Never nest a card inside a card; inside a card, use rules and section headings instead.
 
 ### Inputs / Fields
-- **Style:** Paper White, 1px Hairline, 8px corners, padding 0.45rem 0.6rem, right-aligned tabular numbers. Money fields carry a Quiet Panel affix (₪, $ or %) joined to the field.
+- **Style:** Paper White, 1px Hairline, 8px corners, padding 0.45rem 0.6rem, right-aligned tabular numbers, 16px text on phones. Money fields carry a Quiet Panel affix (₪, $ or %) joined to the field; a price shows its cents ("72.90"). An amount the app works out in a field's place ("gets the rest") is shown the same way, "₪ 2,800", as plain text.
 - **Focus:** the whole field takes a 2px Order Blue outline.
 - **Error:** Stop Red border with a plain-language message under the field that says how to fix it ("Use digits and a dot for decimals, e.g. 2.5"). Text that can't be read is kept as typed, never silently treated as empty.
 - **Hints:** Slate Note under the field.
@@ -296,7 +313,8 @@ The Invest page's answer is one card read top to bottom: Money in (the amount, t
 ### Do:
 - **Do** use Order Blue (#2563eb) only for actions, links, copyable numbers, the current tab and focus.
 - **Do** give every amount, share count and percentage tabular numerals, right-aligned, and end each column of totals on one right edge.
-- **Do** keep phone text a person must read at the Note size (0.93rem) or larger.
+- **Do** keep phone text a person must read at the Note size (0.93rem) or larger, and phone fields at 16px.
+- **Do** let headings balance their lines and running text avoid a lone last word (text-wrap: balance / pretty).
 - **Do** make every tap target in a task flow at least 44px on the phone.
 - **Do** check every new screen in light and dark, at 390px and 360px wide.
 - **Do** put the answer first and fold settings and per-item detail below it.

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-10T12:51:23+00:00",
+  "generatedAt": "2026-12-10T20:44:03+00:00",
   "title": "Design System: StockBalance",
   "extensions": {
     "colorMeta": {
@@ -390,7 +390,15 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Section and card headings; 1.05rem for h3 and folded-section titles."
+        "purpose": "Section and card headings."
+      },
+      "total": {
+        "displayName": "Total",
+        "purpose": "The grand total of a receipt, and the share counts copied into the broker."
+      },
+      "subhead": {
+        "displayName": "Subhead",
+        "purpose": "h3, folded-section titles, the app name and tickers in an order list."
       },
       "body": {
         "displayName": "Body",
@@ -402,7 +410,7 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Table column headings; below the Note floor on phones, a known gap."
+        "purpose": "Table column headings, badges and small buttons; the Note size, set apart by weight."
       },
       "ticker": {
         "displayName": "Ticker",
@@ -505,7 +513,7 @@
       "refersTo": "badge",
       "description": "A small state label, neutral or tinted by state.",
       "html": "<span class=\"ds-badge\">edited</span> <span class=\"ds-badge ds-badge-done\">Placed</span>",
-      "css": ".ds-badge { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--surface-2, #f1f3f6); color: var(--muted, #5f6b7a); } .ds-badge-done { background: var(--good-soft, #dcfce7); color: var(--good, #15803d); }"
+      "css": ".ds-badge { display: inline-block; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.93rem; font-weight: 600; background: var(--surface-2, #f1f3f6); color: var(--muted, #5f6b7a); } .ds-badge-done { background: var(--good-soft, #dcfce7); color: var(--good, #15803d); }"
     },
     {
       "name": "Card",
@@ -565,6 +573,16 @@
         "section": "typography"
       },
       {
+        "name": "The Closed Scale Rule",
+        "body": "Sizes come from the roles above (0.93, 1, 1.05, 1.15, 1.2, 1.5 and 1.6rem) and nothing in between. Nothing a person reads on a phone is smaller than the Note size (13px).",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Zoom Rule",
+        "body": "On phones every text field is at least 16px, so iOS Safari never zooms the page when one is tapped.",
+        "section": "typography"
+      },
+      {
         "name": "The Mono Is For Tickers Rule",
         "body": "Monospace is used for ticker symbols and nothing else. It is how a symbol reads as a symbol, not a costume for \"technical\".",
         "section": "typography"
@@ -598,7 +616,8 @@
     "dos": [
       "Do use Order Blue (#2563eb) only for actions, links, copyable numbers, the current tab and focus.",
       "Do give every amount, share count and percentage tabular numerals, right-aligned, and end each column of totals on one right edge.",
-      "Do keep phone text a person must read at the Note size (0.93rem) or larger.",
+      "Do keep phone text a person must read at the Note size (0.93rem) or larger, and phone fields at 16px.",
+      "Do let headings balance their lines and running text avoid a lone last word (text-wrap: balance / pretty).",
       "Do make every tap target in a task flow at least 44px on the phone.",
       "Do check every new screen in light and dark, at 390px and 360px wide.",
       "Do put the answer first and fold settings and per-item detail below it.",

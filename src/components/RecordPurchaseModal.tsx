@@ -5,6 +5,7 @@ import { useApp } from '../state/AppState';
 import { newId } from '../lib/ids';
 import { fmtIls, fmtOrderShares, fmtRate, fmtUsd, isTicker, normalizeTicker } from '../lib/format';
 import { Modal } from './Modal';
+import { orderKey } from './PlanResultView';
 import { NumberField } from './NumberField';
 import { TickerCheckNote, useTickerChecks } from './TickerCheckNote';
 
@@ -17,6 +18,8 @@ interface Props {
   onClose: () => void;
   /** Called with the id of the purchase recorded. */
   onRecorded: (txId: string) => void;
+  /** Orders the person ticked as placed (`orderKey`); with only some ticked, the others start at 0. */
+  placed?: string[];
 }
 
 /** A stock bought that wasn't in the plan; it goes entirely to one category. */
@@ -36,11 +39,23 @@ function todayLocal(): string {
 }
 
 /** Record the purchase: exactly as recommended, or with what was actually bought instead. */
-export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, onClose, onRecorded }: Props) {
+export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, onClose, onRecorded, placed = [] }: Props) {
   const { data, actions } = useApp();
-  const [mode, setMode] = useState<'exact' | 'different'>('exact');
+  // Some orders ticked as placed and some not: the unticked ones start at 0 shares, to be corrected.
+  const [unticked] = useState(() => {
+    const ticked = plan.orders.filter((o) => placed.includes(orderKey(o)));
+    return ticked.length > 0 && ticked.length < plan.orders.length
+      ? plan.orders.filter((o) => !placed.includes(orderKey(o))).map((o) => o.ticker)
+      : [];
+  });
+  const [mode, setMode] = useState<'exact' | 'different'>(unticked.length > 0 ? 'different' : 'exact');
   const [rows, setRows] = useState(() =>
-    plan.orders.map((o) => ({ ticker: o.ticker, planned: o.shares, shares: o.shares as number | null, price: o.priceUsd as number | null })),
+    plan.orders.map((o) => ({
+      ticker: o.ticker,
+      planned: o.shares,
+      shares: (unticked.includes(o.ticker) ? 0 : o.shares) as number | null,
+      price: o.priceUsd as number | null,
+    })),
   );
   const [extras, setExtras] = useState<ExtraRow[]>([]);
   /** Added stocks whose ticker field was left (or that were filled in): only then show their problems. */
@@ -110,7 +125,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
     fee !== fxFeePercent ||
     rows.some((r, i) => r.shares !== r.planned || r.price !== plan.orders[i]?.priceUsd);
   /** Why "Record purchase" can't be pressed yet, said next to it. */
-  const firstExtraError = extras.map(extraError).find((e) => e !== null);
+  const firstExtraError = extras.filter((x) => touched.has(x.key)).map(extraError).find((e) => e !== null);
   const blockedBecause = valid
     ? null
     : !rowsValid
@@ -118,7 +133,9 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
         ? 'Enter the price you paid for each stock.'
         : 'Check the shares and prices above.'
       : !extrasValid
-        ? `Finish the added stock: ${firstExtraError ?? ''}`
+        ? firstExtraError
+          ? `Finish the added stock: ${firstExtraError}`
+          : 'Fill in the added stock.'
         : !anyBought
           ? 'Enter the shares of at least one stock you bought.'
           : !rateValid
@@ -164,7 +181,11 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
       keepOpen={edited}
       footer={
         <>
-          {blockedBecause && <span className="error-text footer-reason">{blockedBecause}</span>}
+          {blockedBecause && (
+            <span className={`${rowsValid && !extrasValid && !firstExtraError ? 'muted' : 'error-text'} footer-reason`}>
+              {blockedBecause}
+            </span>
+          )}
           <button type="button" className="secondary" onClick={onClose}>
             Cancel
           </button>
@@ -194,6 +215,13 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
           </label>
         </fieldset>
 
+        {unticked.length > 0 && (
+          <div className="banner info">
+            {listTickers(unticked)} {unticked.length === 1 ? "isn't" : "aren't"} ticked as placed, so{' '}
+            {unticked.length === 1 ? 'it starts' : 'they start'} at 0 shares below. Change that if you bought{' '}
+            {unticked.length === 1 ? 'it' : 'them'}.
+          </div>
+        )}
         {error && (
           <div className="banner error" role="alert">
             {error}
@@ -425,4 +453,9 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
       </form>
     </Modal>
   );
+}
+
+/** "A", "A and B", "A, B and C". */
+function listTickers(items: string[]): string {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }

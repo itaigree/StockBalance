@@ -149,6 +149,46 @@ describe('InvestPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('names placed orders a skip would change, and says what changed afterwards', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const [first, second] = orderRows().map((r) => r.split(' ')[0]);
+    await user.click(screen.getByRole('button', { name: `Placed ${second}` }));
+    await user.click(screen.getByRole('button', { name: `Skip ${first}…` }));
+    // The question says the placed order changes, and the button says so too.
+    expect(screen.getByText(/Already placed:/)).toHaveTextContent(new RegExp(`${second} \\(placed\\)`));
+    await user.click(screen.getByRole('button', { name: `Skip ${first} anyway` }));
+    expect(screen.getByText(new RegExp(`^Skipped ${first}`))).toBeInTheDocument();
+    // Focus goes to the way back.
+    expect(screen.getByRole('button', { name: `Buy ${first} again` })).toHaveFocus();
+  });
+
+  it('starts the record dialog from the ticks: an unticked order at 0 shares', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const tickers = orderRows().map((r) => r.split(' ')[0]);
+    await user.click(screen.getByRole('button', { name: `Placed ${tickers[0]}` }));
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
+    expect(within(dialog).getByRole('radio', { name: 'I bought something different' })).toBeChecked();
+    expect(within(dialog).getByLabelText(`Shares of ${tickers[0]} bought`)).not.toHaveValue('0');
+    for (const t of tickers.slice(1)) expect(within(dialog).getByLabelText(`Shares of ${t} bought`)).toHaveValue('0');
+    expect(within(dialog).getByText(/ticked as placed, so/)).toBeInTheDocument();
+  });
+
+  it('offers to keep the money as cash when every stock is skipped', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    for (let rows = orderRows(); rows.length > 0; rows = orderRows()) {
+      const t = rows[0].split(' ')[0];
+      await user.click(screen.getByRole('button', { name: `Skip ${t}…` }));
+      await user.click(screen.getByRole('button', { name: new RegExp(`^Skip ${t}( anyway)?$`) }));
+    }
+    expect(screen.getByText(/Nothing is bought with these stocks skipped/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keep the money as cash for next time' })).toBeInTheDocument();
+    expect(screen.queryByText(/its money went to the other stocks/)).not.toBeInTheDocument();
+  });
+
   it('records the purchase into holdings, cash and the purchase list, and can undo it', async () => {
     const data = sample();
     const { user } = renderApp('invest', data);
@@ -444,7 +484,7 @@ describe('InvestPage', () => {
     const skip = before[0].split(' ')[0];
     // Skipping asks first, because the other orders change.
     await user.click(screen.getByRole('button', { name: `Skip ${skip}…` }));
-    expect(screen.getByText(/the other orders will change/)).toBeInTheDocument();
+    expect(screen.getByText(/other orders will change/i)).toBeInTheDocument();
     expect(orderRows()).toEqual(before);
     await user.click(screen.getByRole('button', { name: `Skip ${skip}` }));
     expect(orderRows().some((r) => r.startsWith(`${skip} `))).toBe(false);

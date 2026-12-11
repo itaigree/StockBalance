@@ -39,6 +39,24 @@ interface Group {
 type PerCat = Map<string, number>[];
 
 /** Compute what to buy. See docs/CALCULATION.md, "The allocation algorithm". */
+/**
+ * Each target stock's share of its category this round (fractions adding up to 1), with skipped
+ * stocks left out. A skipped stock in a group leaves its share to the group's other stocks, so the
+ * group keeps its target (even if that takes them past their own); other skipped stocks are left
+ * out and the remaining targets scaled up to fill in.
+ */
+export function roundWeights<T extends { ticker: string; percent: number; group?: string }>(
+  all: T[],
+  skipped: ReadonlySet<string>,
+): { targets: T[]; weights: Map<string, number>; tsum: number } {
+  const targets = all.filter((t) => !skipped.has(t.ticker));
+  const groupSum = (list: T[], g: string) => list.reduce((a, t) => (t.group === g ? a + t.percent : a), 0);
+  const percents = targets.map((t) => (t.group ? (t.percent * groupSum(all, t.group)) / groupSum(targets, t.group) : t.percent));
+  const tsum = percents.reduce((a, p) => a + p, 0);
+  const weights = new Map(targets.map((t, k) => [t.ticker, tsum > 0 ? percents[k] / tsum : 0]));
+  return { targets, weights, tsum };
+}
+
 export function planPurchase(input: PlanInput): PlanResult {
   const { categories, prices, usdIls, fxFeePercent, budgetsIls, options } = input;
   const errors: string[] = [];
@@ -101,14 +119,9 @@ export function planPurchase(input: PlanInput): PlanResult {
     const budgetUsd = budgetsIlsList[i] / rate;
     const valueOf = (t: string) => (c.holdings[t] ?? 0) * (validPrice(prices, t) ?? 0);
     const all = mergedTargets(c);
-    const targets = all.filter((t) => !excluded.has(t.ticker));
-    const groupSum = (list: typeof all, g: string) => list.reduce((a, t) => (t.group === g ? a + t.percent : a), 0);
-    // An excluded stock in a group leaves its share to the group's other stocks, so the group keeps
-    // its target; other excluded stocks are left out and the remaining targets scaled up to fill in.
-    const percents = targets.map((t) => (t.group ? (t.percent * groupSum(all, t.group)) / groupSum(targets, t.group) : t.percent));
-    const tsum = percents.reduce((a, p) => a + p, 0);
-    const weights = new Map(targets.map((t, k) => [t.ticker, percents[k] / tsum]));
+    const { targets, weights, tsum } = roundWeights(all, excluded);
     const values = new Map(targets.map((t) => [t.ticker, valueOf(t.ticker)]));
+    const groupSum = (list: typeof all, g: string) => list.reduce((a, t) => (t.group === g ? a + t.percent : a), 0);
     const groups = new Map<string, Group>();
     const groupOf = new Map<string, string>();
     for (const t of targets) {
@@ -195,7 +208,7 @@ export function planPurchase(input: PlanInput): PlanResult {
     if (leftoverIls < 0 && leftoverIls > -1e-6) leftoverIls = 0;
 
     if (budgetsIlsList[i] > 0 && c.weights.size === 0 && mergedTargets(c.category).length > 0) {
-      warnings.push(`${c.category.name}: all its stocks are excluded this time, so its ${fmtIls(budgetsIlsList[i])} stays as cash.`);
+      warnings.push(`${c.category.name}: all its stocks are skipped this round, so its ${fmtIls(budgetsIlsList[i])} stays as cash.`);
     }
     if (budgetsIlsList[i] > 0 && buys.length === 0 && c.weights.size > 0) {
       warnings.push(

@@ -236,6 +236,32 @@
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(16, 24, 40, 0.18);
 }
+.copy-fallback {
+  display: block;
+  margin-top: 0.35rem;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+}
+.change-note {
+  margin: 0.15rem 0 0.35rem;
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.placed-warning {
+  color: var(--warn);
+}
+.target-cell .round-target {
+  display: block;
+  font-size: 0.93rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
 .copy-note:empty {
   padding: 0;
   box-shadow: none;

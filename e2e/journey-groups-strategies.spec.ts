@@ -597,7 +597,7 @@ async function readPlan(page: Page): Promise<ShownPlan> {
           cost: text(td[2]),
           now: text(td[4]),
           after: text(td[5]),
-          target: text(td[6]),
+          target: text(td[6].querySelector('.own-target') ?? td[6]),
         };
       }),
     }));

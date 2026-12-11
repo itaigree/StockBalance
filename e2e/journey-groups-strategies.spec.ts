@@ -711,7 +711,8 @@ async function checkPlan(
     expect(parts, `${what}: the categories' parts add up to the order`).toBeCloseTo(order.shares, 3);
     for (const n of names) {
       const buy = plan.cats[n]?.rows.find((r) => r.ticker === order.ticker)?.buy ?? 0;
-      expect(order.owners[n] ?? 0, `${what}: "For" chip of ${n}`).toBeCloseTo(buy, 4);
+      // The chip rounds a category's part to 2 decimals (the category's own table has it exactly).
+      expect(Math.abs((order.owners[n] ?? 0) - buy), `${what}: "For" chip of ${n}`).toBeLessThanOrEqual(0.005 + 1e-9);
     }
   }
   if (o.maxTickers !== null)

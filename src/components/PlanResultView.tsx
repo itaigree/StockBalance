@@ -229,7 +229,7 @@ export function ReceiptOrders({
                           return (
                             <span key={c.categoryId} className="owner-chip">
                               <span className="dot" style={{ background: cat?.color }} />
-                              {cat?.name} {fmtShares(b.shares)}
+                              {cat?.name} {fmtShares(b.shares, 2)}
                             </span>
                           );
                         })}

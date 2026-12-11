@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-10T20:44:03+00:00",
+  "generatedAt": "2026-12-11T10:10:12+00:00",
   "title": "Design System: StockBalance",
   "extensions": {
     "colorMeta": {
@@ -537,7 +537,7 @@
       "refersTo": "copy-number",
       "description": "Signature: one order in the Invest receipt, with a placed check and copyable shares and price.",
       "html": "<div class=\"ds-order\"><button class=\"ds-placed\" aria-pressed=\"true\" aria-label=\"Placed BND\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg></button><span class=\"ds-ticker\">BND</span><button class=\"ds-copy\">13</button><span class=\"ds-times\">×</span><button class=\"ds-copy\">$72.90</button><span class=\"ds-cost\">$947.70</span></div>",
-      "css": ".ds-order { display: flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0; background: var(--good-soft, #dcfce7); border-radius: 8px; font-variant-numeric: tabular-nums; color: var(--text, #1b1f24); } .ds-placed { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; border: none; border-radius: 50%; cursor: pointer; } .ds-placed svg { box-sizing: border-box; width: 1.75rem; height: 1.75rem; padding: 0.25rem; border: 2px solid var(--border, #dde1e7); border-radius: 50%; fill: none; stroke: transparent; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: background-color 150ms ease-out, border-color 150ms ease-out; } .ds-placed[aria-pressed='true'] svg { background: var(--good, #15803d); border-color: var(--good, #15803d); stroke: var(--surface, #fff); } .ds-ticker { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; font-size: 1.05rem; min-width: 3rem; color: var(--muted, #5f6b7a); } .ds-copy { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; padding: 0.25rem 0.3rem; background: none; border: none; border-radius: 6px; font: inherit; font-weight: 700; color: var(--accent, #2563eb); text-decoration: underline dashed; text-decoration-thickness: 1px; text-underline-offset: 0.3em; cursor: pointer; } .ds-copy:hover { background: var(--accent-soft, #e0e9fd); } .ds-copy:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; } .ds-times { color: var(--muted, #5f6b7a); } .ds-cost { margin-left: auto; font-weight: 600; color: var(--muted, #5f6b7a); }"
+      "css": ".ds-order { display: flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0; background: var(--good-soft, #dcfce7); border-radius: 8px; font-variant-numeric: tabular-nums; color: var(--text, #1b1f24); } .ds-placed { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; border: none; border-radius: 50%; cursor: pointer; } .ds-placed svg { box-sizing: border-box; width: 1.75rem; height: 1.75rem; padding: 0.25rem; border: 2px solid var(--muted, #5f6b7a); border-radius: 50%; fill: none; stroke: transparent; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: background-color 150ms ease-out, border-color 150ms ease-out; } .ds-placed[aria-pressed='true'] svg { background: var(--good, #15803d); border-color: var(--good, #15803d); stroke: var(--surface, #fff); } .ds-ticker { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; font-size: 1.05rem; min-width: 3rem; color: var(--muted, #5f6b7a); } .ds-copy { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; padding: 0.25rem 0.3rem; background: none; border: none; border-radius: 6px; font: inherit; font-weight: 700; color: var(--accent, #2563eb); text-decoration: underline dashed; text-decoration-thickness: 1px; text-underline-offset: 0.3em; cursor: pointer; } .ds-copy:hover { background: var(--accent-soft, #e0e9fd); } .ds-copy:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; } .ds-times { color: var(--muted, #5f6b7a); } .ds-cost { margin-left: auto; font-weight: 600; color: var(--muted, #5f6b7a); }"
     }
   ],
   "narrative": {
@@ -609,7 +609,7 @@
       },
       {
         "name": "The Thumb Rule",
-        "body": "Every control a person taps during a round is at least 44px in both directions on the phone (an invisible extension may supply the width when the row is tight).",
+        "body": "Every control a person taps during a round is at least 44px in both directions on a touch screen: small buttons by min-height, link buttons by padding cancelled with a negative margin, folded sections by making the whole header the target (an invisible extension may supply the width when a row is tight).",
         "section": "components"
       }
     ],

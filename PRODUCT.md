@@ -38,7 +38,7 @@ categories, and a category can own part of a share. All categories' buys are mer
 per stock for a single broker account. The owner's broker converts shekels to dollars
 automatically, so the app shows what the orders cost in shekels as information, not as a step.
 There is no account and no server: everything stays in the browser, and only ticker symbols go to
-the price services.
+the price services. The hosted copy also counts visits anonymously (Cloudflare Web Analytics).
 
 ## Operating Context
 
@@ -98,5 +98,5 @@ the price services.
 3. As few orders as possible. Merging the categories into one order per stock is why the app exists.
 4. The user's rules, not advice. The app calculates from the targets the user set, never sells, and
    never recommends a stock.
-5. Private by design, so backups are the user's job. Nothing leaves the browser except ticker
-   symbols, which is why the app keeps reminding people to back up.
+5. Private by design, so backups are the user's job. Nothing about the portfolio leaves the browser
+   except ticker symbols, which is why the app keeps reminding people to back up.

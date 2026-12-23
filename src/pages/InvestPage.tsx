@@ -13,8 +13,10 @@ import {
   purchasesKey,
   saveDraft,
   savePlaced,
+  startingOptions,
   usableDraft,
   type InvestInputs,
+  type InvestOptions,
   type SavedPlan,
 } from '../lib/investDraft';
 import { shortRule } from '../lib/rules';
@@ -41,14 +43,22 @@ export function InvestPage() {
   /** The category that gets "all the rest": the total minus every other category's amount. */
   const [restId, setRestId] = useState<string | null>(restored?.restId ?? null);
   const [useCash, setUseCash] = useState(restored?.useCash ?? true);
-  const [wholeShares, setWholeShares] = useState(restored?.wholeShares ?? settings.wholeShares);
-  const [minOrder, setMinOrder] = useState<number | null>(restored ? restored.minOrder : settings.minOrderUsd);
-  const [maxTickers, setMaxTickers] = useState<number | null>(restored ? restored.maxTickers : settings.maxTickersPerPurchase);
-  const [feePercent, setFeePercent] = useState<number | null>(restored ? restored.feePercent : settings.fxFeePercent);
+  const settingsOptions: InvestOptions = {
+    wholeShares: settings.wholeShares,
+    minOrder: settings.minOrderUsd,
+    maxTickers: settings.maxTickersPerPurchase,
+    feePercent: settings.fxFeePercent,
+    strategy: settings.buyStrategy,
+  };
+  const [opened] = useState(() => startingOptions(draft, settingsOptions));
+  const [wholeShares, setWholeShares] = useState(opened.wholeShares);
+  const [minOrder, setMinOrder] = useState<number | null>(opened.minOrder);
+  const [maxTickers, setMaxTickers] = useState<number | null>(opened.maxTickers);
+  const [feePercent, setFeePercent] = useState<number | null>(opened.feePercent);
   const [rateOverride, setRateOverride] = useState<number | null>(restored?.rateOverride ?? null);
   /** Stocks unticked in the orders list: skipped this time, their money goes to the other stocks. */
   const [excluded, setExcluded] = useState<string[]>(restored?.excluded ?? []);
-  const [strategy, setStrategy] = useState<BuyStrategy>(restored?.strategy ?? settings.buyStrategy);
+  const [strategy, setStrategy] = useState<BuyStrategy>(opened.strategy);
   /** Orders marked as placed in the broker (`orderKey`); kept with the saved plan, not an input. */
   const [placed, setPlaced] = useState<string[]>(draft?.placed ?? []);
   /**
@@ -275,6 +285,7 @@ export function InvestPage() {
     savedTotal.current = total;
     saveDraft({
       inputs,
+      settings: settingsOptions,
       placed,
       saved: {
         ...shown,

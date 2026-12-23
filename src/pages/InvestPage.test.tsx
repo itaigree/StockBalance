@@ -359,6 +359,30 @@ describe('InvestPage', () => {
     await waitFor(() => expect(savedRate()).toBe(3.69));
   });
 
+  it('follows Settings for the options not changed for this round, also with a plan saved', async () => {
+    const summary = () => document.querySelector('.options-summary')!.textContent;
+    const first = renderApp('invest', sample());
+    await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const planned = orderRows();
+    const limit = screen.getByLabelText(/^Max different stocks per purchase/);
+    await first.user.type(limit, '20'); // a choice for this round
+    expect(orderRows()).toEqual(planned);
+    first.unmount();
+
+    // New defaults since, in Settings.
+    const later = sample();
+    later.settings = { ...later.settings, minOrderUsd: 1400, fxFeePercent: 0.5 };
+    const { user } = renderApp('invest', later);
+    expect(summary()).toBe('This round: at most 20 different stocks');
+    // The plan that may be being placed stays as it was, until it is made again.
+    expect(orderRows()).toEqual(planned);
+    await user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
+    expect(orderRows()).not.toEqual(planned);
+    const saved = () => JSON.parse(window.localStorage.getItem('stockbalance:invest-draft')!);
+    await waitFor(() => expect(saved().saved.fxFeePercent).toBe(0.5));
+    expect(saved().inputs).toMatchObject({ minOrder: 1400, maxTickers: 20, feePercent: 0.5 });
+  });
+
   it('treats an empty fee as no fee and explains invalid amounts and options', async () => {
     const { user } = renderApp('invest', sample());
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');

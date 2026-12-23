@@ -31,6 +31,37 @@ describe('CategoriesPage', () => {
     );
   });
 
+  it('keeps the category editor open on Escape or a click beside it once something was typed', async () => {
+    const { user } = renderApp('categories', sample());
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Name'), 'House');
+    await user.keyboard('{Escape}');
+    await user.click(dialog.parentElement!);
+    expect(within(screen.getByRole('dialog')).getByLabelText('Name')).toHaveValue('House');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the split dialog open on Escape once something was typed', async () => {
+    const { user } = renderApp('categories', sample());
+    const open = async () => {
+      await user.click(screen.getAllByRole('button', { name: /^Split/ })[0]);
+      return screen.getByRole('dialog');
+    };
+    await open();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const dialog = await open();
+    await user.type(within(dialog).getAllByRole('textbox')[0], 'House');
+    await user.keyboard('{Escape}');
+    expect(within(screen.getByRole('dialog')).getAllByRole('textbox')[0]).toHaveValue('House');
+  });
+
   it('requires targets to add up to 100% and can scale them', async () => {
     const { user } = renderApp('categories', sample());
     await user.click(screen.getAllByRole('button', { name: 'Edit' })[0]);

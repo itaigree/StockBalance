@@ -28,6 +28,19 @@ describe('CategoryPage', () => {
     expect(within(screen.getByRole('img', { name: /^Now:/ })).getByText('VXUS')).toBeInTheDocument();
   });
 
+  it('has a way to change a known price that a phone shows too', async () => {
+    const { user } = renderApp('category/sample-pension', sample());
+    const button = screen.getByRole('button', { name: /^Change price of VOO, now \$/ });
+    expect(button).toHaveClass('show-sm');
+    expect(button.closest('.hide-sm')).toBeNull();
+    await user.click(button);
+    const field = screen.getByLabelText('Price of VOO in USD');
+    await user.clear(field);
+    await user.type(field, '560');
+    await user.click(screen.getByRole('button', { name: 'Save price' }));
+    await waitFor(() => expect(savedData().prices.VOO).toMatchObject({ priceUsd: 560, source: 'manual' }));
+  });
+
   it('folds the smallest stocks into "Other" when there are more than six', () => {
     const data = sample();
     const tickers = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];

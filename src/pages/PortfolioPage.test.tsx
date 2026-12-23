@@ -56,12 +56,12 @@ describe('PortfolioPage', () => {
   it('lets the user type a price by hand', async () => {
     const { user } = renderApp('portfolio', sample());
     const pension = screen.getByRole('region', { name: 'Pension' });
-    await user.click(within(pension).getByRole('button', { name: /\$65\.00/ }));
+    await user.click(within(pension).getByRole('button', { name: /^\$65\.00/ }));
     const input = screen.getByLabelText('Price of VXUS in USD');
     await user.clear(input);
     await user.type(input, '70');
     await user.click(screen.getByRole('button', { name: 'Save price' }));
-    expect(within(pension).getByRole('button', { name: /\$70\.00/ })).toBeInTheDocument();
+    expect(within(pension).getByRole('button', { name: /^\$70\.00/ })).toBeInTheDocument();
     await waitFor(() => expect(savedData().prices.VXUS).toMatchObject({ priceUsd: 70, source: 'manual' }));
   });
 

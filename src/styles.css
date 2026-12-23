@@ -711,6 +711,11 @@ label {
   .show-sm {
     display: inline;
   }
+  /* A stock's price, on its own line under the ticker */
+  .positions .show-sm {
+    display: block;
+    font-size: 0.85rem;
+  }
   .modal-backdrop {
     padding: 0.5rem;
   }

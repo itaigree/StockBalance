@@ -529,6 +529,7 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
   const askedUnknown = added.filter((t) => keepUnknown.has(t) && noPriceFound(t));
   /** Everything the form holds: a save that waited for checks goes ahead only if it didn't change. */
   const formKey = JSON.stringify([name, color, ruleKind, fixedAmount, percent, cash, notes, rows, groups, unreadable]);
+  const [openedKey] = useState(formKey);
   const formKeyRef = useRef(formKey);
   formKeyRef.current = formKey;
 
@@ -953,6 +954,7 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
       wide
       title={category ? `Edit ${category.name}` : 'New category'}
       onClose={onClose}
+      keepOpen={formKey !== openedKey}
       footer={
         <>
           {submitted && !valid && <span className="error-text spacer">Please fix the highlighted fields.</span>}

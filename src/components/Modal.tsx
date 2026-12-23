@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+/** Chrome's way to hear Android's Back button (and Escape) while something is open; missing in other browsers. */
+interface CloseWatcher extends EventTarget {
+  destroy(): void;
+}
+declare global {
+  interface Window {
+    CloseWatcher?: new () => CloseWatcher;
+  }
+}
+
 interface Props {
   title: string;
   onClose: () => void;
@@ -8,13 +18,13 @@ interface Props {
   footer?: ReactNode;
   wide?: boolean;
   /**
-   * Something typed in the dialog would be lost: a click outside it or Escape doesn't close it (Cancel
-   * and × still do), so a stray tap can't throw the edits away.
+   * Something typed in the dialog would be lost: a click outside it, Escape or a phone's Back button
+   * doesn't close it (Cancel and × still do), so a stray tap can't throw the edits away.
    */
   keepOpen?: boolean;
 }
 
-/** Simple accessible modal dialog. Closes on Escape or backdrop click; Tab stays inside it. */
+/** Simple accessible modal dialog. Closes on Escape, Android's Back or backdrop click; Tab stays inside it. */
 export function Modal({ title, onClose, children, footer, wide, keepOpen = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -35,8 +45,21 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
     if (ref.current?.contains(document.activeElement)) initialFocus.current = document.activeElement as HTMLElement;
     // In development React runs this twice, and the first cleanup has given focus back to `previous`.
     else (initialFocus.current ?? ref.current)?.focus();
+    // Back closes the dialog (or does nothing while it is kept open) instead of leaving the page with it.
+    let watcher: CloseWatcher | null = null;
+    const watch = () => {
+      if (!window.CloseWatcher) return;
+      watcher = new window.CloseWatcher();
+      watcher.addEventListener('close', () => {
+        // A watcher works once. Kept open: the next Back needs a new one.
+        if (keepOpenRef.current) watch();
+        else onCloseRef.current();
+      });
+    };
+    watch();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !keepOpenRef.current) onCloseRef.current();
+      // (with a watcher, Escape comes through it)
+      if (e.key === 'Escape' && !watcher && !keepOpenRef.current) onCloseRef.current();
       // Tab and Shift+Tab go round the dialog's own controls, never to the page behind it.
       if (e.key === 'Tab' && ref.current) {
         const focusable = [
@@ -60,6 +83,7 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      watcher?.destroy();
       previous?.focus?.();
     };
   }, [previous]);

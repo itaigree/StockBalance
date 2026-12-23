@@ -54,14 +54,15 @@ export function PositionsTable({
                         </span>
                       </>
                     )}
-                    {p.priceUsd === null && (
-                      <>
-                        {' '}
-                        <button type="button" className="link-button show-sm" onClick={() => onEditPrice(p.ticker)}>
-                          enter price
-                        </button>
-                      </>
-                    )}
+                    {/* On a phone the Price column is hidden: the price is here, and is changed here. */}{' '}
+                    <button
+                      type="button"
+                      className="link-button show-sm"
+                      onClick={() => onEditPrice(p.ticker)}
+                      aria-label={p.priceUsd !== null ? `Change price of ${p.ticker}, now ${fmtUsd(p.priceUsd)}` : undefined}
+                    >
+                      {p.priceUsd !== null ? fmtUsd(p.priceUsd) : 'enter price'}
+                    </button>
                   </td>
                   <td className="num">{fmtShares(p.shares)}</td>
                   <td className="num hide-sm">

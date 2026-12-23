@@ -228,11 +228,14 @@ export function InvestPage() {
   const marketKey = JSON.stringify([data.prices, data.fx?.usdIls ?? null]);
   const lastMarketKey = useRef(marketKey);
   const lastShown = useRef<SavedPlan | null>(null);
+  /** Set when the check below freezes the plan, until the next render shows it as `frozen`. */
+  const freezing = useRef(false);
   useEffect(() => {
     if (lastMarketKey.current === marketKey) return;
     lastMarketKey.current = marketKey;
     const before = lastShown.current;
     if (!frozen && before && before.plan.errors.length === 0 && before.plan.orders.length > 0) {
+      freezing.current = true;
       setFrozenBy('prices');
       setFrozen({ ...before, savedAt: new Date().toISOString() });
     }
@@ -249,7 +252,11 @@ export function InvestPage() {
   const savedTotal = useRef<number | null>(restored?.total ?? null);
   const inputsOk = optionsValid && amountsValid && !mismatch;
   useEffect(() => {
-    if (frozen) return;
+    // In the render where new prices arrive, `shown` is already recalculated and `frozen` not set yet:
+    // the draft must stay the plan on screen, or a reload would bring back orders nobody placed.
+    const keep = frozen !== null || freezing.current;
+    freezing.current = false;
+    if (keep) return;
     // Emptying the total of the saved plan forgets it; an amount being corrected (unreadable or below
     // 0) doesn't, also when the plan was made from the categories' amounts alone.
     const clearedTotal = total === null && !unreadable.has('total') && savedTotal.current !== null;

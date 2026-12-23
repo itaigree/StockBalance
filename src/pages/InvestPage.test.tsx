@@ -115,6 +115,46 @@ describe('InvestPage', () => {
     expect(orderRows()).not.toEqual(before);
   });
 
+  it('restores and records the orders that were on screen when prices changed, not recalculated ones', async () => {
+    const first = renderApp('invest', sample());
+    await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const before = orderRows();
+    const ticker = before[0].split(' ')[0];
+    await first.user.click(screen.getByRole('button', { name: `Placed ${ticker}` }));
+    const changed = savedData();
+    changed.prices = Object.fromEntries(
+      Object.entries(changed.prices).map(([t, p]) => [t, { ...p, priceUsd: Math.round(p.priceUsd * 80) / 100 }]),
+    );
+    saveFromOtherCopy(changed);
+    expect(orderRows()).toEqual(before);
+    first.unmount();
+
+    // The phone closed the app, or another page was opened, while the orders were being placed.
+    const { user } = renderApp('invest', savedData());
+    expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
+    expect(orderRows()).toEqual(before);
+    expect(screen.getByRole('button', { name: `Placed ${ticker}` })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    await user.click(screen.getByRole('button', { name: 'Record purchase' }));
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    expect(savedData().transactions[0].orders.map((o) => `${o.ticker} ${o.shares}`)).toEqual(before);
+  });
+
+  it('saves the recalculated plan once the user asks for it after prices changed', async () => {
+    const first = renderApp('invest', sample());
+    await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const changed = savedData();
+    changed.prices = Object.fromEntries(
+      Object.entries(changed.prices).map(([t, p]) => [t, { ...p, priceUsd: Math.round(p.priceUsd * 80) / 100 }]),
+    );
+    saveFromOtherCopy(changed);
+    await first.user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
+    const recalculated = orderRows();
+    first.unmount();
+    renderApp('invest', savedData());
+    expect(orderRows()).toEqual(recalculated);
+  });
+
   it('records the price actually paid for the recommended shares', async () => {
     const { user } = renderApp('invest', sample());
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
@@ -297,7 +337,7 @@ describe('InvestPage', () => {
     expect(screen.queryByText('(deleted category)')).not.toBeInTheDocument();
   });
 
-  it('saves the plan again when the exchange rate changes', async () => {
+  it('saves the plan again when it is recalculated with a new exchange rate', async () => {
     // One category, so a small rate change leaves every share (and how it is split) the same.
     const data = sample();
     data.categories = [{ ...data.categories[1], contribution: { kind: 'remainder' } }];
@@ -311,7 +351,12 @@ describe('InvestPage', () => {
     await first.user.type(rate, '3.69');
     await first.user.click(screen.getByRole('button', { name: 'Save' }));
     expect(orderRows()).toEqual(orders);
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('stockbalance:invest-draft')!).saved.usdIls).toBe(3.69));
+    // The orders on screen keep the rate they were worked out with, and so does the saved plan.
+    const savedRate = () => JSON.parse(window.localStorage.getItem('stockbalance:invest-draft')!).saved.usdIls;
+    expect(savedRate()).toBe(3.7);
+    await first.user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
+    expect(orderRows()).toEqual(orders);
+    await waitFor(() => expect(savedRate()).toBe(3.69));
   });
 
   it('treats an empty fee as no fee and explains invalid amounts and options', async () => {

@@ -237,6 +237,118 @@ describe('InvestPage', () => {
     expect(screen.getByRole('dialog', { name: 'Record the purchase' })).toBeInTheDocument();
   });
 
+  it('starts an order ticked before a skip changed it at the shares that were placed', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '20000');
+    const before = orderRows();
+    expect(before).toEqual(expect.arrayContaining(['VOO 4', 'BND 25', 'QQQ 1', 'GLD 1', 'VXUS 4']));
+    for (const t of ['VOO', 'BND', 'GLD', 'VXUS']) await user.click(screen.getByRole('button', { name: `Placed ${t}` }));
+    await user.click(screen.getByRole('button', { name: 'Skip QQQ…' }));
+    await user.click(screen.getByRole('button', { name: 'Skip QQQ anyway' }));
+    expect(orderRows()).toContain('VOO 5');
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
+    expect(within(dialog).getByLabelText('Shares of VOO bought')).toHaveValue('4');
+    expect(within(dialog).getByText(/You ticked 4 VOO as placed before the plan changed/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/isn't ticked as placed/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    const saved = savedData().transactions[0].orders.map((o) => `${o.ticker} ${o.shares}`);
+    expect(saved.sort()).toEqual(['BND 25', 'GLD 1', 'VOO 4', 'VXUS 4']);
+  });
+
+  it('records only what was ticked also when a skip changed every ticked order', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    expect(orderRows()).toEqual(['BND 20', 'VOO 2']);
+    await user.click(screen.getByRole('button', { name: 'Placed BND' }));
+    await user.click(screen.getByRole('button', { name: 'Skip VOO…' }));
+    await user.click(screen.getByRole('button', { name: 'Skip VOO anyway' }));
+    expect(orderRows()).not.toContain('BND 20');
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    await user.click(screen.getByRole('button', { name: 'Record purchase' }));
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    expect(savedData().transactions[0].orders.map((o) => `${o.ticker} ${o.shares}`)).toEqual(['BND 20']);
+  });
+
+  it('says in the record dialog when a ticked order is no longer in the plan', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    await user.click(screen.getByRole('button', { name: 'Placed VOO' }));
+    await user.click(screen.getByRole('button', { name: 'Skip VOO…' }));
+    await user.click(screen.getByRole('button', { name: 'Skip VOO' }));
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
+    expect(within(dialog).getByText(/You ticked 2 VOO as placed, but it isn't in the plan any more/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Add a stock I bought instead/ })).toBeInTheDocument();
+  });
+
+  it('says where a skipped stock\'s money goes only as far as it is so', async () => {
+    const data = sample();
+    const [pension, kids, investments] = data.categories;
+    // VOO is grouped only in Investments, and bought for the others too: the group isn't the whole story.
+    investments.targets = [
+      { ticker: 'QQQ', percent: 50, group: 'US' },
+      { ticker: 'VOO', percent: 30, group: 'US' },
+      { ticker: 'GLD', percent: 20 },
+    ];
+    // BND is bought for Kids alone, in a group with GLD.
+    pension.targets = [{ ticker: 'VOO', percent: 75 }, { ticker: 'VXUS', percent: 25 }];
+    pension.holdings = {};
+    kids.targets = [{ ticker: 'BND', percent: 50, group: 'Safe' }, { ticker: 'GLD', percent: 50, group: 'Safe' }];
+    kids.holdings = { GLD: 50 };
+    kids.contribution = { kind: 'fixed', amountIls: 4000 };
+    const { user } = renderApp('invest', data);
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '20000');
+    const ask = async (t: string) => {
+      await user.click(screen.getByRole('button', { name: `Skip ${t}…` }));
+      const text = screen.getByText(/this round\?/).textContent;
+      await user.click(screen.getByRole('button', { name: 'Keep it' }));
+      return text;
+    };
+    expect(await ask('VOO')).toMatch(/Its money goes to the other stocks\./);
+    expect(await ask('BND')).toMatch(/It's in the Safe group of Kids, so its share goes to GLD, even past its usual target\./);
+  });
+
+  it('says the money stays as cash when a skipped stock leaves its category nothing to buy', async () => {
+    const data = sample();
+    data.categories[1].targets = [{ ticker: 'GLD', percent: 100 }];
+    data.categories[2].targets = [{ ticker: 'QQQ', percent: 100 }];
+    const { user } = renderApp('invest', data);
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const others = orderRows().filter((r) => !r.startsWith('GLD'));
+    await user.click(screen.getByRole('button', { name: 'Skip GLD…' }));
+    expect(screen.getByText(/this round\?/)).toHaveTextContent("Its money stays as cash. The other orders don't change.");
+    await user.click(screen.getByRole('button', { name: 'Skip GLD' }));
+    expect(orderRows()).toEqual(others);
+  });
+
+  it('says so when a stock bought again gets no order with these amounts', async () => {
+    const { user } = renderApp('invest', sample());
+    const amount = screen.getByLabelText('Amount to invest in ILS');
+    await user.type(amount, '10000');
+    await user.click(screen.getByRole('button', { name: 'Skip VOO…' }));
+    await user.click(screen.getByRole('button', { name: 'Skip VOO' }));
+    await user.clear(amount);
+    await user.type(amount, '2000');
+    await user.click(screen.getByRole('button', { name: 'Buy VOO again' }));
+    expect(orderRows().some((r) => r.startsWith('VOO'))).toBe(false);
+    const note = screen.getByText(/VOO isn't skipped any more, but none of it is bought with these amounts/);
+    expect(note).toHaveFocus();
+  });
+
+  it('moves focus to a stock bought again also on a plan kept from before', async () => {
+    const first = renderApp('invest', sample());
+    await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    await first.user.click(screen.getByRole('button', { name: 'Skip BND…' }));
+    await first.user.click(screen.getByRole('button', { name: 'Skip BND' }));
+    first.unmount();
+    const { user } = renderApp('invest', savedData());
+    expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Buy BND again' }));
+    expect(screen.getByRole('button', { name: 'Skip BND…' })).toHaveFocus();
+  });
+
   it('offers to keep the money as cash when every stock is skipped', async () => {
     const { user } = renderApp('invest', sample());
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');

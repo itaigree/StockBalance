@@ -422,6 +422,21 @@ button.small {
     padding: 14px 10px;
     margin: -14px -10px;
   }
+  /* Right under a field: its tap area grows down and sideways, not over the field. */
+  .hint .link-button {
+    padding-top: 0;
+    margin-top: 0;
+  }
+  /* A group's name in the category editor, close under the field of the stock before it. */
+  .group-open.link-button {
+    padding-top: 8px;
+    margin-top: -8px;
+  }
+  /* Suggested tickers follow each other in the text: a grown one would cover its neighbour. */
+  .ticker-note .link-button {
+    padding: 0;
+    margin: 0;
+  }
 }
 .icon-button {
   background: none;

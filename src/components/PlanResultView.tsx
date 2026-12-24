@@ -45,6 +45,16 @@ export function orderKey(o: { ticker: string; shares: number }): string {
   return `${o.ticker}@${o.shares}`;
 }
 
+/** The last order ticked as placed for each stock, from its `orderKey`; the plan may have changed since. */
+export function placedShares(placed: string[]): Map<string, number> {
+  return new Map(
+    placed.map((key) => {
+      const at = key.lastIndexOf('@');
+      return [key.slice(0, at), Number(key.slice(at + 1))];
+    }),
+  );
+}
+
 interface OrdersProps {
   plan: PlanResult;
   categories: Category[];
@@ -85,7 +95,7 @@ export function ReceiptOrders({
   const [copied, setCopied] = useState<{ text: string; value?: string } | null>(null);
   /** What the last skip or "buy again" changed, while the plan is still the one it produced. */
   const [note, setNote] = useState<{ text: string; ordersKey: string } | null>(null);
-  /** The control to move focus to once the plan has re-rendered (its aria-label). */
+  /** What to move focus to (a selector), once the plan has re-rendered and it is there. */
   const [focusNext, setFocusNext] = useState<string | null>(null);
   /** The number just copied (`ticker:shares` or `ticker:price`), lit up where it was tapped. */
   const [flash, setFlash] = useState<string | null>(null);
@@ -97,7 +107,10 @@ export function ReceiptOrders({
   const [stacked, measure] = useStackedOrders(ordersKey);
   useEffect(() => {
     if (!focusNext) return;
-    document.querySelector<HTMLElement>(`[aria-label="${focusNext}"]`)?.focus();
+    // A plan kept as it was is still shown in the first render after "Buy again": wait for the new one.
+    const target = document.querySelector<HTMLElement>(focusNext);
+    if (!target) return;
+    target.focus();
     setFocusNext(null);
   }, [focusNext, ordersKey]);
   // Opening a skip question moves focus to it, so it is read before the buttons.
@@ -111,12 +124,15 @@ export function ReceiptOrders({
     const preview = previewSkipped?.(excluded.filter((x) => x !== t)) ?? null;
     if (preview) {
       const changes = orderChanges(plan.orders, preview.orders, placed).filter((c) => c.ticker !== t);
+      const bought = preview.orders.some((o) => o.ticker === t);
       setNote({
-        text: `Buying ${t} again${changes.length ? `: ${changes.map((c) => c.text).join('; ')}` : ''}.`,
+        text: `${bought ? `Buying ${t} again` : `${t} isn't skipped any more, but none of it is bought with these amounts`}${
+          changes.length ? `: ${changes.map((c) => c.text).join('; ')}` : ''
+        }.`,
         ordersKey: JSON.stringify(preview.orders),
       });
+      setFocusNext(bought ? `[aria-label="Skip ${t}…"]` : '.change-note');
     }
-    setFocusNext(`Skip ${t}…`);
     unskip(t);
   };
 
@@ -189,7 +205,11 @@ export function ReceiptOrders({
               {placedCount > 0 ? `${placedCount} of ${plan.orders.length} placed` : 'Tap a number to copy it'}
             </span>
           </div>
-          {note && note.ordersKey === ordersKey && <p className="change-note">{note.text}</p>}
+          {note && note.ordersKey === ordersKey && (
+            <p className="change-note" tabIndex={-1}>
+              {note.text}
+            </p>
+          )}
           <table className={`orders${stacked ? ' orders-stacked' : ''}`}>
             <thead className="visually-hidden">
               <tr>
@@ -285,21 +305,26 @@ export function ReceiptOrders({
                     ? orderChanges(plan.orders, preview.orders, placed).filter((c) => c.ticker !== o.ticker)
                     : [];
                   const placedHit = changes.filter((c) => c.placed);
-                  const group = groupOfSkipped(o.ticker, categories, excluded);
+                  // Said only when it's the whole story: one category buys the stock this round.
+                  const owner = owners.length === 1 ? byId.get(owners[0].categoryId) : undefined;
+                  const group = owner ? groupOfSkipped(o.ticker, owner, excluded) : null;
+                  const staysAsCash = preview !== null && changes.length === 0;
                   rows.push(
                     <tr key={`${o.ticker}-ask`} className="skip-confirm">
                       <td colSpan={5}>
                         <p id={`skip-ask-${o.ticker}`} tabIndex={-1}>
                           Skip <strong>{o.ticker}</strong> this round?{' '}
-                          {group
-                            ? group.others.length > 0
-                              ? `It's in the ${group.name} group of ${group.category}, so its share goes to ${listWords(group.others)}, even past their usual targets.`
-                              : `It's the last of the ${group.name} group of ${group.category}, so its share goes to the category's other stocks.`
-                            : 'Its money goes to the other stocks.'}{' '}
+                          {staysAsCash
+                            ? 'Its money stays as cash.'
+                            : group
+                              ? `It's in the ${group.name} group of ${group.category}, so its share goes to ${listWords(group.others)}, even past ${group.others.length === 1 ? 'its usual target' : 'their usual targets'}.`
+                              : 'Its money goes to the other stocks.'}{' '}
                           {placedHit.length > 0 ? (
                             <strong className="placed-warning">
                               Already placed: {placedHit.map((c) => c.text).join('; ')}.
                             </strong>
+                          ) : staysAsCash ? (
+                            "The other orders don't change."
                           ) : (
                             'The other orders will change.'
                           )}
@@ -316,7 +341,7 @@ export function ReceiptOrders({
                                   ordersKey: JSON.stringify(preview.orders),
                                 });
                               }
-                              setFocusNext(`Buy ${o.ticker} again`);
+                              setFocusNext(`[aria-label="Buy ${o.ticker} again"]`);
                               onSkip(o.ticker);
                             }}
                           >
@@ -568,21 +593,18 @@ function orderChanges(
   return out;
 }
 
-/** The group a stock belongs to (in the first category that groups it), and the group's other stocks still bought. */
+/** The group a stock is in within a category, and the group's other stocks that take its share (null if none do). */
 function groupOfSkipped(
   ticker: string,
-  categories: Category[],
+  c: Category,
   excluded: string[],
 ): { category: string; name: string; others: string[] } | null {
-  for (const c of categories) {
-    const t = c.targets.find((x) => x.ticker === ticker && x.group);
-    if (!t?.group) continue;
-    const others = c.targets
-      .filter((x) => x.group === t.group && x.ticker !== ticker && x.percent > 0 && !excluded.includes(x.ticker))
-      .map((x) => x.ticker);
-    return { category: c.name, name: t.group, others };
-  }
-  return null;
+  const group = c.targets.find((x) => x.ticker === ticker)?.group;
+  if (!group) return null;
+  const others = c.targets
+    .filter((x) => x.group === group && x.ticker !== ticker && x.percent > 0 && !excluded.includes(x.ticker))
+    .map((x) => x.ticker);
+  return others.length > 0 ? { category: c.name, name: group, others } : null;
 }
 
 /** "A", "A and B", "A, B and C". */

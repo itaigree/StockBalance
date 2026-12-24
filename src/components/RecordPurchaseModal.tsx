@@ -5,7 +5,7 @@ import { useApp } from '../state/AppState';
 import { newId } from '../lib/ids';
 import { fmtIls, fmtOrderShares, fmtRate, fmtUsd, isTicker, normalizeTicker } from '../lib/format';
 import { Modal } from './Modal';
-import { orderKey } from './PlanResultView';
+import { placedShares } from './PlanResultView';
 import { NumberField } from './NumberField';
 import { TickerCheckNote, useTickerChecks } from './TickerCheckNote';
 
@@ -18,7 +18,7 @@ interface Props {
   onClose: () => void;
   /** Called with the id of the purchase recorded. */
   onRecorded: (txId: string) => void;
-  /** Orders the person ticked as placed (`orderKey`); with only some ticked, the others start at 0. */
+  /** Orders ticked as placed (`orderKey`), also before the plan changed: they set the shares to start from. */
   placed?: string[];
 }
 
@@ -41,20 +41,28 @@ function todayLocal(): string {
 /** Record the purchase: exactly as recommended, or with what was actually bought instead. */
 export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, onClose, onRecorded, placed = [] }: Props) {
   const { data, actions } = useApp();
-  // Some orders ticked as placed and some not: the unticked ones start at 0 shares, to be corrected.
-  const [unticked] = useState(() => {
-    const ticked = plan.orders.filter((o) => placed.includes(orderKey(o)));
-    return ticked.length > 0 && ticked.length < plan.orders.length
-      ? plan.orders.filter((o) => !placed.includes(orderKey(o))).map((o) => o.ticker)
-      : [];
+  // Ticks say what was bought: an order ticked before the plan changed starts at the shares it had
+  // then, and one never ticked at 0, to be corrected. Without ticks, all start as recommended.
+  const [start] = useState(() => {
+    const ticked = placedShares(placed);
+    const inPlan = (t: string) => plan.orders.some((o) => o.ticker === t);
+    const any = plan.orders.some((o) => ticked.has(o.ticker));
+    const shares = plan.orders.map((o) => (any ? (ticked.get(o.ticker) ?? 0) : o.shares));
+    return {
+      shares,
+      unticked: plan.orders.filter((o) => any && !ticked.has(o.ticker)).map((o) => o.ticker),
+      changed: plan.orders.flatMap((o, i) => (shares[i] > 0 && shares[i] !== o.shares ? [`${fmtOrderShares(shares[i])} ${o.ticker}`] : [])),
+      /** Ticked, and no longer in the plan. */
+      gone: [...ticked].filter(([t]) => !inPlan(t)).map(([t, n]) => `${fmtOrderShares(n)} ${t}`),
+    };
   });
-  const startMode = unticked.length > 0 ? 'different' : 'exact';
+  const startMode = start.unticked.length + start.changed.length + start.gone.length > 0 ? 'different' : 'exact';
   const [mode, setMode] = useState<'exact' | 'different'>(startMode);
   const [rows, setRows] = useState(() =>
-    plan.orders.map((o) => ({
+    plan.orders.map((o, i) => ({
       ticker: o.ticker,
       planned: o.shares,
-      shares: (unticked.includes(o.ticker) ? 0 : o.shares) as number | null,
+      shares: start.shares[i] as number | null,
       price: o.priceUsd as number | null,
     })),
   );
@@ -124,7 +132,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
     date !== initialDate ||
     rate !== usdIls ||
     fee !== fxFeePercent ||
-    rows.some((r, i) => r.shares !== (unticked.includes(r.ticker) ? 0 : r.planned) || r.price !== plan.orders[i]?.priceUsd);
+    rows.some((r, i) => r.shares !== start.shares[i] || r.price !== plan.orders[i]?.priceUsd);
   /** Why "Record purchase" can't be pressed yet, said next to it. */
   const firstExtraError = extras.filter((x) => touched.has(x.key)).map(extraError).find((e) => e !== null);
   const blockedBecause = valid
@@ -216,11 +224,28 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
           </label>
         </fieldset>
 
-        {!exact && unticked.length > 0 && (
+        {!exact && startMode === 'different' && (
           <div className="banner info">
-            {listTickers(unticked)} {unticked.length === 1 ? "isn't" : "aren't"} ticked as placed, so{' '}
-            {unticked.length === 1 ? 'it starts' : 'they start'} at 0 shares below. Change that if you bought{' '}
-            {unticked.length === 1 ? 'it' : 'them'}.
+            {start.gone.length > 0 && (
+              <p>
+                You ticked {listTickers(start.gone)} as placed, but {start.gone.length === 1 ? "it isn't" : "they aren't"} in the
+                plan any more. If you bought {start.gone.length === 1 ? 'it' : 'them'}, add {start.gone.length === 1 ? 'it' : 'them'}{' '}
+                below.
+              </p>
+            )}
+            {start.changed.length > 0 && (
+              <p>
+                You ticked {listTickers(start.changed)} as placed before the plan changed, so{' '}
+                {start.changed.length === 1 ? "that's" : "those are"} filled in below.
+              </p>
+            )}
+            {start.unticked.length > 0 && (
+              <p>
+                {listTickers(start.unticked)} {start.unticked.length === 1 ? "isn't" : "aren't"} ticked as placed, so{' '}
+                {start.unticked.length === 1 ? 'it starts' : 'they start'} at 0 shares below. Change that if you bought{' '}
+                {start.unticked.length === 1 ? 'it' : 'them'}.
+              </p>
+            )}
           </div>
         )}
         {error && (

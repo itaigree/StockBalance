@@ -311,6 +311,12 @@ export function InvestPage() {
     savePlaced(placed);
   }, [placed]);
 
+  /** The recorded-purchase banner, which takes focus once something is recorded. */
+  const recapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (recorded) recapRef.current?.focus();
+  }, [recorded?.txId]);
+
   const afterRecording = (kind: 'purchase' | 'cash', txId: string) => {
     setRecording(null);
     forgetAmountText();
@@ -434,7 +440,7 @@ export function InvestPage() {
       <h1>Invest</h1>
 
       {recorded && recordedTx && (
-        <div className="banner success recap" role="status">
+        <div className="banner success recap" role="status" tabIndex={-1} ref={recapRef}>
           {recorded.kind === 'purchase' ? (
             <>
               <strong>Purchase recorded:</strong>{' '}
@@ -502,7 +508,7 @@ export function InvestPage() {
               }}
               prefix="₪"
               aria-label="Amount to invest in ILS"
-              autoFocus
+              autoFocus={!frozen}
               onValidityChange={trackReadable('total')}
             />
           </label>
@@ -601,6 +607,18 @@ export function InvestPage() {
             onUnskip={(t) => setExcluded((xs) => xs.filter((x) => x !== t))}
             placed={placed}
             onTogglePlaced={(k) => setPlaced((ps) => (ps.includes(k) ? ps.filter((p) => p !== k) : [...ps, k]))}
+            previewSkipped={(skipped) =>
+              usdIls !== null && usdIls > 0 && optionsValid && amountsValid && !mismatch && missingPrices.length === 0
+                ? planPurchase({
+                    categories,
+                    prices,
+                    usdIls,
+                    fxFeePercent: feePercent ?? 0,
+                    budgetsIls: budgets,
+                    options: { ...options, excludeTickers: [...skipped].sort() },
+                  })
+                : null
+            }
           />
         )}
       </div>
@@ -710,10 +728,11 @@ export function InvestPage() {
         )}
       </details>
 
-      {plan && shown && <CategoryDetails plan={plan} categories={categories} wholeShares={wholeShares} />}
+      {plan && shown && <CategoryDetails plan={plan} categories={categories} wholeShares={wholeShares} excluded={excluded} />}
 
       {recording && (
         <RecordPurchaseModal
+          placed={placed}
           plan={recording.plan}
           newMoneyIls={recording.newMoneyIls}
           usdIls={recording.usdIls}

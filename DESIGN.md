@@ -302,11 +302,11 @@ Standard and confident; one primary action per view.
 
 ### The Receipt (signature)
 The Invest page's answer is one card read top to bottom: Money in (the amount, then one line per category with its amount field, its rule in a note and any cash from before), a dashed rule and the To invest subtotal, the orders, the orders total with its shekel cost, and a 2px ink rule above Stays as cash. Every figure ends on one right edge; the main action sits directly below the card.
-- **Copyable number:** Order Blue, 700 weight, dashed underline; a 44px target. Tapping copies the bare number, washes it in Order Blue Wash and shows a "Copied 13" toast at the bottom of the screen.
-- **Placed check:** a 44px circle target drawing a 1.75rem ring in Hairline; when pressed, it fills Done Green with a white check and the row takes the Done Green Wash.
+- **Copyable number:** Order Blue, 700 weight, dashed underline; a 44px target. Tapping copies the bare number, washes it in Order Blue Wash and shows a "Copied 13" toast at the top of the screen, clear of the main action.
+- **Placed check:** a 44px circle target drawing a 1.75rem ring in Slate Note (3:1 or better, so it reads in sunlight); when pressed, it fills Done Green with a white check and the row takes the Done Green Wash.
 - **Row menu (⋯):** a quiet icon button beside the ticker that opens an inline confirmation on Quiet Panel, never a dialog.
 
-**The Thumb Rule.** Every control a person taps during a round is at least 44px in both directions on the phone (an invisible extension may supply the width when the row is tight).
+**The Thumb Rule.** Every control a person taps during a round is at least 44px in both directions on a touch screen: small buttons by min-height, link buttons by padding cancelled with a negative margin, folded sections by making the whole header the target (an invisible extension may supply the width when a row is tight).
 
 ## Do's and Don'ts
 

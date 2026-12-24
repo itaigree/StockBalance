@@ -71,29 +71,35 @@ export function parseYahooPortfolioCsv(text: string): ImportResult {
   const totals = new Map<string, Map<string, number>>();
   const otherCurrency = new Set<string>();
   const unknownTypes = new Set<string>();
+  const unread = new Set<string>(); // the portfolios with a row that was skipped
+  const sold = new Set<string>(); // the portfolios something was sold from
 
   for (const r of rows.slice(1)) {
     // Yahoo writes share classes with a dash (BRK-B); the app uses a dot (BRK.B), as in targets.
     const ticker = normalizeTicker(r[iSymbol] ?? '');
     const sharesText = (r[iShares] ?? '').trim();
     if (!ticker || !sharesText) continue; // blank lines and per-stock summary rows
+    const portfolio = (iPortfolio >= 0 ? (r[iPortfolio] ?? '').trim() : '') || 'Imported';
     const shares = Number(sharesText);
     if (!Number.isFinite(shares) || shares < 0) {
       warnings.push(`${ticker}: couldn't read the number of shares "${sharesText}"; that row was skipped.`);
+      unread.add(portfolio);
       continue;
     }
     const currency = iCurrency >= 0 ? (r[iCurrency] ?? '').trim().toUpperCase() : '';
     if (currency && currency !== 'USD') {
       otherCurrency.add(`${ticker} (${currency})`);
+      unread.add(portfolio);
       continue;
     }
     const type = iType >= 0 ? (r[iType] ?? '').trim().toLowerCase() : 'buy';
     const sign = type === 'sell' ? -1 : type === 'buy' || type === '' ? 1 : 0;
     if (sign === 0) {
       unknownTypes.add(r[iType].trim());
+      unread.add(portfolio);
       continue;
     }
-    const portfolio = (iPortfolio >= 0 ? (r[iPortfolio] ?? '').trim() : '') || 'Imported';
+    if (sign < 0) sold.add(portfolio);
     const holdings = totals.get(portfolio) ?? new Map<string, number>();
     holdings.set(ticker, (holdings.get(ticker) ?? 0) + sign * shares);
     totals.set(portfolio, holdings);
@@ -116,8 +122,10 @@ export function parseYahooPortfolioCsv(text: string): ImportResult {
         warnings.push(`${name}: more ${ticker} was sold than bought; it was left out.`);
       }
     }
-    // Everything in it was sold: listed too, so its category can be emptied.
-    if (Object.keys(kept).length > 0 || !oversold) portfolios.push({ name, holdings: kept });
+    // Everything in it was sold: listed too, so its category can be emptied. Not when a row of
+    // it was skipped or doesn't add up: then there may be shares left that this file can't tell.
+    const soldOut = sold.has(name) && !oversold && !unread.has(name);
+    if (Object.keys(kept).length > 0 || soldOut) portfolios.push({ name, holdings: kept });
   }
   if (portfolios.length === 0) return { ok: false, error: 'No holdings were found in this file.' };
   return { ok: true, portfolios, warnings };

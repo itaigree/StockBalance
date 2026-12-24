@@ -60,6 +60,23 @@ describe('applyImport', () => {
     expect(result[0]).toMatchObject({ targets: pension.targets, cashIls: 50 });
   });
 
+  it.each([
+    ['a stock in another currency', 'TEVA.TA,Pension,ILA,100,Buy'],
+    ['an unreadable number of shares', 'VOO,Pension,USD,"1,000",Buy'],
+    ['a type it does not know', 'VOO,Pension,USD,40,Transfer'],
+  ])('does not call a portfolio sold out when it skipped %s', (_, row) => {
+    const r = parseYahooPortfolioCsv(
+      `Symbol,Portfolio,Currency,Shares Owned,Type\nVTI,Pension,USD,5,Buy\nVTI,Pension,USD,5,Sell\n${row}\nVT,Kids,USD,3,Buy\n`,
+    );
+    expect(r).toMatchObject({ ok: true, portfolios: [{ name: 'Kids', holdings: { VT: 3 } }] });
+    expect(r.ok && r.warnings).toHaveLength(1);
+  });
+
+  it('does not call a portfolio sold out when nothing was ever sold in it', () => {
+    const r = parseYahooPortfolioCsv('Symbol,Portfolio,Currency,Shares Owned,Type\nVTI,Pension,USD,0,Buy\nVT,Kids,USD,3,Buy\n');
+    expect(r).toMatchObject({ ok: true, portfolios: [{ name: 'Kids', holdings: { VT: 3 } }] });
+  });
+
   const pension: Category = {
     id: 'p',
     name: 'pension',

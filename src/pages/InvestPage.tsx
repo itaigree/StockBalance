@@ -429,7 +429,7 @@ export function InvestPage() {
   } else if (started && !optionsValid) {
     blockers.push(
       <div key="options" className="banner warn receipt-note" role="alert">
-        Check the Options: the minimum order and the fee must be 0 or more, and max different stocks a whole number.
+        Check the Options: the minimum order must be 0 or more, the fee between 0 and 100, and max different stocks a whole number.
       </div>,
     );
   }

@@ -48,7 +48,8 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
       ? plan.orders.filter((o) => !placed.includes(orderKey(o))).map((o) => o.ticker)
       : [];
   });
-  const [mode, setMode] = useState<'exact' | 'different'>(unticked.length > 0 ? 'different' : 'exact');
+  const startMode = unticked.length > 0 ? 'different' : 'exact';
+  const [mode, setMode] = useState<'exact' | 'different'>(startMode);
   const [rows, setRows] = useState(() =>
     plan.orders.map((o) => ({
       ticker: o.ticker,
@@ -117,13 +118,13 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
   const totalIls = usedRate > 0 && usedFee >= 0 ? totalUsd * usedRate * (1 + usedFee / 100) : null;
   /** Anything typed that closing the dialog would throw away. */
   const edited =
-    !exact ||
+    mode !== startMode ||
     extras.length > 0 ||
     note !== '' ||
     date !== initialDate ||
     rate !== usdIls ||
     fee !== fxFeePercent ||
-    rows.some((r, i) => r.shares !== r.planned || r.price !== plan.orders[i]?.priceUsd);
+    rows.some((r, i) => r.shares !== (unticked.includes(r.ticker) ? 0 : r.planned) || r.price !== plan.orders[i]?.priceUsd);
   /** Why "Record purchase" can't be pressed yet, said next to it. */
   const firstExtraError = extras.filter((x) => touched.has(x.key)).map(extraError).find((e) => e !== null);
   const blockedBecause = valid
@@ -215,7 +216,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
           </label>
         </fieldset>
 
-        {unticked.length > 0 && (
+        {!exact && unticked.length > 0 && (
           <div className="banner info">
             {listTickers(unticked)} {unticked.length === 1 ? "isn't" : "aren't"} ticked as placed, so{' '}
             {unticked.length === 1 ? 'it starts' : 'they start'} at 0 shares below. Change that if you bought{' '}

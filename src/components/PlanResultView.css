@@ -219,7 +219,8 @@
   font-size: 0.93rem;
   color: var(--muted);
 }
-.receipt-empty + button {
+.receipt-empty + button,
+.receipt-grand > button {
   margin-top: 0.75rem;
 }
 .copy-note {

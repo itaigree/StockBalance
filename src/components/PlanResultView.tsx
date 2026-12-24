@@ -76,7 +76,7 @@ export function ReceiptOrders({
   onKeepCash,
   excluded,
   onSkip,
-  onUnskip,
+  onUnskip: unskip,
   previewSkipped,
   placed,
   onTogglePlaced,
@@ -105,6 +105,20 @@ export function ReceiptOrders({
     if (asking) document.getElementById(`skip-ask-${asking}`)?.focus();
   }, [asking]);
   const byId = new Map(categories.map((c) => [c.id, c]));
+
+  /** Buys a skipped stock again, and says what that changes. */
+  const onUnskip = (t: string) => {
+    const preview = previewSkipped?.(excluded.filter((x) => x !== t)) ?? null;
+    if (preview) {
+      const changes = orderChanges(plan.orders, preview.orders, placed).filter((c) => c.ticker !== t);
+      setNote({
+        text: `Buying ${t} again${changes.length ? `: ${changes.map((c) => c.text).join('; ')}` : ''}.`,
+        ordersKey: JSON.stringify(preview.orders),
+      });
+    }
+    setFocusNext(`Skip ${t}…`);
+    unskip(t);
+  };
 
   const copy = async (text: string, what: string, id: string) => {
     try {
@@ -325,24 +339,10 @@ export function ReceiptOrders({
                     <span className="ticker order-ticker">{t}</span>
                   </td>
                   <td colSpan={3}>
-                    <span className="muted">Skipped this round.</span>{' '}
-                    <button
-                      type="button"
-                      className="link-button"
-                      aria-label={`Buy ${t} again`}
-                      onClick={() => {
-                        const preview = previewSkipped?.(excluded.filter((x) => x !== t)) ?? null;
-                        if (preview) {
-                          const changes = orderChanges(plan.orders, preview.orders, placed).filter((c) => c.ticker !== t);
-                          setNote({
-                            text: `Buying ${t} again${changes.length ? `: ${changes.map((c) => c.text).join('; ')}` : ''}.`,
-                            ordersKey: JSON.stringify(preview.orders),
-                          });
-                        }
-                        setFocusNext(`Skip ${t}…`);
-                        onUnskip(t);
-                      }}
-                    >
+                    <span className="muted">
+                      Skipped this round; its money {plan.orders.length > 0 ? 'went to the other stocks' : 'stays as cash'}.
+                    </span>{' '}
+                    <button type="button" className="link-button" aria-label={`Buy ${t} again`} onClick={() => onUnskip(t)}>
                       Buy again
                     </button>
                   </td>
@@ -366,14 +366,9 @@ export function ReceiptOrders({
             </tfoot>
           </table>
           {plan.orders.length === 0 && (
-            <div className="receipt-empty">
-              <p>Nothing is bought with these stocks skipped. Buy one again, or keep the money as cash for next time.</p>
-              {onKeepCash && (
-                <button type="button" onClick={onKeepCash}>
-                  Keep the money as cash for next time
-                </button>
-              )}
-            </div>
+            <p className="receipt-empty">
+              Nothing is bought with these stocks skipped. Buy one again, or keep the money as cash for next time.
+            </p>
           )}
         </section>
       )}
@@ -390,6 +385,12 @@ export function ReceiptOrders({
                 .map((c) => `${byId.get(c.categoryId)?.name ?? '(deleted category)'} ${fmtIls(c.leftoverIls)}`)
                 .join(' · ')}
             </div>
+          )}
+          {/* Every stock was skipped: there is no purchase to record, only cash. */}
+          {plan.orders.length === 0 && onKeepCash && (
+            <button type="button" onClick={onKeepCash}>
+              Keep the money as cash for next time
+            </button>
           )}
         </div>
       )}

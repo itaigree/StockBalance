@@ -119,8 +119,8 @@ describe('InvestPage', () => {
     const first = renderApp('invest', sample());
     await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
     const before = orderRows();
-    const ticker = before[0].split(' ')[0];
-    await first.user.click(screen.getByRole('button', { name: `Placed ${ticker}` }));
+    const tickers = before.map((r) => r.split(' ')[0]);
+    for (const t of tickers) await first.user.click(screen.getByRole('button', { name: `Placed ${t}` }));
     const changed = savedData();
     changed.prices = Object.fromEntries(
       Object.entries(changed.prices).map(([t, p]) => [t, { ...p, priceUsd: Math.round(p.priceUsd * 80) / 100 }]),
@@ -133,7 +133,7 @@ describe('InvestPage', () => {
     const { user } = renderApp('invest', savedData());
     expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
     expect(orderRows()).toEqual(before);
-    expect(screen.getByRole('button', { name: `Placed ${ticker}` })).toHaveAttribute('aria-pressed', 'true');
+    for (const t of tickers) expect(screen.getByRole('button', { name: `Placed ${t}` })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
     await user.click(screen.getByRole('button', { name: 'Record purchase' }));
     await waitFor(() => expect(savedData().transactions).toHaveLength(1));
@@ -214,6 +214,27 @@ describe('InvestPage', () => {
     expect(within(dialog).getByLabelText(`Shares of ${tickers[0]} bought`)).not.toHaveValue('0');
     for (const t of tickers.slice(1)) expect(within(dialog).getByLabelText(`Shares of ${t} bought`)).toHaveValue('0');
     expect(within(dialog).getByText(/ticked as placed, so/)).toBeInTheDocument();
+    // The recommended shares are all of them, so nothing is said about 0 shares there.
+    await user.click(within(dialog).getByRole('radio', { name: 'I bought the recommended shares' }));
+    expect(within(dialog).queryByText(/ticked as placed, so/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: 'I bought something different' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    expect(savedData().transactions[0].orders.map((o) => o.ticker)).toEqual([tickers[0]]);
+  });
+
+  it('closes a record dialog with only some orders ticked on Escape, until something is typed in it', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    const tickers = orderRows().map((r) => r.split(' ')[0]);
+    await user.click(screen.getByRole('button', { name: `Placed ${tickers[0]}` }));
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    await user.type(screen.getByLabelText(`Shares of ${tickers[1]} bought`), '1');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Record the purchase' })).toBeInTheDocument();
   });
 
   it('offers to keep the money as cash when every stock is skipped', async () => {
@@ -225,6 +246,7 @@ describe('InvestPage', () => {
       await user.click(screen.getByRole('button', { name: new RegExp(`^Skip ${t}( anyway)?$`) }));
     }
     expect(screen.getByText(/Nothing is bought with these stocks skipped/)).toBeInTheDocument();
+    // (one button: getByRole fails on two)
     expect(screen.getByRole('button', { name: 'Keep the money as cash for next time' })).toBeInTheDocument();
     expect(screen.queryByText(/its money went to the other stocks/)).not.toBeInTheDocument();
   });

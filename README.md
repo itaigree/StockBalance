@@ -22,8 +22,9 @@ you invest so that every category stays balanced the way you want.
   can be undone.
 - **Category pages.** Each category has its own page: what it holds compared with its targets (in
   pie charts and a table) and every purchase made for it.
-- **Private.** Everything is stored only in your browser. Nothing is uploaded. Only ticker symbols are
-  sent to the price services. The app reminds you to make a backup. On a phone, *Back up now*
+- **Private.** Everything is stored only in your browser and is never uploaded. Only ticker symbols are
+  sent to the price services, and the hosted copy counts visits anonymously (see
+  [Visit count](#visit-count)). The app reminds you to make a backup. On a phone, *Back up now*
   opens the share sheet, so you can keep the file in Drive, iCloud or an email to yourself.
 
 The app only suggests purchases. It never suggests selling.
@@ -87,6 +88,18 @@ before suggestions were added, replace its code with the current file to get the
    **Automatic** or **Yahoo Finance** as the price source.
 
 The free plan allows 100,000 requests a day; refreshing prices uses one per stock.
+
+### Visit count
+
+The hosted copy counts visits with
+[Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/): free, no cookies, nothing
+stored on the device. It uses the Cloudflare site registered for `itaigree.github.io`, which all the
+apps on that address share; Cloudflare tells them apart by path (`/StockBalance/`). Each visit sends
+the page address, the referrer, the browser and device and the load timings. Nothing about the
+portfolio is sent.
+
+The token is at the bottom of `index.html` (it isn't a secret). To turn the count off, set it to
+`''`. Running the app on your computer isn't counted.
 
 ## How the calculation works
 

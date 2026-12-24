@@ -374,9 +374,10 @@ describe('InvestPage', () => {
     later.settings = { ...later.settings, minOrderUsd: 1400, fxFeePercent: 0.5 };
     const { user } = renderApp('invest', later);
     expect(summary()).toBe('This round: at most 20 different stocks');
-    // The plan that may be being placed stays as it was, until it is made again.
+    // The plan that may be being placed stays as it was, until it is made again. It says whose options it has.
     expect(orderRows()).toEqual(planned);
-    await user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
+    expect(screen.getByText(/with the prices and options from then\. Your Settings changed since\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "Recalculate with today's prices and options" }));
     expect(orderRows()).not.toEqual(planned);
     const saved = () => JSON.parse(window.localStorage.getItem('stockbalance:invest-draft')!);
     await waitFor(() => expect(saved().saved.fxFeePercent).toBe(0.5));

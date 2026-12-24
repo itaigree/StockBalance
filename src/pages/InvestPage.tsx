@@ -51,6 +51,10 @@ export function InvestPage() {
     strategy: settings.buyStrategy,
   };
   const [opened] = useState(() => startingOptions(draft, settingsOptions));
+  /** Settings changed since the restored plan was made: its orders use the options from then, not the ones shown below. */
+  const optionsChangedSince =
+    restored !== undefined &&
+    (Object.keys(opened) as (keyof InvestOptions)[]).some((k) => restored[k] !== undefined && restored[k] !== opened[k]);
   const [wholeShares, setWholeShares] = useState(opened.wholeShares);
   const [minOrder, setMinOrder] = useState<number | null>(opened.minOrder);
   const [maxTickers, setMaxTickers] = useState<number | null>(opened.maxTickers);
@@ -574,13 +578,14 @@ export function InvestPage() {
               </>
             ) : (
               <>
-                This is the plan you made {fmtAgo(frozen.savedAt)} ({fmtDateTime(frozen.savedAt)}), with the prices from
-                then.
+                This is the plan you made {fmtAgo(frozen.savedAt)} ({fmtDateTime(frozen.savedAt)}), with the prices{' '}
+                {optionsChangedSince && 'and options '}from then.
+                {optionsChangedSince && ' Your Settings changed since.'}
               </>
             )}{' '}
             If you already bought, press "I made a purchase" below.{' '}
             <button type="button" className="link-button" onClick={() => setFrozen(null)}>
-              Recalculate with today's prices
+              Recalculate with today's prices{optionsChangedSince && ' and options'}
             </button>
           </div>
         )}

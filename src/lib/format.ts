@@ -45,18 +45,21 @@ export function fmtRate(n: number): string {
   return n.toFixed(4);
 }
 
-/** Local short date and time. */
+/** The app is in English whatever the browser's language is: a Hebrew month would also turn the parts around. */
+const DATE_LOCALE = 'en-GB';
+
+/** Local date and time: "23 Dec 2026, 17:03". */
 export function fmtDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  return d.toLocaleString(DATE_LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-/** Local short date. */
+/** Local date: "23 Dec 2026". */
 export function fmtDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString(undefined, { dateStyle: 'medium' });
+  return d.toLocaleDateString(DATE_LOCALE, { dateStyle: 'medium' });
 }
 
 /** "just now", "5 min ago", "3 h ago", "2 days ago". */
@@ -91,13 +94,14 @@ export function normalizeTicker(s: string): string {
 }
 
 /**
- * Parse a number typed by the user. Accepts "1,234.5", " 12 ", "1_000". Returns null for empty or
- * invalid input.
+ * Parse a number typed by the user. Accepts "1,234.5", " 12 ", "1_000", also with the invisible
+ * direction marks that amounts copied from Hebrew pages carry. Returns null for empty or invalid input.
  */
 export function parseNumber(s: string): number | null {
-  const t = s.replace(/[_\s₪$]/g, '');
-  // Commas only as thousands separators ("1,000"); "3,5" isn't read as 35 (it may mean 3.5).
-  if (t.includes(',') && !/^-?\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)) return null;
+  const t = s.replace(/[_\s₪$\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+  // Commas only as thousands separators ("1,000"); "3,5" isn't read as 35, nor "0,125" as 125 (they
+  // may mean 3.5 and 0.125).
+  if (t.includes(',') && !/^-?[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(t)) return null;
   const cleaned = t.replace(/,/g, '');
   if (cleaned === '' || cleaned === '-' || cleaned === '.') return null;
   if (!/^-?(\d+\.?\d*|\.\d+)$/.test(cleaned)) return null;

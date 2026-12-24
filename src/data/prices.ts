@@ -88,7 +88,10 @@ export async function fetchPrices(
     if (!key) {
       for (const t of missing) (reasons[t] ??= []).push('Set a Finnhub API key in Settings.');
     } else {
-      missing = record(await finnhubPrices(missing, key, fetchImpl, timeoutMs), missing, 'finnhub');
+      // Finnhub's price has no currency, so a stock Yahoo says isn't in dollars isn't asked there.
+      const notUsd = missing.filter((t) => unknown[t] === 'notUsd');
+      const ask = missing.filter((t) => unknown[t] !== 'notUsd');
+      missing = [...notUsd, ...record(await finnhubPrices(ask, key, fetchImpl, timeoutMs), ask, 'finnhub')];
     }
   }
 

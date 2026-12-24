@@ -25,8 +25,8 @@ const NAMES = ['Pension', 'Kids', 'Investments'] as const;
 type Name = (typeof NAMES)[number];
 const ID: Record<Name, string> = { Pension: 'sample-pension', Kids: 'sample-kids', Investments: 'sample-investments' };
 
-// Dates and amounts are read as an en-US browser shows them.
-test.use({ locale: 'en-US' });
+// A browser in Hebrew, like the owner's phone: the app stays in English, dates included.
+test.use({ locale: 'he-IL' });
 
 // ---------- error watching ----------
 
@@ -73,7 +73,7 @@ const sharesText = (n: number) => (Math.abs(n) < 1e-9 ? 0 : n).toLocaleString('e
 const num = (text: string | null) => Number((text ?? '').replace(/,/g, '').trim());
 const dateText = (ymd: string) => {
   const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d, 12).toLocaleDateString('en-US', { dateStyle: 'medium' });
+  return new Date(y, m - 1, d, 12).toLocaleDateString('en-GB', { dateStyle: 'medium' });
 };
 
 // ---------- the test's own book ----------

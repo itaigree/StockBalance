@@ -5,12 +5,15 @@ import { fmtDate, fmtIls, fmtRate, fmtShares, fmtUsd, isZeroMoney } from '../lib
 import { Modal } from './Modal';
 import './AllPurchases.css';
 
-/** Every recorded purchase, newest first, each with its orders, per-category details and Undo. */
+/** The local day of a purchase, whatever its hour (0 if the date can't be read). */
+const dayOf = (tx: Transaction) => new Date(tx.date).setHours(0, 0, 0, 0) || 0;
+
+/** Every recorded purchase, newest first (on the same day: the last one recorded first), each with its orders, per-category details and Undo. */
 export function AllPurchases() {
   const { data, actions } = useApp();
   const [undoing, setUndoing] = useState<Transaction | null>(null);
   const byId = new Map(data.categories.map((c) => [c.id, c]));
-  const transactions = [...data.transactions].reverse();
+  const transactions = [...data.transactions].reverse().sort((a, b) => dayOf(b) - dayOf(a));
 
   return (
     <details className="card all-purchases">

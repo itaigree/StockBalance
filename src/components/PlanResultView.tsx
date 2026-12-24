@@ -278,7 +278,9 @@ export function ReceiptOrders({
                     <span className="ticker order-ticker">{t}</span>
                   </td>
                   <td colSpan={3}>
-                    <span className="muted">Skipped this round; its money went to the other stocks.</span>{' '}
+                    <span className="muted">
+                      Skipped this round; its money {plan.orders.length > 0 ? 'went to the other stocks' : 'stays as cash'}.
+                    </span>{' '}
                     <button type="button" className="link-button" aria-label={`Buy ${t} again`} onClick={() => onUnskip(t)}>
                       Buy again
                     </button>
@@ -317,6 +319,12 @@ export function ReceiptOrders({
                 .map((c) => `${byId.get(c.categoryId)?.name ?? '(deleted category)'} ${fmtIls(c.leftoverIls)}`)
                 .join(' · ')}
             </div>
+          )}
+          {/* Every stock was skipped: there is no purchase to record, only cash. */}
+          {plan.orders.length === 0 && onKeepCash && (
+            <button type="button" onClick={onKeepCash}>
+              Keep the money as cash for next time
+            </button>
           )}
         </div>
       )}

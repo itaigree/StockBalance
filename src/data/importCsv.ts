@@ -107,12 +107,17 @@ export function parseYahooPortfolioCsv(text: string): ImportResult {
   const portfolios: ImportedPortfolio[] = [];
   for (const [name, holdings] of totals) {
     const kept: Record<string, number> = {};
+    let oversold = false;
     for (const [ticker, raw] of [...holdings].sort((a, b) => a[0].localeCompare(b[0]))) {
       const shares = Math.round(raw * 1e6) / 1e6;
       if (shares > 0) kept[ticker] = shares;
-      else if (shares < 0) warnings.push(`${name}: more ${ticker} was sold than bought; it was left out.`);
+      else if (shares < 0) {
+        oversold = true;
+        warnings.push(`${name}: more ${ticker} was sold than bought; it was left out.`);
+      }
     }
-    if (Object.keys(kept).length > 0) portfolios.push({ name, holdings: kept });
+    // Everything in it was sold: listed too, so its category can be emptied.
+    if (Object.keys(kept).length > 0 || !oversold) portfolios.push({ name, holdings: kept });
   }
   if (portfolios.length === 0) return { ok: false, error: 'No holdings were found in this file.' };
   return { ok: true, portfolios, warnings };
@@ -121,10 +126,11 @@ export function parseYahooPortfolioCsv(text: string): ImportResult {
 /** Where one imported portfolio goes. */
 export type ImportTarget = { kind: 'existing'; categoryId: string } | { kind: 'new'; name: string } | { kind: 'skip' };
 
-/** Default destination: the category with the same name (ignoring case), otherwise a new one. */
+/** Default destination: the category with the same name (ignoring case), otherwise a new one (nowhere if all was sold). */
 export function defaultTarget(categories: Category[], portfolio: ImportedPortfolio): ImportTarget {
   const match = categories.find((c) => c.name.trim().toLowerCase() === portfolio.name.toLowerCase());
-  return match ? { kind: 'existing', categoryId: match.id } : { kind: 'new', name: portfolio.name };
+  if (match) return { kind: 'existing', categoryId: match.id };
+  return Object.keys(portfolio.holdings).length > 0 ? { kind: 'new', name: portfolio.name } : { kind: 'skip' };
 }
 
 /**

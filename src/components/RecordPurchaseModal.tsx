@@ -89,7 +89,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
   const extrasValid = exact || extras.every((x) => !extraError(x));
   const anyBought = exact ? plan.orders.length > 0 : rows.some((r) => (r.shares ?? 0) > 0) || extras.length > 0;
   const rateValid = exact || (rate !== null && rate > 0);
-  const feeValid = exact || (fee !== null && fee >= 0);
+  const feeValid = exact || (fee !== null && fee >= 0 && fee <= 100);
   const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(date);
   const valid = rowsValid && extrasValid && anyBought && rateValid && feeValid && dateValid;
 
@@ -124,7 +124,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
           : !rateValid
             ? 'Enter the USD/ILS rate you got.'
             : !feeValid
-              ? 'The conversion fee must be 0 or more.'
+              ? 'The conversion fee must be between 0 and 100.'
               : 'Enter the date.';
 
   const record = () => {
@@ -406,7 +406,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
               <label className="field">
                 Conversion fee
                 <NumberField className="narrow" value={fee} onChange={setFee} suffix="%" aria-label="Conversion fee percent" />
-                {!feeValid && <span className="error-text">0 or more.</span>}
+                {!feeValid && <span className="error-text">Between 0 and 100.</span>}
               </label>
             </div>
           </>

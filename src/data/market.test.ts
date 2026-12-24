@@ -158,6 +158,22 @@ describe('fetchPrices', () => {
   });
 });
 
+describe('Automatic, with a Finnhub key', () => {
+  it("doesn't take a Finnhub price, which has no currency, for a stock Yahoo says isn't in dollars", async () => {
+    const { fn, calls } = router([
+      [/chart\/TEVA\.TA/, () => yahooOk(5550, 'ILA')],
+      [/chart\/A\?/, () => yahooNotFound()],
+      [/finnhub\.io.*symbol=A&/, () => finnhubOk(10.5)],
+      [/finnhub/, () => finnhubOk(55.5)],
+    ]);
+    const r = await fetchPrices(['TEVA.TA', 'A'], settings({ finnhubApiKey: 'k' }), fn, NOW);
+    expect(r.quotes).toEqual({ A: { priceUsd: 10.5, asOf: '2026-10-23T10:00:00.000Z', source: 'finnhub' } });
+    expect(r.unknown['TEVA.TA']).toBe('notUsd');
+    expect(r.failures['TEVA.TA']).toMatch(/ILA/);
+    expect(calls.some((u) => /finnhub.*TEVA/.test(u))).toBe(false);
+  });
+});
+
 describe('fetchUsdIls', () => {
   it('uses Yahoo first', async () => {
     const { fn } = router([[/chart\/ILS%3DX/, () => yahooOk(3.6512, 'ILS')]]);

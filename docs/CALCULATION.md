@@ -211,7 +211,7 @@ gave it, adding up all the parts the purchase gave that category.
 
 Everything is stored in the browser's `localStorage` (key `stockbalance:data`) as `AppData`
 (versioned, validated with zod on load and on import). Backup = download the JSON; restore =
-import the JSON file. Nothing is sent anywhere except price/FX requests (ticker symbols only).
+import the JSON file. None of it is sent anywhere except price/FX requests (ticker symbols only).
 When another copy of the app in the same browser (another tab, or the installed app) saves, this
 copy takes that data (the `storage` event), so it never saves its older data over it. Starting over
 with other data (restore, sample, delete all) fetches prices and the exchange rate again; editing

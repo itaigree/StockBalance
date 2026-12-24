@@ -118,7 +118,7 @@ function Welcome() {
         </button>
       </div>
       <p className="small-text" style={{ marginTop: '1rem' }}>
-        Your data stays in this browser. Nothing is uploaded.
+        Your data stays in this browser. It is never uploaded.
       </p>
     </section>
   );

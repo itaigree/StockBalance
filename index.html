@@ -10,5 +10,21 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // Visit count: Cloudflare Web Analytics (README, "Visit count"). No cookies, nothing stored on
+      // the device. The token is public by design. Loads only on the published site, so `npm start`,
+      // the tests and copies on other sites aren't counted.
+      (function () {
+        var token = '4864148512d8457ba7273e41117cb49d'; // '' = off
+        var host = 'itaigree.github.io';
+        if (!token || location.protocol !== 'https:' || location.hostname !== host) return;
+        var script = document.createElement('script');
+        script.defer = true;
+        script.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+        // "spa": false: one page view per page load, not one per page of the app.
+        script.dataset.cfBeacon = JSON.stringify({ token: token, spa: false });
+        document.head.appendChild(script);
+      })();
+    </script>
   </body>
 </html>

@@ -13,8 +13,10 @@ import {
   purchasesKey,
   saveDraft,
   savePlaced,
+  startingOptions,
   usableDraft,
   type InvestInputs,
+  type InvestOptions,
   type SavedPlan,
 } from '../lib/investDraft';
 import { shortRule } from '../lib/rules';
@@ -41,14 +43,26 @@ export function InvestPage() {
   /** The category that gets "all the rest": the total minus every other category's amount. */
   const [restId, setRestId] = useState<string | null>(restored?.restId ?? null);
   const [useCash, setUseCash] = useState(restored?.useCash ?? true);
-  const [wholeShares, setWholeShares] = useState(restored?.wholeShares ?? settings.wholeShares);
-  const [minOrder, setMinOrder] = useState<number | null>(restored ? restored.minOrder : settings.minOrderUsd);
-  const [maxTickers, setMaxTickers] = useState<number | null>(restored ? restored.maxTickers : settings.maxTickersPerPurchase);
-  const [feePercent, setFeePercent] = useState<number | null>(restored ? restored.feePercent : settings.fxFeePercent);
+  const settingsOptions: InvestOptions = {
+    wholeShares: settings.wholeShares,
+    minOrder: settings.minOrderUsd,
+    maxTickers: settings.maxTickersPerPurchase,
+    feePercent: settings.fxFeePercent,
+    strategy: settings.buyStrategy,
+  };
+  const [opened] = useState(() => startingOptions(draft, settingsOptions));
+  /** Settings changed since the restored plan was made: its orders use the options from then, not the ones shown below. */
+  const optionsChangedSince =
+    restored !== undefined &&
+    (Object.keys(opened) as (keyof InvestOptions)[]).some((k) => restored[k] !== undefined && restored[k] !== opened[k]);
+  const [wholeShares, setWholeShares] = useState(opened.wholeShares);
+  const [minOrder, setMinOrder] = useState<number | null>(opened.minOrder);
+  const [maxTickers, setMaxTickers] = useState<number | null>(opened.maxTickers);
+  const [feePercent, setFeePercent] = useState<number | null>(opened.feePercent);
   const [rateOverride, setRateOverride] = useState<number | null>(restored?.rateOverride ?? null);
   /** Stocks unticked in the orders list: skipped this time, their money goes to the other stocks. */
   const [excluded, setExcluded] = useState<string[]>(restored?.excluded ?? []);
-  const [strategy, setStrategy] = useState<BuyStrategy>(restored?.strategy ?? settings.buyStrategy);
+  const [strategy, setStrategy] = useState<BuyStrategy>(opened.strategy);
   /** Orders marked as placed in the broker (`orderKey`); kept with the saved plan, not an input. */
   const [placed, setPlaced] = useState<string[]>(draft?.placed ?? []);
   /**
@@ -228,11 +242,14 @@ export function InvestPage() {
   const marketKey = JSON.stringify([data.prices, data.fx?.usdIls ?? null]);
   const lastMarketKey = useRef(marketKey);
   const lastShown = useRef<SavedPlan | null>(null);
+  /** Set when the check below freezes the plan, until the next render shows it as `frozen`. */
+  const freezing = useRef(false);
   useEffect(() => {
     if (lastMarketKey.current === marketKey) return;
     lastMarketKey.current = marketKey;
     const before = lastShown.current;
     if (!frozen && before && before.plan.errors.length === 0 && before.plan.orders.length > 0) {
+      freezing.current = true;
       setFrozenBy('prices');
       setFrozen({ ...before, savedAt: new Date().toISOString() });
     }
@@ -249,7 +266,11 @@ export function InvestPage() {
   const savedTotal = useRef<number | null>(restored?.total ?? null);
   const inputsOk = optionsValid && amountsValid && !mismatch;
   useEffect(() => {
-    if (frozen) return;
+    // In the render where new prices arrive, `shown` is already recalculated and `frozen` not set yet:
+    // the draft must stay the plan on screen, or a reload would bring back orders nobody placed.
+    const keep = frozen !== null || freezing.current;
+    freezing.current = false;
+    if (keep) return;
     // Emptying the total of the saved plan forgets it; an amount being corrected (unreadable or below
     // 0) doesn't, also when the plan was made from the categories' amounts alone.
     const clearedTotal = total === null && !unreadable.has('total') && savedTotal.current !== null;
@@ -268,6 +289,7 @@ export function InvestPage() {
     savedTotal.current = total;
     saveDraft({
       inputs,
+      settings: settingsOptions,
       placed,
       saved: {
         ...shown,
@@ -556,13 +578,14 @@ export function InvestPage() {
               </>
             ) : (
               <>
-                This is the plan you made {fmtAgo(frozen.savedAt)} ({fmtDateTime(frozen.savedAt)}), with the prices from
-                then.
+                This is the plan you made {fmtAgo(frozen.savedAt)} ({fmtDateTime(frozen.savedAt)}), with the prices{' '}
+                {optionsChangedSince && 'and options '}from then.
+                {optionsChangedSince && ' Your Settings changed since.'}
               </>
             )}{' '}
             If you already bought, press "I made a purchase" below.{' '}
             <button type="button" className="link-button" onClick={() => setFrozen(null)}>
-              Recalculate with today's prices
+              Recalculate with today's prices{optionsChangedSince && ' and options'}
             </button>
           </div>
         )}

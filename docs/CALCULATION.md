@@ -182,8 +182,9 @@ orders: the new money is added to each category's cash and is included next time
 
 The plan shown on the Invest page is saved in the browser (with its inputs, and a fingerprint of
 what it depends on in the categories: ids, targets, money rules, holdings and cash) until it is
-recorded or the inputs are cleared. It is saved again whenever anything in it changes, including the
-exchange rate. It also keeps a fingerprint of all the purchases, so a purchase recorded or undone
+recorded or the inputs are cleared. It is saved again whenever anything in it changes. When prices or
+the exchange rate change while there are orders on the page, the orders and the saved plan both stay
+as they were until the user chooses to recalculate. It also keeps a fingerprint of all the purchases, so a purchase recorded or undone
 since (also an older one) means nothing is restored. After a reload — which also refreshes prices — that saved plan is shown and recorded
 as it was, instead of a recalculation with new prices; the user can choose to recalculate. If the
 categories changed since (edited, deleted, merged, a backup restored…), the saved plan is not used:

@@ -1015,13 +1015,14 @@ async function checkCategoryPage(page: Page, name: string, price: Record<string,
     const shares = (cat.holdings[t] ?? 0).toLocaleString('en-US', { maximumFractionDigits: 4 });
     expected.push(
       new RegExp(
-        `^${t}${isTarget ? '' : ' not a target'}\\s*${shares.replace('.', '\\.')}\\s*${usd2(price[t])}(manual)?\\s*${usd2(value(t))}\\s*${pctText(nowPct(t)).replace('.', '\\.')}\\s*${
+        `^${t}${isTarget ? '' : ' not a target'}\\s*${shares.replace('.', '\\.')}\\s*${usd2(price[t])}\\s*(manual)?\\s*${usd2(value(t))}\\s*${pctText(nowPct(t)).replace('.', '\\.')}\\s*${
           isTarget ? pctText(targetPct(t)).replace('.', '\\.') : '—'
         }\\s*${isTarget ? pp(nowPct(t) - targetPct(t)) : '—'}$`,
       ),
     );
   }
-  await expect(rows).toHaveText(expected);
+  // As seen: on a phone the price is under the ticker instead, and is hidden here.
+  await expect(rows).toHaveText(expected, { useInnerText: true });
 }
 
 test('merge and split categories with groups: category pages and the plan agree with the data', async ({ page }) => {

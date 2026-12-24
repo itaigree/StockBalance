@@ -180,6 +180,9 @@ export function SplitModal({
       : null;
   const valid = !!now && !nameError && !cashError && held.every(([t, have]) => !rowError(t, have));
 
+  const formKey = JSON.stringify([name, move, cash, copyTargets, percent, [...unreadable]]);
+  const [openedKey] = useState(formKey);
+
   const applyPercent = () => {
     if (percent === null || percent < 0 || percent > 100) return;
     // Rounded to millionths of a share, but never more than there is (all of it at 100%).
@@ -193,6 +196,7 @@ export function SplitModal({
       wide
       title={`Split ${category.name}`}
       onClose={onClose}
+      keepOpen={formKey !== openedKey}
       footer={
         <>
           <button type="button" className="secondary" onClick={onClose}>

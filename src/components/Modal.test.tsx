@@ -48,4 +48,54 @@ describe('Modal', () => {
     fireEvent.click(backdrop);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  describe('on a phone, where Back asks an open CloseWatcher to close', () => {
+    const watchers: FakeWatcher[] = [];
+    class FakeWatcher extends EventTarget {
+      constructor() {
+        super();
+        watchers.push(this);
+      }
+      destroy() {
+        watchers.splice(watchers.indexOf(this), 1);
+      }
+    }
+    /** Like the browser: the newest watcher is used up by one Back. Returns whether there was one. */
+    const back = () => {
+      const w = watchers.pop();
+      w?.dispatchEvent(new Event('close'));
+      return w !== undefined;
+    };
+    const dialog = (onClose: () => void, keepOpen: boolean) => (
+      <Modal title="Edit" onClose={onClose} keepOpen={keepOpen}>
+        <input aria-label="Name" />
+      </Modal>
+    );
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      watchers.length = 0;
+    });
+
+    it('closes the dialog, and does nothing each time while something typed would be lost', () => {
+      vi.stubGlobal('CloseWatcher', FakeWatcher);
+      const onClose = vi.fn();
+      const { rerender, unmount } = render(dialog(onClose, true));
+      expect([back(), back(), back()]).toEqual([true, true, true]);
+      expect(onClose).not.toHaveBeenCalled();
+      rerender(dialog(onClose, false));
+      expect(back()).toBe(true);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      unmount();
+      expect(watchers).toHaveLength(0);
+    });
+
+    it('leaves Back to the page once the dialog is gone', () => {
+      vi.stubGlobal('CloseWatcher', FakeWatcher);
+      const { unmount } = render(dialog(vi.fn(), false));
+      expect(watchers).toHaveLength(1);
+      unmount();
+      expect(back()).toBe(false);
+    });
+  });
 });

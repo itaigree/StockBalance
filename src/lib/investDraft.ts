@@ -4,6 +4,15 @@ import type { PlanResult } from '../engine';
 
 const KEY = 'stockbalance:invest-draft';
 
+/** The options of a round; each starts as it is in Settings. */
+export interface InvestOptions {
+  wholeShares: boolean;
+  minOrder: number | null;
+  maxTickers: number | null;
+  feePercent: number | null;
+  strategy: BuyStrategy;
+}
+
 /** What the user entered on the Invest page. */
 export interface InvestInputs {
   total: number | null;
@@ -71,8 +80,25 @@ export function categoriesKey(categories: Category[]): string {
   return fingerprint(JSON.stringify(categories.map((c) => [c.id, c.targets, c.contribution, c.holdings, c.cashIls])));
 }
 
+/**
+ * The options to open the Invest page with: those changed for this round stay as in the draft, the
+ * others follow Settings, which may have changed since. (Older drafts don't know which were changed.)
+ */
+export function startingOptions(draft: InvestDraft | null, settings: InvestOptions): InvestOptions {
+  if (!draft) return settings;
+  const { inputs, settings: before } = draft;
+  const kept = Object.fromEntries(
+    (Object.keys(settings) as (keyof InvestOptions)[])
+      .filter((k) => inputs[k] !== undefined && !(before && inputs[k] === before[k]))
+      .map((k) => [k, inputs[k]]),
+  );
+  return { ...settings, ...kept };
+}
+
 export interface InvestDraft {
   inputs: InvestInputs;
+  /** The options as they were in Settings when it was saved (missing in older drafts). */
+  settings?: InvestOptions;
   saved: SavedPlan;
   /** Orders the user marked as placed in the broker (`ticker@shares`; missing in older drafts). */
   placed?: string[];

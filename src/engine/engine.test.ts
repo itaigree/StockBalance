@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Category, ContributionRule } from '../types';
 import { apportion } from './apportion';
 import { applyTransaction, revertTransaction, transactionFromPlan } from './ledger';
-import { planPurchase } from './plan';
+import { planPurchase, roundWeights } from './plan';
 import { splitContribution } from './split';
 import type { PlanInput, PlanOptions } from './types';
 import { valueCategory } from './valuation';
@@ -316,7 +316,7 @@ describe('planPurchase', () => {
     const plan = planPurchase(input([cat('p', { A: 100 }), cat('q', { B: 100 })], { A: 1, B: 1 }, { p: 100, q: 100 }, { excludeTickers: ['A'] }));
     expect(orderMap(plan)).toEqual({ B: 100 });
     expect(plan.categories[0].leftoverIls).toBe(100);
-    expect(plan.warnings.join(' ')).toMatch(/p: all its stocks are excluded/);
+    expect(plan.warnings.join(' ')).toMatch(/p: all its stocks are skipped/);
   });
 
   describe('fewest orders', () => {
@@ -570,5 +570,26 @@ describe('ledger', () => {
     const tx = transactionFromPlan(plan, executed, 'tx1');
     const edited = applyTransaction(categories, tx).map((c) => ({ ...c, holdings: {} }));
     expect(revertTransaction(edited, tx).every((c) => Object.keys(c.holdings).length === 0)).toBe(true);
+  });
+});
+
+describe('roundWeights', () => {
+  const targets = [
+    { ticker: 'GLD', percent: 25 },
+    { ticker: 'VT', percent: 18.75, group: 'Global' },
+    { ticker: 'VTI', percent: 18.75, group: 'Global' },
+    { ticker: 'MXWO.L', percent: 33.75, group: 'Global' },
+    { ticker: 'MXFS.L', percent: 3.75, group: 'Global' },
+  ];
+  it('gives a skipped grouped stock’s share to the rest of its group', () => {
+    const { weights } = roundWeights(targets, new Set(['MXWO.L', 'MXFS.L']));
+    expect(weights.get('VT')).toBeCloseTo(0.375, 10);
+    expect(weights.get('VTI')).toBeCloseTo(0.375, 10);
+    expect(weights.get('GLD')).toBeCloseTo(0.25, 10);
+  });
+  it('scales everything up for a skipped single stock', () => {
+    const { weights } = roundWeights(targets, new Set(['GLD']));
+    expect(weights.get('VTI')).toBeCloseTo(0.25, 10);
+    expect(weights.get('MXWO.L')).toBeCloseTo(0.45, 10);
   });
 });

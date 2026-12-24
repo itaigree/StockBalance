@@ -81,7 +81,7 @@
   gap: 0.4rem;
 }
 .receipt .number-field input[type='text'] {
-  min-height: 2.75rem;
+  min-height: 44px;
 }
 .category-line .number-field input[type='text'] {
   width: 6rem;
@@ -160,7 +160,7 @@
 .record-button {
   display: block;
   width: 100%;
-  min-height: 3rem;
+  min-height: 48px;
   margin: -0.25rem 0 1.25rem;
   font-size: 1.05rem;
 }
@@ -181,6 +181,9 @@
   display: flex;
   align-items: center;
   gap: 0.25rem 0.75rem;
+  min-height: 44px;
+  margin: -1rem;
+  padding: 1rem;
   cursor: pointer;
   list-style: none;
 }
@@ -197,7 +200,7 @@
   color: var(--muted);
 }
 .options[open] summary {
-  margin-bottom: 1rem;
+  margin-bottom: 0;
 }
 .options-grid {
   display: grid;

@@ -9,7 +9,7 @@ import { useBackup } from '../components/Backup';
 import { BuyStrategyChoice } from '../components/BuyStrategyChoice';
 import { ImportHoldings } from '../components/ImportHoldings';
 import { Modal } from '../components/Modal';
-import { NumberField } from '../components/NumberField';
+import { NumberField, UNREADABLE } from '../components/NumberField';
 import { fmtAgo, fmtDateTime } from '../lib/format';
 import './SettingsPage.css';
 
@@ -44,6 +44,15 @@ export function SettingsPage() {
   const [minOrder, setMinOrder] = useState<number | null>(settings.minOrderUsd);
   const [maxTickers, setMaxTickers] = useState<number | null>(settings.maxTickersPerPurchase);
   const [fee, setFee] = useState<number | null>(settings.fxFeePercent);
+  /** Fields whose text can't be read: the saved value stays, instead of reading them as empty. */
+  const [unreadable, setUnreadable] = useState({ minOrder: false, maxTickers: false, fee: false });
+  /** The same, known already when the value arrives (`onValidityChange` comes just before `onChange`). */
+  const unreadableNow = useRef(unreadable);
+  const trackReadable = (field: keyof typeof unreadable) => (valid: boolean) => {
+    if (unreadableNow.current[field] === !valid) return;
+    unreadableNow.current = { ...unreadableNow.current, [field]: !valid };
+    setUnreadable(unreadableNow.current);
+  };
   const [restore, setRestore] = useState<AppData | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [confirmSample, setConfirmSample] = useState(false);
@@ -202,12 +211,15 @@ export function SettingsPage() {
               value={minOrder}
               prefix="$"
               placeholder="0"
+              onValidityChange={trackReadable('minOrder')}
               onChange={(v) => {
                 setMinOrder(v);
+                if (unreadableNow.current.minOrder) return;
                 if (v === null || v >= 0) actions.updateSettings({ minOrderUsd: v ?? 0 });
               }}
             />
             <span className="hint">Skip a stock if less than this would be bought.</span>
+            {unreadable.minOrder && <span className="error-text">{UNREADABLE}</span>}
             {minOrder !== null && minOrder < 0 && <span className="error-text">0 or more.</span>}
           </label>
           <label className="field">
@@ -216,12 +228,15 @@ export function SettingsPage() {
               className="narrow"
               value={maxTickers}
               placeholder="no limit"
+              onValidityChange={trackReadable('maxTickers')}
               onChange={(v) => {
                 setMaxTickers(v);
+                if (unreadableNow.current.maxTickers) return;
                 if (v === null || (Number.isInteger(v) && v >= 1)) actions.updateSettings({ maxTickersPerPurchase: v });
               }}
             />
             <span className="hint">Leave empty for no limit.</span>
+            {unreadable.maxTickers && <span className="error-text">{UNREADABLE}</span>}
             {!maxValid && <span className="error-text">A whole number, 1 or more.</span>}
           </label>
           <label className="field">
@@ -230,13 +245,18 @@ export function SettingsPage() {
               className="narrow"
               value={fee}
               suffix="%"
+              onValidityChange={trackReadable('fee')}
               onChange={(v) => {
                 setFee(v);
-                if (v !== null && v >= 0) actions.updateSettings({ fxFeePercent: v });
+                if (v !== null && v >= 0 && v <= 100) actions.updateSettings({ fxFeePercent: v });
               }}
             />
             <span className="hint">What your broker charges on top of the exchange rate.</span>
-            {(fee === null || fee < 0) && <span className="error-text">0 or more.</span>}
+            {unreadable.fee ? (
+              <span className="error-text">{UNREADABLE}</span>
+            ) : (
+              (fee === null || fee < 0 || fee > 100) && <span className="error-text">Between 0 and 100.</span>
+            )}
           </label>
         </div>
       </section>

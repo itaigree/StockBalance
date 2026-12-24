@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { allTickers, useApp } from '../state/AppState';
 import { fmtAgo, fmtRate } from '../lib/format';
+import { useClock } from '../lib/useClock';
 import { NumberField } from './NumberField';
 
 const FX_SOURCE_LABEL = { yahoo: 'Yahoo', frankfurter: 'Frankfurter (ECB)', 'open-er-api': 'open.er-api', manual: 'entered manually' };
@@ -11,6 +12,7 @@ const FX_SOURCE_LABEL = { yahoo: 'Yahoo', frankfurter: 'Frankfurter (ECB)', 'ope
  */
 export function MarketBar() {
   const { data, actions, market } = useApp();
+  useClock();
   const [editingFx, setEditingFx] = useState(false);
   const [fxDraft, setFxDraft] = useState<number | null>(data.fx?.usdIls ?? null);
 

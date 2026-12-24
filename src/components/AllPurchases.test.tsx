@@ -119,4 +119,18 @@ describe('UndoModal', () => {
     render(<UndoModal tx={tx} categories={[data.categories[0], kids]} onClose={() => {}} onConfirm={() => {}} />);
     expect(screen.getByText('Kids: VOO (has 1.1159, the purchase added 1.2319)')).toBeInTheDocument();
   });
+
+  it('lists the newest first by date, also one recorded late; on the same day, the last recorded', async () => {
+    const { after } = withPurchase();
+    const on = (note: string, date: Date) => ({ ...after.transactions[0], id: note, date: date.toISOString(), note });
+    const transactions = [
+      on('december', new Date(2026, 11, 1, 12)),
+      on('october', new Date(2026, 9, 5, 12)),
+      on('november one', new Date(2026, 10, 2, 12)),
+      on('november two', new Date(2026, 10, 2, 9)), // cash is recorded with the hour, purchases at noon
+    ];
+    await openPurchases({ ...after, transactions });
+    const notes = screen.getAllByText(/^(december|october|november one|november two)$/).map((e) => e.textContent);
+    expect(notes).toEqual(['december', 'november two', 'november one', 'october']);
+  });
 });

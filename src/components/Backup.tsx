@@ -52,7 +52,10 @@ export function useBackup() {
     const file = shareableBackupFile(data);
     if (!file) return download();
     try {
-      if (!(await shareBackupFile(file))) return false;
+      const shared = await shareBackupFile(file);
+      // A second tap while the share sheet was open failed; that says nothing about this one.
+      setError(null);
+      if (!shared) return false;
       setMark(markBackedUp(data));
       return true;
     } catch {

@@ -106,7 +106,7 @@ export function ImportHoldings({ className = 'secondary', onDone }: { className?
                         <div className="muted small-text">
                           {Object.entries(p.holdings)
                             .map(([t, n]) => `${fmtShares(n)} ${t}`)
-                            .join(', ')}
+                            .join(', ') || 'No shares left: everything in it was sold.'}
                         </div>
                       </td>
                       <td>

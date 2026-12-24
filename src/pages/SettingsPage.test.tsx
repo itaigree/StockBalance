@@ -105,6 +105,54 @@ describe('SettingsPage', () => {
   });
 });
 
+describe('purchase defaults that cannot be read', () => {
+  it('keeps the saved minimum, limit and fee, and says why', async () => {
+    const data = sample();
+    data.settings = { ...data.settings, minOrderUsd: 100, maxTickersPerPurchase: 2, fxFeePercent: 0.3 };
+    const { user, unmount } = renderApp('settings', data);
+    const saved = () => {
+      const s = savedData().settings;
+      return [s.minOrderUsd, s.maxTickersPerPurchase, s.fxFeePercent];
+    };
+    const type = async (label: RegExp, text: string) => {
+      const field = screen.getByLabelText(label);
+      await user.clear(field);
+      await user.click(field);
+      await user.paste(text);
+      await user.tab();
+      return field;
+    };
+    // Something readable first, so there is saved data to compare with.
+    await type(/Minimum order/, '150');
+    await waitFor(() => expect(saved()).toEqual([150, 2, 0.3]));
+    // Pasted over the old text, as a whole.
+    for (const [label, text] of [[/Minimum order/, '250,5'], [/Max different stocks/, '3,'], [/conversion fee/, '0,250']] as const) {
+      const field = screen.getByLabelText<HTMLInputElement>(label);
+      await user.tripleClick(field);
+      await user.paste(text);
+      await user.tab();
+      expect(field).toHaveValue(text);
+      expect(field).toBeInvalid();
+    }
+    expect(screen.getAllByText(/Not a number: use digits/)).toHaveLength(3);
+    expect(saved()).toEqual([150, 2, 0.3]);
+
+    const fee = await type(/conversion fee/, '250');
+    expect(fee).toHaveValue('250');
+    expect(screen.getByText('Between 0 and 100.')).toBeInTheDocument();
+    expect(saved()[2]).toBe(0.3);
+    await type(/conversion fee/, '0.25');
+    await waitFor(() => expect(saved()[2]).toBe(0.25));
+
+    // Really empty still means no minimum and no limit.
+    await user.clear(screen.getByLabelText(/Minimum order/));
+    await user.clear(screen.getByLabelText(/Max different stocks/));
+    await waitFor(() => expect(saved()).toEqual([0, null, 0.25]));
+    expect(screen.queryByText(/Not a number/)).not.toBeInTheDocument();
+    unmount();
+  });
+});
+
 describe('import holdings', () => {
   it('lets each portfolio go to an existing or a new category', async () => {
     const { user } = renderApp('settings', sample());

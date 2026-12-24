@@ -21,7 +21,7 @@ import {
 } from '../lib/investDraft';
 import { shortRule } from '../lib/rules';
 import { MarketBar } from '../components/MarketBar';
-import { NumberField } from '../components/NumberField';
+import { NumberField, UNREADABLE } from '../components/NumberField';
 import { CategoryDetails, Chevron, ReceiptOrders } from '../components/PlanResultView';
 import { RecordPurchaseModal } from '../components/RecordPurchaseModal';
 import { BuyStrategyChoice } from '../components/BuyStrategyChoice';
@@ -89,15 +89,7 @@ export function InvestPage() {
   useEffect(() => {
     if (seenTxKey.current === txKey) return;
     seenTxKey.current = txKey;
-    setFrozen(null);
-    setTotal(null);
-    setOverrides({});
-    setRestId(null);
-    setExcluded([]);
-    setPlaced([]);
-    setRecording(null);
-    forgetAmountText();
-    clearDraft();
+    startOver();
     // The banner's Undo is for the purchase recorded here, while it is still the newest one.
     if (recorded?.txId !== latestTxId) {
       setRecorded(null);
@@ -123,6 +115,24 @@ export function InvestPage() {
     setUnreadable((s) =>
       [...s].some((id) => id.startsWith('amount:')) ? new Set([...s].filter((id) => !id.startsWith('amount:'))) : s,
     );
+  /** A new round: no amounts, nothing skipped or placed, and the options and the rate as they are by default. */
+  const startOver = () => {
+    setRecording(null);
+    setFrozen(null);
+    setTotal(null);
+    setOverrides({});
+    setRestId(null);
+    setExcluded([]);
+    setPlaced([]);
+    setRateOverride(null);
+    setWholeShares(settingsOptions.wholeShares);
+    setMinOrder(settingsOptions.minOrder);
+    setMaxTickers(settingsOptions.maxTickers);
+    setFeePercent(settingsOptions.feePercent);
+    setStrategy(settingsOptions.strategy);
+    forgetAmountText();
+    clearDraft();
+  };
   const backup = useBackup();
   const [backedUp, setBackedUp] = useState(false);
 
@@ -204,7 +214,7 @@ export function InvestPage() {
     !unreadableOption &&
     (minOrder === null || minOrder >= 0) &&
     (maxTickers === null || (Number.isInteger(maxTickers) && maxTickers >= 1)) &&
-    (feePercent === null || feePercent >= 0);
+    (feePercent === null || (feePercent >= 0 && feePercent <= 100));
   const negativeAmount = (total ?? 0) < 0 || Object.values(overrides).some((v) => v !== null && v < 0);
   const amountsValid = !unreadableAmount && !negativeAmount;
   /** The categories' amounts, as typed, don't add up to the total: there is nothing honest to plan. */
@@ -239,15 +249,19 @@ export function InvestPage() {
 
   // Prices or the rate changed (e.g. "Refresh prices") while orders are on screen: keep the plan the
   // person may be placing, and offer to recalculate, instead of changing the orders under them.
-  const marketKey = JSON.stringify([data.prices, data.fx?.usdIls ?? null]);
+  // Only the numbers count: a refresh that brings the same ones changes nothing here.
+  const marketKey = JSON.stringify([Object.entries(prices).sort(([a], [b]) => (a < b ? -1 : 1)), data.fx?.usdIls ?? null]);
   const lastMarketKey = useRef(marketKey);
   const lastShown = useRef<SavedPlan | null>(null);
+  /** The categories that plan was made for. */
+  const lastShownCats = useRef(catsKey);
   /** Set when the check below freezes the plan, until the next render shows it as `frozen`. */
   const freezing = useRef(false);
   useEffect(() => {
     if (lastMarketKey.current === marketKey) return;
     lastMarketKey.current = marketKey;
-    const before = lastShown.current;
+    // Another tab may change the categories together with the prices: that plan no longer fits.
+    const before = lastShownCats.current === catsKey ? lastShown.current : null;
     if (!frozen && before && before.plan.errors.length === 0 && before.plan.orders.length > 0) {
       freezing.current = true;
       setFrozenBy('prices');
@@ -257,6 +271,7 @@ export function InvestPage() {
   // After the check above, so it still sees the plan from before the prices changed.
   useEffect(() => {
     lastShown.current = shown;
+    lastShownCats.current = catsKey;
   });
 
   // Keep the latest plan so it survives a reload; forget it once there is nothing to plan. While an
@@ -318,17 +333,9 @@ export function InvestPage() {
   }, [recorded?.txId]);
 
   const afterRecording = (kind: 'purchase' | 'cash', txId: string) => {
-    setRecording(null);
-    forgetAmountText();
+    startOver();
     setRecorded({ kind, txId });
     setBackedUp(false);
-    setFrozen(null);
-    clearDraft();
-    setTotal(null);
-    setOverrides({});
-    setRestId(null);
-    setExcluded([]);
-    setPlaced([]);
     window.scrollTo?.(0, 0);
   };
 
@@ -428,7 +435,7 @@ export function InvestPage() {
   } else if (started && !optionsValid) {
     blockers.push(
       <div key="options" className="banner warn receipt-note" role="alert">
-        Check the Options: the minimum order and the fee must be 0 or more, and max different stocks a whole number.
+        Check the Options: the minimum order must be 0 or more, the fee between 0 and 100, and max different stocks a whole number.
       </div>,
     );
   }
@@ -706,7 +713,9 @@ export function InvestPage() {
             />
             <span className="hint">What your broker charges on top of the rate.</span>
             {unreadable.has('fee') && <span className="error-text">{UNREADABLE}</span>}
-            {feePercent !== null && feePercent < 0 && <span className="error-text">0 or more (or empty).</span>}
+            {feePercent !== null && (feePercent < 0 || feePercent > 100) && (
+              <span className="error-text">Between 0 and 100 (or empty).</span>
+            )}
           </label>
         </div>
         {settingsDiffer && optionsValid && (
@@ -833,8 +842,6 @@ function CategoryLine({
     </div>
   );
 }
-
-const UNREADABLE = 'Not a number: use digits and a dot for decimals (e.g. 2.5).';
 
 function MissingRate() {
   const { actions } = useApp();

@@ -80,6 +80,33 @@ describe('backups', () => {
   });
 });
 
+describe('a double tap on "Save or send…"', () => {
+  it('leaves no error once the first one is done', async () => {
+    // As browsers do: a second share while the sheet is open is refused.
+    let finish: (() => void) | null = null;
+    asPhone(() =>
+      finish
+        ? Promise.reject(new DOMException('An earlier share has not yet completed', 'InvalidStateError'))
+        : new Promise((resolve) => {
+            finish = resolve;
+          }),
+    );
+    const { user } = renderApp('settings', sample());
+    await user.dblClick(screen.getByRole('button', { name: 'Save or send…' }));
+    expect(navigator.share).toHaveBeenCalledTimes(2);
+    await act(async () => finish!());
+    expect(screen.getByText(/Last backup from this browser: just now/)).toBeInTheDocument();
+    expect(screen.queryByText(/couldn't be shared/)).not.toBeInTheDocument();
+  });
+
+  it('still explains a share that really failed', async () => {
+    asPhone(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
+    const { user } = renderApp('settings', sample());
+    await user.click(screen.getByRole('button', { name: 'Save or send…' }));
+    expect(screen.getByText(/couldn't be shared/)).toBeInTheDocument();
+  });
+});
+
 describe('backup reminder with several copies of the app open', () => {
   it('goes away when another copy makes a backup', async () => {
     const data = sample();

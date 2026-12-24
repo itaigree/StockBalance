@@ -1039,5 +1039,72 @@ describe('InvestPage', () => {
       vi.unstubAllGlobals();
     }
   });
-});
 
+  describe('low-priority fixes', () => {
+    it('can keep the money as cash when every stock that could be bought was skipped', async () => {
+      const data = sample();
+      data.categories = [{ ...data.categories[0], contribution: { kind: 'remainder' } }];
+      const { user } = renderApp('invest', data);
+      await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+      for (let i = 0; i < 20 && screen.queryAllByRole('button', { name: /^Skip .*…$/ }).length > 0; i++) {
+        await user.click(screen.getAllByRole('button', { name: /^Skip .*…$/ })[0]);
+        await user.click(screen.getByRole('button', { name: /^Skip [^…]*$/ }));
+      }
+      expect(orderRows()).toEqual([]);
+      expect(screen.getAllByText(/its money stays as cash/).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('button', { name: /^Buy .* again$/ }).length).toBeGreaterThan(0);
+      await user.click(screen.getByRole('button', { name: 'Keep the money as cash for next time' }));
+      await waitFor(() => expect(savedData().categories[0].cashIls).toBe(data.categories[0].cashIls + 10000));
+      expect(savedData().transactions[0]).toMatchObject({ orders: [] });
+    });
+
+    it('uses the options and the rate typed for one purchase only for that one', async () => {
+      const { user } = renderApp('invest', sample());
+      await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+      const rate = screen.getByLabelText(/USD\/ILS rate for this purchase/);
+      await user.clear(rate);
+      await user.type(rate, '3.4');
+      await user.type(screen.getByLabelText(/Max different stocks/), '2');
+      expect(screen.getByText(/This round:.*rate 3\.4000/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+      await user.click(screen.getByRole('button', { name: 'Record purchase' }));
+      await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+      expect(savedData().transactions[0].usdIls).toBe(3.4);
+
+      expect(screen.getByLabelText(/USD\/ILS rate for this purchase/)).toHaveValue('3.7');
+      expect(screen.getByLabelText(/Max different stocks/)).toHaveValue('');
+      expect(screen.getByText('As in Settings')).toBeInTheDocument();
+      await user.type(screen.getByLabelText('Amount to invest in ILS'), '5000');
+      expect(screen.getByText(/\(rate 3\.7000\)/)).toBeInTheDocument();
+    });
+
+    it('says nothing about prices after a refresh that brought the same ones', async () => {
+      const { user } = renderApp('invest', sample());
+      await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+      const before = orderRows();
+      const later = savedData();
+      later.prices = Object.fromEntries(
+        Object.entries(later.prices)
+          .reverse()
+          .map(([t, p]) => [t, { ...p, asOf: '2026-10-24T10:00:00.000Z', source: 'finnhub' as const }]),
+      );
+      later.fx = { ...later.fx!, asOf: '2026-10-24T10:00:00.000Z' };
+      saveFromOtherCopy(later);
+      expect(orderRows()).toEqual(before);
+      expect(screen.queryByText(/Prices changed/)).not.toBeInTheDocument();
+    });
+
+    it('plans again when another copy changes the targets to a stock that had no price yet', async () => {
+      const { user } = renderApp('invest', sample());
+      await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+      const changed = savedData();
+      const pension = changed.categories[0];
+      const [first, ...others] = pension.targets;
+      pension.targets = [{ ...first, ticker: 'NEWX' }, ...others];
+      changed.prices = { ...changed.prices, NEWX: { priceUsd: 50, asOf: '2026-10-24T10:00:00.000Z', source: 'manual' } };
+      saveFromOtherCopy(changed);
+      expect(orderRows().some((r) => r.startsWith('NEWX '))).toBe(true);
+      expect(screen.queryByText(/Prices changed/)).not.toBeInTheDocument();
+    });
+  });
+});

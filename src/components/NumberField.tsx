@@ -21,6 +21,9 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
   initialText?: string;
 };
 
+/** Shown under a field whose text can't be read as a number. */
+export const UNREADABLE = 'Not a number: use digits and a dot for decimals (e.g. 2.5).';
+
 const format = (n: number, decimals = 0) =>
   n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: Math.max(10, decimals) });
 

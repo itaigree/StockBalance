@@ -38,6 +38,45 @@ describe('parseYahooPortfolioCsv', () => {
 });
 
 describe('applyImport', () => {
+  it('empties the category of a portfolio that was completely sold', () => {
+    const r = parseYahooPortfolioCsv(
+      'Symbol,Portfolio,Currency,Shares Owned,Type\nVTI,Pension,USD,5,Buy\nVTI,Pension,USD,5,Sell\nVT,Kids,USD,3,Buy\nVOO,Old,USD,1,Buy\nVOO,Old,USD,1,Sell\nQQQ,Short,USD,1,Sell\n',
+    );
+    if (!r.ok) throw new Error(r.error);
+    // "Short" sold more than it bought: unclear, so it is only warned about.
+    expect(r.portfolios).toEqual([
+      { name: 'Pension', holdings: {} },
+      { name: 'Kids', holdings: { VT: 3 } },
+      { name: 'Old', holdings: {} },
+    ]);
+    const targets = r.portfolios.map((p) => defaultTarget([pension], p));
+    // No category called "Old": nothing to empty, and no empty category is made for it.
+    expect(targets).toEqual([{ kind: 'existing', categoryId: 'p' }, { kind: 'new', name: 'Kids' }, { kind: 'skip' }]);
+    const result = applyImport([pension], r.portfolios, targets);
+    expect(result.map((c) => [c.name, c.holdings])).toEqual([
+      ['pension', {}],
+      ['Kids', { VT: 3 }],
+    ]);
+    expect(result[0]).toMatchObject({ targets: pension.targets, cashIls: 50 });
+  });
+
+  it.each([
+    ['a stock in another currency', 'TEVA.TA,Pension,ILA,100,Buy'],
+    ['an unreadable number of shares', 'VOO,Pension,USD,"1,000",Buy'],
+    ['a type it does not know', 'VOO,Pension,USD,40,Transfer'],
+  ])('does not call a portfolio sold out when it skipped %s', (_, row) => {
+    const r = parseYahooPortfolioCsv(
+      `Symbol,Portfolio,Currency,Shares Owned,Type\nVTI,Pension,USD,5,Buy\nVTI,Pension,USD,5,Sell\n${row}\nVT,Kids,USD,3,Buy\n`,
+    );
+    expect(r).toMatchObject({ ok: true, portfolios: [{ name: 'Kids', holdings: { VT: 3 } }] });
+    expect(r.ok && r.warnings).toHaveLength(1);
+  });
+
+  it('does not call a portfolio sold out when nothing was ever sold in it', () => {
+    const r = parseYahooPortfolioCsv('Symbol,Portfolio,Currency,Shares Owned,Type\nVTI,Pension,USD,0,Buy\nVT,Kids,USD,3,Buy\n');
+    expect(r).toMatchObject({ ok: true, portfolios: [{ name: 'Kids', holdings: { VT: 3 } }] });
+  });
+
   const pension: Category = {
     id: 'p',
     name: 'pension',
@@ -50,7 +89,7 @@ describe('applyImport', () => {
 
   it('matches categories by name by default', () => {
     expect(defaultTarget([pension], { name: 'Pension', holdings: {} })).toEqual({ kind: 'existing', categoryId: 'p' });
-    expect(defaultTarget([pension], { name: 'Kids', holdings: {} })).toEqual({ kind: 'new', name: 'Kids' });
+    expect(defaultTarget([pension], { name: 'Kids', holdings: { VT: 3 } })).toEqual({ kind: 'new', name: 'Kids' });
   });
 
   it('replaces holdings of the chosen category, creates new ones, skips, and adds up shared targets', () => {

@@ -119,9 +119,18 @@ describe('setting prices up on a hosted copy', () => {
 
   it('says that prices which are there do not update', async () => {
     const data = sample();
-    await openApp('portfolio', data);
+    const at = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    for (const q of Object.values(data.prices)) q.asOf = at(3);
+    data.prices.GLD = { priceUsd: 300, asOf: at(9), source: 'manual' };
+    for (const t of Object.keys(data.prices)) if (t !== 'GLD') data.prices[t].source = 'finnhub';
+    const user = await openApp('portfolio', data);
     const market = screen.getByRole('region', { name: 'Market data' });
     expect(await within(market).findByText(/Prices aren't set up here, so they don't update by themselves/)).toBeInTheDocument();
+    // The total says how old it is (a price typed by hand is as old as it is meant to be), and leads there.
+    expect(summary()).toHaveTextContent("The total uses prices from 3 days ago, since updating didn't work.");
+    await user.click(within(summary()).getByRole('button', { name: 'See why' }));
+    expect(market.querySelector('details')).toHaveAttribute('open');
+    expect(market.querySelector('summary')).toHaveFocus();
     expect(within(summary()).queryByRole('button', { name: 'Add a free price key' })).not.toBeInTheDocument();
   });
 

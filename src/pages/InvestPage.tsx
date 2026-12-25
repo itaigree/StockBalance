@@ -21,6 +21,7 @@ import {
 } from '../lib/investDraft';
 import { shortRule } from '../lib/rules';
 import { MarketBar } from '../components/MarketBar';
+import { RateForm } from '../components/RateForm';
 import { NumberField, UNREADABLE } from '../components/NumberField';
 import { CategoryDetails, Chevron, ReceiptOrders } from '../components/PlanResultView';
 import { RecordPurchaseModal } from '../components/RecordPurchaseModal';
@@ -647,10 +648,10 @@ export function InvestPage() {
 
       <MarketBar />
 
-      <details className="card options">
+      <details className="card fold options">
         <summary>
           <h2>Options</h2>
-          <span className="options-summary">{changedOptions.length > 0 ? `This round: ${changedOptions.join(' · ')}` : 'As in Settings'}</span>
+          <span className="fold-summary">{changedOptions.length > 0 ? `This round: ${changedOptions.join(' · ')}` : 'As in Settings'}</span>
           <Chevron />
         </summary>
         <BuyStrategyChoice name="strategy" value={strategy} onChange={setStrategy} />
@@ -844,23 +845,9 @@ function CategoryLine({
 }
 
 function MissingRate() {
-  const { actions } = useApp();
-  const [rate, setRate] = useState<number | null>(null);
   return (
     <section className="banner error" role="alert">
-      <strong>The USD/ILS exchange rate is missing.</strong> Refresh prices below, or type it in:{' '}
-      <form
-        className="inline-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (rate !== null && rate > 0) actions.setManualFx(rate);
-        }}
-      >
-        <NumberField value={rate} onChange={setRate} className="narrow" aria-label="USD/ILS rate" placeholder="e.g. 3.70" />
-        <button type="submit" className="small" disabled={rate === null || !(rate > 0)}>
-          Use this rate
-        </button>
-      </form>
+      <strong>The USD/ILS exchange rate is missing.</strong> Refresh prices below, or type it in: <RateForm />
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { focusPageTitle } from '../lib/focus';
 
 /** Chrome's way to hear Android's Back button (and Escape) while something is open; missing in other browsers. */
 interface CloseWatcher extends EventTarget {
@@ -22,17 +23,6 @@ interface Props {
    * doesn't close it (Cancel and × still do), so a stray tap can't throw the edits away.
    */
   keepOpen?: boolean;
-}
-
-/**
- * What opened the dialog went away with it (the last missing price was typed, a backup took the first
- * screen's place): the keyboard and the screen reader go on from the page's title, not from nowhere.
- */
-function focusPageTitle() {
-  const title = document.querySelector<HTMLElement>('main h1');
-  if (!title) return;
-  title.tabIndex = -1;
-  title.focus({ preventScroll: true });
 }
 
 /** Simple accessible modal dialog. Closes on Escape, Android's Back or backdrop click; Tab stays inside it. */

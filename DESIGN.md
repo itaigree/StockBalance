@@ -271,7 +271,7 @@ Standard and confident; one primary action per view.
 - **Hover / Focus:** hover brightens slightly (brightness 1.07); keyboard focus shows a 2px Order Blue outline offset 2px; disabled drops to 50% opacity.
 - **Secondary:** white fill, ink text, hairline border.
 - **Danger:** Stop Red fill, white text, for destructive confirmations only.
-- **Link button:** Order Blue underlined text with no box, for in-line actions such as "Undo", "Reset to rules", "Back up now".
+- **Link button:** Order Blue underlined text with no box, for in-line actions such as "Undo", "Reset to rules", "Back up now". On the amber wash it is a step nearer the text colour, for contrast.
 
 ### Badges and chips
 - **Style:** full pill at the Label size (0.93rem, 600); neutral on Quiet Panel with Slate Note text ("edited"), green or amber washes for state.

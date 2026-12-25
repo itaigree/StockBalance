@@ -96,6 +96,11 @@ async function goTo(page: Page, name: 'Portfolio' | 'Invest' | 'Categories' | 'S
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
+/** Opens the folded "Prices" on the Portfolio page. */
+async function openPrices(page: Page) {
+  await page.getByRole('region', { name: 'Market data' }).locator('summary').first().click();
+}
+
 async function recordPurchase(page: Page, amountIls: string) {
   await goTo(page, 'Invest');
   await page.getByLabel('Amount to invest in ILS').fill(amountIls);
@@ -370,9 +375,11 @@ test('manual prices: typed prices are kept after a reload and a rate refresh; a 
   await expect(page.getByRole('region', { name: 'Pension' }).locator('.category-totals')).toContainText('$38,289.00');
 
   // With manual prices the refresh only fetches the exchange rate: typed prices stay.
+  await openPrices(page);
   const refresh = page.getByRole('button', { name: 'Refresh rate' });
   await refresh.click();
-  await expect(page.getByRole('region', { name: 'Market data' })).toContainText('3.6601 (Frankfurter (ECB)');
+  await expect(page.getByRole('region', { name: 'Market data' })).toContainText('USD/ILS 3.6601');
+  await expect(page.getByRole('region', { name: 'Market data' })).toContainText('from Frankfurter (ECB)');
   await expect(refresh).toBeEnabled();
   await expect(page.getByRole('region', { name: 'Pension' }).locator('.category-totals')).toContainText('$38,289.00');
   await page.reload();
@@ -394,6 +401,7 @@ test('manual prices: typed prices are kept after a reload and a rate refresh; a 
   await goTo(page, 'Settings');
   await page.getByRole('radio', { name: /Automatic/ }).check();
   await goTo(page, 'Portfolio');
+  await openPrices(page);
   await page.getByRole('button', { name: 'Refresh prices' }).click();
   await expect(page.getByRole('region', { name: 'Pension' }).locator('.category-totals')).toContainText('$37,301.00');
   await expect(page.getByRole('region', { name: 'Tech' }).locator('.category-totals')).toContainText('$1,051.25');

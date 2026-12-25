@@ -549,6 +549,10 @@ label {
 .number-field.narrow input[type='text'] {
   width: 5.5rem;
 }
+/* Wide enough for "e.g. 3.70". */
+.rate-form .number-field.narrow input[type='text'] {
+  width: 6.8rem;
+}
 .number-field.invalid {
   border-color: var(--bad);
 }
@@ -617,6 +621,11 @@ label {
   padding: 0.6rem 0.9rem;
   margin-bottom: 1rem;
 }
+.fold > .market-bar {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
 .market-bar .market-item {
   min-width: 0;
 }
@@ -631,6 +640,35 @@ label {
   margin: 0.25rem 0 0;
   padding-left: 1.2rem;
   font-size: 0.93rem;
+}
+
+/* ---------- Folded section ---------- */
+
+/* A card that folds to one line: its title, a short summary of what is inside, and a chevron. */
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 44px;
+  margin: -1rem;
+  padding: 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.fold[open] > summary {
+  margin-bottom: 0;
+}
+.fold-summary {
+  flex: 1;
+  font-size: 0.93rem;
+  color: var(--muted);
 }
 
 /* ---------- Modal ---------- */
@@ -937,6 +975,14 @@ label {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
+}
+/* Its two links are apart enough for their grown tap areas not to meet. */
+.backup-reminder .row {
+  gap: 0.5rem 1.6rem;
+}
+/* Order Blue is too close to the amber wash in dark: a step towards the text colour. */
+.backup-reminder .link-button {
+  color: color-mix(in srgb, var(--accent) 80%, var(--text));
 }
 .choices {
   border: none;

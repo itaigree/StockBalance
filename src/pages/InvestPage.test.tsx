@@ -534,7 +534,7 @@ describe('InvestPage', () => {
   });
 
   it('follows Settings for the options not changed for this round, also with a plan saved', async () => {
-    const summary = () => document.querySelector('.options-summary')!.textContent;
+    const summary = () => document.querySelector('.options .fold-summary')!.textContent;
     const first = renderApp('invest', sample());
     await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
     const planned = orderRows();

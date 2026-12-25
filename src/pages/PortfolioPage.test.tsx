@@ -112,7 +112,7 @@ describe('PortfolioPage', () => {
     const summary = screen.getByRole('region', { name: 'Summary' });
     // Without VOO: 150 × $65 + 65 × $73 + 8 × $550 + 6 × $300 + 5 × $230 = $21,845.
     expect(summary).toHaveTextContent('At least ₪81,077');
-    expect(summary).toHaveTextContent('At least $21,845');
+    expect(summary).toHaveTextContent('In stocks at least $21,845');
     expect(summary).toHaveTextContent('VOO has no price, so 47.5 shares are not counted.');
     // The categories' parts of the whole aren't known either.
     expect(within(summary).queryByRole('img', { name: /Share of each category/ })).not.toBeInTheDocument();
@@ -130,12 +130,33 @@ describe('PortfolioPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Portfolio' })).toHaveFocus();
   });
 
+  it('opens with one total and what it is made of', () => {
+    renderApp('portfolio', sample());
+    const summary = screen.getByRole('region', { name: 'Summary' });
+    expect([...summary.querySelectorAll('.big-number')].map((n) => n.textContent)).toEqual(['₪179,497']);
+    expect(summary).toHaveTextContent(/In stocks \$48,445\s*Not invested yet ₪250/);
+  });
+
+  it('asks for the exchange rate where the total misses it', async () => {
+    const data = sample();
+    data.fx = null;
+    const { user } = renderApp('portfolio', data);
+    const summary = screen.getByRole('region', { name: 'Summary' });
+    expect(summary.querySelector('.big-number')).toHaveTextContent('$48,445 + ₪250');
+    expect(summary).toHaveTextContent('Enter the USD/ILS rate to see one total in shekels:');
+    await user.type(within(summary).getByLabelText('USD/ILS rate'), '3.7{Enter}');
+    expect(summary.querySelector('.big-number')).toHaveTextContent('₪179,497');
+    expect(within(summary).queryByLabelText('USD/ILS rate')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Portfolio' })).toHaveFocus();
+  });
+
   it('shows no total at all while no stock has a price', () => {
     const data = sample();
     data.prices = {};
     renderApp('portfolio', data);
     const summary = screen.getByRole('region', { name: 'Summary' });
-    expect(within(summary).getAllByText('—')).toHaveLength(2);
+    expect(summary.querySelector('.big-number')).toHaveTextContent('—');
+    expect(summary).toHaveTextContent('In stocks —');
     expect(summary).not.toHaveTextContent('₪0');
     expect(summary).toHaveTextContent("have no price, so the value of your shares isn't known.");
     expect(summary).toHaveTextContent('VOO, VXUS, BND and 3 more');

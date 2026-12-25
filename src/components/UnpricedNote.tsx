@@ -24,7 +24,8 @@ export function UnpricedNote({
 }: {
   unpriced: Unpriced;
   counted: Counted;
-  onEditPrice: (ticker: string) => void;
+  /** Left out where something beside the note says how to get the prices. */
+  onEditPrice?: (ticker: string) => void;
 }) {
   const { market } = useApp();
   if (unpriced.length === 0) return null;
@@ -43,9 +44,11 @@ export function UnpricedNote({
             : one
               ? `${count} ${shares === 1 ? 'is' : 'are'} not counted.`
               : 'their shares are not counted.'}{' '}
-          <button type="button" className="link-button" onClick={() => onEditPrice(ticker)}>
-            Enter price of {ticker}
-          </button>
+          {onEditPrice && (
+            <button type="button" className="link-button" onClick={() => onEditPrice(ticker)}>
+              Enter price of {ticker}
+            </button>
+          )}
         </>
       )}
     </p>

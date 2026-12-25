@@ -1,24 +1,35 @@
 import { useState } from 'react';
-import { allTickers, useApp } from '../state/AppState';
+import { allTickers, missingPrices, useApp } from '../state/AppState';
 import { fmtAgo, fmtRate } from '../lib/format';
 import { useClock } from '../lib/useClock';
 import { NumberField } from './NumberField';
+import { PriceSetup } from './PriceSetup';
+import { TickerList } from './TickerList';
 
 const FX_SOURCE_LABEL = { yahoo: 'Yahoo', frankfurter: 'Frankfurter (ECB)', 'open-er-api': 'open.er-api', manual: 'entered manually' };
 
+/** Stocks that failed for the same reason together, so each reason is said once. */
+function byReason(failures: [string, string][]): [string, string[]][] {
+  const out = new Map<string, string[]>();
+  for (const [ticker, why] of failures) out.set(why, [...(out.get(why) ?? []), ticker]);
+  return [...out];
+}
+
 /**
  * Shows the USD/ILS rate and price freshness, with a refresh button and a way to type the rate
- * manually. Used at the top of the Portfolio and Invest pages.
+ * manually. Used on the Portfolio and Invest pages. `setupAbove`: the page itself asks to set prices up
+ * when some are missing.
  */
-export function MarketBar() {
+export function MarketBar({ setupAbove = false }: { setupAbove?: boolean }) {
   const { data, actions, market } = useApp();
   useClock();
   const [editingFx, setEditingFx] = useState(false);
   const [fxDraft, setFxDraft] = useState<number | null>(data.fx?.usdIls ?? null);
 
   const tickers = allTickers(data.categories);
-  const missing = tickers.filter((t) => !(data.prices[t]?.priceUsd > 0));
-  const failures = Object.entries(market.priceFailures).filter(([t]) => tickers.includes(t));
+  const missing = missingPrices(data);
+  // With nowhere to get prices from, there is one thing to say, not one per stock (PriceSetup says it).
+  const failures = market.priceSetup ? [] : Object.entries(market.priceFailures).filter(([t]) => tickers.includes(t));
   const oldest = tickers
     .map((t) => data.prices[t]?.asOf)
     .filter((x): x is string => !!x)
@@ -81,15 +92,16 @@ export function MarketBar() {
           <details className="failures">
             <summary className="warn-text">{failures.length} couldn't be fetched</summary>
             <ul>
-              {failures.map(([t, why]) => (
-                <li key={t}>
-                  <strong>{t}</strong>: {why}
+              {byReason(failures).map(([why, which]) => (
+                <li key={why}>
+                  <TickerList tickers={which} max={Infinity} />: {why}
                 </li>
               ))}
             </ul>
           </details>
         )}
         {market.fxError && <div className="warn-text small-text">Exchange rate: {market.fxError}</div>}
+        <PriceSetup when={!setupAbove || missing.length === 0} />
       </div>
       <button
         type="button"

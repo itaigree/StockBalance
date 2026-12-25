@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Category } from '../types';
 import { splitContribution } from '../engine';
-import { useApp } from '../state/AppState';
+import { missingPrices, useApp } from '../state/AppState';
 import { fmtIls, fmtPercent, fmtShares, isZeroMoney } from '../lib/format';
 import { categoryHref } from '../lib/router';
 import { describeRule } from '../lib/rules';
@@ -10,6 +10,7 @@ import { CategoryEditor } from '../components/CategoryEditor';
 import { MergeModal, SplitModal } from '../components/MergeSplitModals';
 import { Modal } from '../components/Modal';
 import { NumberField } from '../components/NumberField';
+import { PriceSetup } from '../components/PriceSetup';
 import './CategoriesPage.css';
 
 export function CategoriesPage() {
@@ -37,6 +38,8 @@ export function CategoriesPage() {
           {done}
         </div>
       )}
+
+      <PriceSetup step when={missingPrices(data).length > 0} />
 
       {data.categories.length === 0 ? (
         <section className="card empty">

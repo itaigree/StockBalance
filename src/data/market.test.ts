@@ -68,6 +68,26 @@ describe('fetchPrices', () => {
     expect(Object.keys(r.failures)).toEqual(['A', 'B', 'C']);
     expect(r.failures.A).toMatch(/npm start/);
     expect(r.failures.A).toMatch(/Finnhub API key/);
+    expect(r.setup).toBe('missing');
+  });
+
+  it('tells apart nothing to ask here, a refused key and a stock the source does not have', async () => {
+    const none = router([[/api\/yahoo/, () => html()], [/finnhub.*token=bad/, () => json({}, 401)], [/finnhub/, () => finnhubOk(0)]]);
+    const setup = async (s: Partial<Settings>) => (await fetchPrices(['A', 'B'], settings(s), none.fn, NOW)).setup;
+    expect(await setup({ priceProvider: 'yahoo' })).toBe('missing');
+    expect(await setup({ priceProvider: 'finnhub' })).toBe('missing');
+    expect(await setup({ finnhubApiKey: 'bad' })).toBe('rejected');
+    expect(await setup({ finnhubApiKey: 'k' })).toBeNull();
+    // A forwarder is a source, also when it can't be reached; so is Yahoo when it only refuses for now.
+    expect(await setup({ yahooProxyUrl: 'https://fwd.example.workers.dev' })).toBeNull();
+    const busy = router([[/api\/yahoo/, () => json({}, 429)]]);
+    expect((await fetchPrices(['A'], settings(), busy.fn, NOW)).setup).toBeNull();
+  });
+
+  it('with a key, does not blame the missing local service for what Finnhub does not have', async () => {
+    const { fn } = router([[/api\/yahoo/, () => html()], [/finnhub/, () => finnhubOk(0)]]);
+    const r = await fetchPrices(['MXWO.L'], settings({ finnhubApiKey: 'k' }), fn, NOW);
+    expect(r.failures['MXWO.L']).toBe("Finnhub doesn't know this symbol. Stocks outside the US need a price forwarder (see Settings).");
   });
 
   it('tells Yahoo refusing for a while apart from a missing proxy, and keeps asking for the rest', async () => {
@@ -128,7 +148,7 @@ describe('fetchPrices', () => {
 
   it('makes no requests in manual mode or for an empty list', async () => {
     const { fn, calls } = router([]);
-    expect(await fetchPrices([], settings(), fn, NOW)).toEqual({ quotes: {}, failures: {}, unknown: {} });
+    expect(await fetchPrices([], settings(), fn, NOW)).toEqual({ quotes: {}, failures: {}, unknown: {}, setup: null });
     const r = await fetchPrices(['A'], settings({ priceProvider: 'manual' }), fn, NOW);
     expect(r.failures.A).toMatch(/manual/);
     expect(calls).toHaveLength(0);

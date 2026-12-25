@@ -6,7 +6,7 @@ import { loadData, saveData, STORAGE_KEY } from '../data/storage';
 /** Written when a copy of the app starts over with other data (restore, sample, delete all). */
 const STARTED_OVER_KEY = 'stockbalance:started-over';
 import { parseAppData } from '../data/schema';
-import { fetchPrices } from '../data/prices';
+import { fetchPrices, priceSource, type PriceSetup } from '../data/prices';
 import { fetchUsdIls } from '../data/fx';
 
 type Action =
@@ -77,6 +77,10 @@ export interface MarketStatus {
   lastRun: string | null;
   /** Per-ticker reasons from the last refresh. */
   priceFailures: Record<string, string>;
+  /** What has to be set up before prices can come, as the last refresh found. */
+  priceSetup: PriceSetup;
+  /** The price source in Settings isn't the one the last refresh asked. */
+  sourceChanged: boolean;
   fxError: string | null;
 }
 
@@ -124,6 +128,11 @@ export function allTickers(categories: Category[]): string[] {
   return [...set].sort();
 }
 
+/** Held and target stocks that have no price. */
+export function missingPrices(data: AppData): string[] {
+  return allTickers(data.categories).filter((t) => !(data.prices[t]?.priceUsd > 0));
+}
+
 /** ticker → USD price, only for valid (finite, positive) prices. */
 export function priceMap(prices: Record<string, PriceQuote>): Record<string, number> {
   const out: Record<string, number> = {};
@@ -136,7 +145,14 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
   const [data, dispatch] = useReducer(reducer, initial.data);
   const [loadError, setLoadError] = useState<string | null>(initial.error ?? null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [market, setMarket] = useState<MarketStatus>({ loading: false, lastRun: null, priceFailures: {}, fxError: null });
+  const [lastMarket, setMarket] = useState<Omit<MarketStatus, 'sourceChanged'> & { source: string | null }>({
+    loading: false,
+    lastRun: null,
+    priceFailures: {},
+    priceSetup: null,
+    source: null,
+    fxError: null,
+  });
 
   // Persist every change (except data that just came from storage, which is already saved).
   const fromStorage = useRef<AppData | null>(null);
@@ -207,13 +223,16 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
     if (Object.keys(priceResult.quotes).length > 0) dispatch({ type: 'setPrices', quotes: priceResult.quotes });
     if (fxResult && 'quote' in fxResult) dispatch({ type: 'setFx', fx: fxResult.quote });
     setMarket((m) => {
+      const manual = current.settings.priceProvider === 'manual';
       // A refresh of some tickers only replaces what is known about those tickers.
-      const failures = tickers ? { ...m.priceFailures } : {};
+      const failures = tickers && !manual ? { ...m.priceFailures } : {};
       for (const t of list) delete failures[t];
       return {
         loading: inFlight.current > 0,
         lastRun: new Date().toISOString(),
         priceFailures: { ...failures, ...priceResult.failures },
+        priceSetup: list.length > 0 || manual ? priceResult.setup : m.priceSetup,
+        source: priceSource(current.settings),
         fxError: fxResult === null ? m.fxError : 'error' in fxResult ? fxResult.error : null,
       };
     });
@@ -245,6 +264,7 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
         // Restoring a backup or starting anew is what the "couldn't be read" message asks for; other
         // copies are told once the new data is saved.
         setLoadError(null);
+        setMarket((m) => ({ ...m, source: null, priceSetup: null }));
         startedOver.current = d;
         dispatch({ type: 'replace', data: d });
         setGeneration((g) => g + 1);
@@ -264,6 +284,13 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
     }),
     [refreshMarket],
   );
+
+  const market = useMemo<MarketStatus>(() => {
+    const { source, ...m } = lastMarket;
+    const sourceChanged = source !== null && source !== priceSource(data.settings);
+    // What was missing for one source says nothing about another.
+    return { ...m, sourceChanged, priceSetup: sourceChanged ? null : m.priceSetup };
+  }, [lastMarket, data.settings]);
 
   const value = useMemo(
     () => ({ data, actions, market, loadError, saveError }),

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Category } from '../types';
 import { unpricedHoldings, valueCategory, type CategoryValuation } from '../engine';
 import { sampleData } from '../data/sample';
-import { allTickers, priceMap, useApp } from '../state/AppState';
+import { allTickers, missingPrices, priceMap, useApp } from '../state/AppState';
 import { categoryHref, navigateTo } from '../lib/router';
 import { fmtIls, fmtPercent, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
 import { AllPurchases } from '../components/AllPurchases';
@@ -11,11 +11,12 @@ import { ImportHoldings } from '../components/ImportHoldings';
 import { MarketBar } from '../components/MarketBar';
 import { PositionsTable } from '../components/PositionsTable';
 import { PriceEditModal } from '../components/PriceEditModal';
+import { PriceSetup } from '../components/PriceSetup';
 import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
 import './PortfolioPage.css';
 
 export function PortfolioPage() {
-  const { data } = useApp();
+  const { data, market } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   const prices = useMemo(() => priceMap(data.prices), [data.prices]);
   const valuations = useMemo(() => data.categories.map((c) => valueCategory(c, prices)), [data.categories, prices]);
@@ -41,7 +42,7 @@ export function PortfolioPage() {
         </button>
       </div>
 
-      <MarketBar />
+      <MarketBar setupAbove />
       <BackupReminder />
 
       <section className="card summary" aria-label="Summary">
@@ -69,7 +70,8 @@ export function PortfolioPage() {
             <div className="muted small-text">Cash kept for each category</div>
           </div>
         </div>
-        <UnpricedNote unpriced={unpriced} counted={all} onEditPrice={setEditing} />
+        <UnpricedNote unpriced={unpriced} counted={all} onEditPrice={market.priceSetup ? undefined : setEditing} />
+        <PriceSetup when={missingPrices(data).length > 0} />
         {investedUsd > 0 && all === 'all' && <CategoryShareBar categories={data.categories} valuations={valuations} total={investedUsd} />}
       </section>
 

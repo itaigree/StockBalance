@@ -131,6 +131,9 @@ export function SettingsPage() {
             </a>
             . Only ticker symbols are sent to these services, never your holdings.
           </span>
+          {settings.finnhubApiKey !== '' && (settings.priceProvider === 'manual' || settings.priceProvider === 'yahoo') && (
+            <span className="warn-text small-text">This key isn't used now: choose Automatic or Finnhub above to use it.</span>
+          )}
         </label>
         <label className="field forwarder-field">
           Price forwarder address (optional)

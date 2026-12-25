@@ -63,7 +63,8 @@ needs a public repository.
 
 On the phone, open the address and use **Add to Home Screen**. On the hosted copy the Yahoo
 forwarding doesn't exist, so get a free key at [finnhub.io](https://finnhub.io/register) and paste
-it in **Settings → Prices** (or type prices yourself).
+it when the app asks for it, after your first category, or in **Settings → Prices** (or type prices
+yourself).
 
 Each browser keeps its own data: the phone and the computer don't share it. To move data, use
 **Settings → Download backup** (or **Save or send…** on a phone) on one and **Restore from backup**

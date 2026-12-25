@@ -269,6 +269,22 @@ main {
 .unpriced-note {
   margin: 0.75rem 0 0;
 }
+.price-setup {
+  margin-top: 0.75rem;
+}
+.price-setup.card {
+  margin-top: 0;
+}
+.price-setup p {
+  margin: 0 0 0.5rem;
+}
+.price-setup form {
+  margin: 0.75rem 0;
+}
+.price-setup > :last-child,
+.price-setup > p[role='status']:empty {
+  margin-bottom: 0;
+}
 .dot {
   display: inline-block;
   width: 0.7rem;
@@ -456,6 +472,11 @@ button.small {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+/* Text that only takes the focus so that Tab and a screen reader go on from there: nothing to press. */
+main h1:focus,
+p[role='status']:focus {
+  outline: none;
 }
 
 input[type='text'],

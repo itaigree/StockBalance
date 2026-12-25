@@ -96,7 +96,8 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
       document.removeEventListener('keydown', onKey);
       watcher?.destroy();
       if (previous?.isConnected) previous.focus();
-      else focusPageTitle();
+      // (another dialog may have opened in its place and taken the focus)
+      else if (document.activeElement === document.body) focusPageTitle();
     };
   }, [previous]);
 

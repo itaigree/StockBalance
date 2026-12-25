@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { PAGES, useRoute } from './lib/router';
-import { useApp } from './state/AppState';
+import { allTickers, useApp } from './state/AppState';
+import { priceSource } from './data/prices';
 import { PortfolioPage } from './pages/PortfolioPage';
 import { InvestPage } from './pages/InvestPage';
 import { CategoriesPage } from './pages/CategoriesPage';
@@ -9,7 +10,7 @@ import { SettingsPage } from './pages/SettingsPage';
 
 export function App() {
   const route = useRoute();
-  const { loadError, saveError } = useApp();
+  const { data, actions, market, loadError, saveError } = useApp();
   const tab = route.page === 'category' ? 'categories' : route.page;
   const where = route.page === 'category' ? `category/${route.categoryId}` : route.page;
 
@@ -17,6 +18,14 @@ export function App() {
   useEffect(() => {
     window.scrollTo?.(0, 0);
   }, [where]);
+
+  // Another price source was chosen (a key pasted, typing prices by hand…): ask it, but not from
+  // Settings, where the key may still be being typed. The exchange rate stays as it is.
+  const source = priceSource(data.settings);
+  const askAgain = market.sourceChanged && route.page !== 'settings';
+  useEffect(() => {
+    if (askAgain) void actions.refreshMarket(allTickers(data.categories));
+  }, [askAgain, source]);
 
   return (
     <>

@@ -866,9 +866,11 @@ function MissingRate() {
 }
 
 function MissingPrices({ tickers }: { tickers: string[] }) {
+  const { market } = useApp();
   return (
     <section className="banner error" role="alert">
-      <strong>Some prices are missing.</strong> Refresh prices below, or type them in:
+      <strong>Some prices are missing.</strong>{' '}
+      {market.priceSetup ? 'Set prices up below' : 'Refresh prices below'}, or type them in:
       <div className="missing-prices">
         {tickers.map((t) => (
           <MissingPriceRow key={t} ticker={t} />

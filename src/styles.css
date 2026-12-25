@@ -265,6 +265,10 @@ main {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* Under a total some stocks are missing from. */
+.unpriced-note {
+  margin: 0.75rem 0 0;
+}
 .dot {
   display: inline-block;
   width: 0.7rem;

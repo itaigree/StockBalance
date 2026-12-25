@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { valueCategory } from '../engine';
+import { unpricedHoldings, valueCategory } from '../engine';
 import { priceMap, useApp } from '../state/AppState';
 import { navigateTo } from '../lib/router';
 import { describeRule } from '../lib/rules';
@@ -9,6 +9,7 @@ import { CategoryPurchases } from '../components/CategoryPurchases';
 import { PositionsTable } from '../components/PositionsTable';
 import { PriceEditModal } from '../components/PriceEditModal';
 import { StockDonuts } from '../components/StockDonuts';
+import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
 
 /** One category in detail: its value, its mix of stocks now vs target, and its purchases. */
 export function CategoryPage({ categoryId }: { categoryId: string }) {
@@ -31,6 +32,8 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
 
   const valuation = valueCategory(category, prices);
   const rate = data.fx?.usdIls ?? null;
+  const unpriced = unpricedHoldings([valuation]);
+  const all = counted(valuation.investedUsd, unpriced);
   const negativeCash = category.cashIls < 0 && !isZeroMoney(category.cashIls);
 
   return (
@@ -56,14 +59,19 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
           <div>
             <div className="muted small-text">Total value</div>
             <div className="big-number">
-              {rate ? fmtIls(valuation.investedUsd * rate + category.cashIls, true) : fmtUsd(valuation.investedUsd, true)}
+              {countedTotal(
+                all,
+                rate ? fmtIls(valuation.investedUsd * rate + category.cashIls, true) : fmtUsd(valuation.investedUsd, true),
+              )}
             </div>
             <div className="muted small-text">{rate ? 'Stocks and cash' : 'Set the USD/ILS rate to see shekel values'}</div>
           </div>
           <div>
             <div className="muted small-text">In stocks</div>
-            <div className="big-number">{fmtUsd(valuation.investedUsd, true)}</div>
-            {rate && <div className="muted small-text">{fmtIls(valuation.investedUsd * rate, true)}</div>}
+            <div className="big-number">{countedTotal(all, fmtUsd(valuation.investedUsd, true))}</div>
+            {rate && all !== 'none' && (
+              <div className="muted small-text">{countedTotal(all, fmtIls(valuation.investedUsd * rate, true))}</div>
+            )}
           </div>
           <div>
             <div className="muted small-text">Cash</div>
@@ -71,6 +79,7 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
             <div className="muted small-text">Kept for the next purchase</div>
           </div>
         </div>
+        <UnpricedNote unpriced={unpriced} counted={all} onEditPrice={setEditingPrice} />
       </section>
 
       <section className="card" aria-labelledby="mix-title">

@@ -24,6 +24,17 @@ interface Props {
   keepOpen?: boolean;
 }
 
+/**
+ * What opened the dialog went away with it (the last missing price was typed, a backup took the first
+ * screen's place): the keyboard and the screen reader go on from the page's title, not from nowhere.
+ */
+function focusPageTitle() {
+  const title = document.querySelector<HTMLElement>('main h1');
+  if (!title) return;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+}
+
 /** Simple accessible modal dialog. Closes on Escape, Android's Back or backdrop click; Tab stays inside it. */
 export function Modal({ title, onClose, children, footer, wide, keepOpen = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
@@ -84,7 +95,8 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
     return () => {
       document.removeEventListener('keydown', onKey);
       watcher?.destroy();
-      previous?.focus?.();
+      if (previous?.isConnected) previous.focus();
+      else focusPageTitle();
     };
   }, [previous]);
 

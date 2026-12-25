@@ -73,6 +73,74 @@ describe('PortfolioPage', () => {
     expect(screen.getAllByRole('button', { name: 'Enter price' }).length).toBeGreaterThan(0);
   });
 
+  it('says a total is only part of the value while a stock has no price, and lets the price be typed there', async () => {
+    const data = sample();
+    delete data.prices.VOO;
+    const { user } = renderApp('portfolio', data);
+    const summary = screen.getByRole('region', { name: 'Summary' });
+    // Without VOO: 150 × $65 + 65 × $73 + 8 × $550 + 6 × $300 + 5 × $230 = $21,845.
+    expect(summary).toHaveTextContent('At least ₪81,077');
+    expect(summary).toHaveTextContent('At least $21,845');
+    expect(summary).toHaveTextContent('VOO has no price, so 47.5 shares are not counted.');
+    // The categories' parts of the whole aren't known either.
+    expect(within(summary).queryByRole('img', { name: /Share of each category/ })).not.toBeInTheDocument();
+    const pension = screen.getByRole('region', { name: 'Pension' });
+    expect(pension).toHaveTextContent('Stocks at least $14,130.00');
+    expect(document.querySelector('.broker-view tfoot')).toHaveTextContent('at least $21,845.00');
+
+    await user.click(within(summary).getByRole('button', { name: 'Enter price of VOO' }));
+    await user.type(screen.getByLabelText('Price of VOO in USD'), '560');
+    await user.click(screen.getByRole('button', { name: 'Save price' }));
+    expect(summary).toHaveTextContent('₪179,497');
+    expect(summary).not.toHaveTextContent(/at least/i);
+    expect(within(summary).getByRole('img', { name: /Share of each category/ })).toBeInTheDocument();
+    // The button is gone with the note: the keyboard goes on from the page's title.
+    expect(screen.getByRole('heading', { level: 1, name: 'Portfolio' })).toHaveFocus();
+  });
+
+  it('shows no total at all while no stock has a price', () => {
+    const data = sample();
+    data.prices = {};
+    renderApp('portfolio', data);
+    const summary = screen.getByRole('region', { name: 'Summary' });
+    expect(within(summary).getAllByText('—')).toHaveLength(2);
+    expect(summary).not.toHaveTextContent('₪0');
+    expect(summary).toHaveTextContent("have no price, so the value of your shares isn't known.");
+    expect(summary).toHaveTextContent('VOO, VXUS, BND and 3 more');
+    expect(screen.getByRole('region', { name: 'Pension' })).toHaveTextContent('Stocks —');
+  });
+
+  it('compares nothing with the targets in a category where a stock it owns has no price', () => {
+    const data = sample();
+    delete data.prices.VXUS;
+    renderApp('portfolio', data);
+    const pension = screen.getByRole('region', { name: 'Pension' });
+    expect(pension).toHaveTextContent('Enter a price for VXUS to compare with your targets.');
+    // Now and Difference are the first and the last of the last three columns.
+    for (const t of ['VOO', 'VXUS', 'BND']) {
+      const cells = [...within(pension).getByText(t, { selector: 'td .ticker' }).closest('tr')!.cells].map((c) => c.textContent);
+      expect([cells.at(-3), cells.at(-1)]).toEqual(['—', '—']);
+    }
+    // Kids owns no VXUS: nothing changes there.
+    const kids = screen.getByRole('region', { name: 'Kids' });
+    expect(kids).not.toHaveTextContent('Enter a price for');
+    expect(within(kids).getByText('84.3%')).toBeInTheDocument();
+  });
+
+  it('counts a target without a price that nobody owns yet as 0%', () => {
+    const data = sample();
+    data.categories[1].targets = [
+      { ticker: 'VOO', percent: 60 },
+      { ticker: 'BND', percent: 20 },
+      { ticker: 'SCHD', percent: 20 },
+    ];
+    renderApp('portfolio', data);
+    const kids = screen.getByRole('region', { name: 'Kids' });
+    const row = within(kids).getByText('SCHD').closest('tr')!;
+    expect(within(row).getByText('0.0%')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Summary' })).not.toHaveTextContent(/at least/i);
+  });
+
   it('shows a group of stocks with its combined weight', () => {
     const data = sample();
     data.categories[2] = {

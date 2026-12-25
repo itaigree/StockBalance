@@ -34,3 +34,17 @@ export function valueCategory(category: Category, prices: Record<string, number>
 
   return { categoryId: category.id, investedUsd, cashIls: category.cashIls, positions, missingPrices };
 }
+
+/**
+ * Stocks the categories own that have no price, with how many shares: what a total can't count. A
+ * target nobody owns yet isn't here; it is worth 0 whatever its price.
+ */
+export function unpricedHoldings(valuations: CategoryValuation[]): { ticker: string; shares: number }[] {
+  const out = new Map<string, number>();
+  for (const v of valuations) {
+    for (const p of v.positions) {
+      if (p.shares > 0 && p.priceUsd === null) out.set(p.ticker, (out.get(p.ticker) ?? 0) + p.shares);
+    }
+  }
+  return [...out].map(([ticker, shares]) => ({ ticker, shares }));
+}

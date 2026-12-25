@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Category } from '../types';
-import { valueCategory, type CategoryValuation } from '../engine';
+import { unpricedHoldings, valueCategory, type CategoryValuation } from '../engine';
 import { sampleData } from '../data/sample';
 import { allTickers, priceMap, useApp } from '../state/AppState';
 import { categoryHref, navigateTo } from '../lib/router';
@@ -11,6 +11,7 @@ import { ImportHoldings } from '../components/ImportHoldings';
 import { MarketBar } from '../components/MarketBar';
 import { PositionsTable } from '../components/PositionsTable';
 import { PriceEditModal } from '../components/PriceEditModal';
+import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
 import './PortfolioPage.css';
 
 export function PortfolioPage() {
@@ -25,6 +26,8 @@ export function PortfolioPage() {
   const rate = data.fx?.usdIls ?? null;
   const investedUsd = valuations.reduce((s, v) => s + v.investedUsd, 0);
   const cashIls = data.categories.reduce((s, c) => s + c.cashIls, 0);
+  const unpriced = unpricedHoldings(valuations);
+  const all = counted(investedUsd, unpriced);
 
   return (
     <>
@@ -45,16 +48,20 @@ export function PortfolioPage() {
         <div className="grid">
           <div>
             <div className="muted small-text">Total value</div>
-            <div className="big-number">{rate ? fmtIls(investedUsd * rate + cashIls, true) : fmtUsd(investedUsd, true)}</div>
+            <div className="big-number">
+              {countedTotal(all, rate ? fmtIls(investedUsd * rate + cashIls, true) : fmtUsd(investedUsd, true))}
+            </div>
             <div className="muted small-text">
-              {rate ? `${fmtUsd(investedUsd, true)} in stocks` : 'Set the USD/ILS rate to see shekel values'}
+              {rate ? `${countedTotal(all, fmtUsd(investedUsd, true), true)} in stocks` : 'Set the USD/ILS rate to see shekel values'}
               {!isZeroMoney(cashIls) && ` + ${fmtIls(cashIls, true)} cash`}
             </div>
           </div>
           <div>
             <div className="muted small-text">In stocks</div>
-            <div className="big-number">{fmtUsd(investedUsd, true)}</div>
-            {rate && <div className="muted small-text">{fmtIls(investedUsd * rate, true)}</div>}
+            <div className="big-number">{countedTotal(all, fmtUsd(investedUsd, true))}</div>
+            {rate && all !== 'none' && (
+              <div className="muted small-text">{countedTotal(all, fmtIls(investedUsd * rate, true))}</div>
+            )}
           </div>
           <div>
             <div className="muted small-text">Not invested yet</div>
@@ -62,7 +69,8 @@ export function PortfolioPage() {
             <div className="muted small-text">Cash kept for each category</div>
           </div>
         </div>
-        {investedUsd > 0 && <CategoryShareBar categories={data.categories} valuations={valuations} total={investedUsd} />}
+        <UnpricedNote unpriced={unpriced} counted={all} onEditPrice={setEditing} />
+        {investedUsd > 0 && all === 'all' && <CategoryShareBar categories={data.categories} valuations={valuations} total={investedUsd} />}
       </section>
 
       {data.categories.length === 0 && (
@@ -162,6 +170,7 @@ function CategoryCard({
   onEditPrice: (ticker: string) => void;
 }) {
   const hasTargets = category.targets.some((t) => t.percent > 0);
+  const all = counted(valuation.investedUsd, unpricedHoldings([valuation]));
 
   return (
     <section className="card category-card" aria-labelledby={`cat-${category.id}`}>
@@ -175,8 +184,8 @@ function CategoryCard({
         <div className="category-totals">
           <span>
             <span className="muted">Stocks </span>
-            <strong>{fmtUsd(valuation.investedUsd)}</strong>
-            {rate && <span className="muted"> ({fmtIls(valuation.investedUsd * rate, true)})</span>}
+            <strong>{countedTotal(all, fmtUsd(valuation.investedUsd), true)}</strong>
+            {rate && all !== 'none' && <span className="muted"> ({fmtIls(valuation.investedUsd * rate, true)})</span>}
           </span>
           {!isZeroMoney(category.cashIls) && (
             <span>
@@ -225,6 +234,7 @@ function BrokerView({
     })
     .filter((r) => r.shares > 0);
   const total = rows.reduce((s, r) => s + (r.value ?? 0), 0);
+  const all = counted(total, rows.filter((r) => r.price === null));
 
   return (
     <details className="card broker-view">
@@ -280,7 +290,7 @@ function BrokerView({
                 <td>Total</td>
                 <td />
                 <td />
-                <td className="num">{fmtUsd(total)}</td>
+                <td className="num">{countedTotal(all, fmtUsd(total), true)}</td>
                 <td />
               </tr>
             </tfoot>

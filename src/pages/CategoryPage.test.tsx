@@ -41,6 +41,17 @@ describe('CategoryPage', () => {
     await waitFor(() => expect(savedData().prices.VOO).toMatchObject({ priceUsd: 560, source: 'manual' }));
   });
 
+  it('says its total is only part of the value while a stock has no price', () => {
+    const data = sample();
+    delete data.prices.VOO;
+    renderApp('category/sample-kids', data);
+    const summary = screen.getByRole('region', { name: 'Summary' });
+    // 5 BND × $73 = $365, and ₪250 cash.
+    expect(summary).toHaveTextContent('At least ₪1,601');
+    expect(summary).toHaveTextContent('VOO has no price, so 3.5 shares are not counted.');
+    expect(within(summary).getByRole('button', { name: 'Enter price of VOO' })).toBeInTheDocument();
+  });
+
   it('folds the smallest stocks into "Other" when there are more than six', () => {
     const data = sample();
     const tickers = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];

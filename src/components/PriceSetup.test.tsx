@@ -89,7 +89,15 @@ describe('setting prices up on a hosted copy', () => {
     // A key that is refused is said at the field, and can be corrected there.
     await user.type(screen.getByLabelText('Finnhub API key'), 'bad');
     await user.click(screen.getByRole('button', { name: 'Get prices' }));
-    expect(await screen.findByText(/Finnhub didn't accept the price key/)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent("Finnhub didn't accept the price key. Check it and try again.");
+    expect(screen.getByLabelText('Finnhub API key')).toHaveAccessibleDescription(/didn't accept the price key/);
+    expect(screen.getByLabelText('Finnhub API key')).toBeInvalid();
+    // The same key once more: said again as a new answer, not left standing meanwhile.
+    const release = holdAnswers();
+    await user.click(screen.getByRole('button', { name: 'Get prices' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Finnhub API key'));
     await user.type(screen.getByLabelText('Finnhub API key'), 'good{Enter}');
     const done = await screen.findByText(/Prices are set up/);
@@ -153,6 +161,24 @@ describe('setting prices up on a hosted copy', () => {
     await user.type(screen.getByLabelText('Finnhub API key'), 'good{Enter}');
     expect(await within(summary()).findByText(/Prices are set up/)).toBeInTheDocument();
     expect(summary()).toHaveTextContent('₪67,195'); // 32 × $575.30 × 3.65
+  });
+
+  it('says under the field that a key was refused, and before that in its place', async () => {
+    const data = firstCategory({ finnhubApiKey: 'old' });
+    data.prices = { BND: { priceUsd: 73, asOf: new Date(Date.now() - 3 * 86_400_000).toISOString(), source: 'finnhub' } };
+    const user = await openApp('portfolio', data);
+    expect(await within(summary()).findByText(/didn't accept the price key/)).toHaveClass('error-text');
+    // The reason is right there, so there is nothing more to see in the Prices section.
+    expect(summary()).toHaveTextContent("The total uses prices from 3 days ago, since updating didn't work.");
+    expect(within(summary()).queryByRole('button', { name: 'See why' })).not.toBeInTheDocument();
+
+    await user.click(within(summary()).getByRole('button', { name: 'Change the key' }));
+    expect(within(summary()).getAllByText(/didn't accept the price key/)).toHaveLength(1);
+    const field = screen.getByLabelText('Finnhub API key');
+    expect(field).toHaveAccessibleDescription(/didn't accept the price key/);
+    await user.clear(field);
+    await user.type(field, 'bad{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/didn't accept the price key/);
   });
 
   it('says that prices which are there do not update', async () => {

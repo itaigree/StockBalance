@@ -91,6 +91,8 @@ function Summary({
   const hasCash = !isZeroMoney(cashIls);
   const unpriced = unpricedHoldings(valuations);
   const all = counted(investedUsd, unpriced);
+  /** While a price is missing, what prices need is said here; otherwise in the Prices section. */
+  const setupHere = missingPrices(data).length > 0;
   // Dollars and shekels can't be one figure without a rate.
   const total = rate
     ? fmtIls(investedUsd * rate + cashIls, true)
@@ -121,15 +123,22 @@ function Summary({
         </div>
       )}
       <UnpricedNote unpriced={unpriced} counted={all} onEditPrice={market.priceSetup ? undefined : onEditPrice} />
-      <PriceSetup when={missingPrices(data).length > 0} />
-      <NotUpdated onShowPrices={onShowPrices} />
+      <PriceSetup when={setupHere} />
+      <NotUpdated priceReasonSaid={setupHere && market.priceSetup !== null} onShowPrices={onShowPrices} />
       {investedUsd > 0 && all === 'all' && <CategoryShareBar categories={data.categories} valuations={valuations} total={investedUsd} />}
     </section>
   );
 }
 
 /** Says when the total rests on an old price or rate because updating it failed. What was typed by hand is as meant. */
-function NotUpdated({ onShowPrices }: { onShowPrices: () => void }) {
+function NotUpdated({
+  priceReasonSaid,
+  onShowPrices,
+}: {
+  /** Why the prices are old is said just above, so there is nothing more to see. */
+  priceReasonSaid: boolean;
+  onShowPrices: () => void;
+}) {
   const { data, market } = useApp();
   useClock();
   const old = (asOf: string | undefined) => asOf !== undefined && Date.now() - new Date(asOf).getTime() > 3_600_000;
@@ -149,9 +158,11 @@ function NotUpdated({ onShowPrices }: { onShowPrices: () => void }) {
   return (
     <p className="summary-note">
       The total uses {used}, since updating didn't work.{' '}
-      <button type="button" className="link-button" onClick={onShowPrices}>
-        See why
-      </button>
+      {(rate || !priceReasonSaid) && (
+        <button type="button" className="link-button" onClick={onShowPrices}>
+          See why
+        </button>
+      )}
     </p>
   );
 }
@@ -358,9 +369,16 @@ function BrokerView({
             <tfoot>
               <tr>
                 <td>Total</td>
-                <td />
-                <td />
-                <td className="num">{countedTotal(all, fmtUsd(total), true)}</td>
+                {/* "at least …" goes across the empty cells, or it would widen the Value column off a phone's screen. */}
+                {all !== 'some' && (
+                  <>
+                    <td />
+                    <td />
+                  </>
+                )}
+                <td className="num" colSpan={all === 'some' ? 3 : 1}>
+                  {countedTotal(all, fmtUsd(total), true)}
+                </td>
                 <td />
               </tr>
             </tfoot>

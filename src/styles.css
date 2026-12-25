@@ -286,6 +286,9 @@ main {
 .price-setup form {
   margin: 0.75rem 0;
 }
+.price-setup [aria-invalid='true'] {
+  border-color: var(--bad);
+}
 .price-setup > :last-child,
 .price-setup > p[role='status']:empty {
   margin-bottom: 0;
@@ -628,6 +631,10 @@ label {
 }
 .market-bar .market-item {
   min-width: 0;
+}
+/* Nothing to say: it would still take a gap, and push the button beside it to the right. */
+.market-bar .market-item:empty {
+  display: none;
 }
 .market-bar > button {
   margin-left: auto;

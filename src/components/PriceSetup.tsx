@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { missingPrices, useApp } from '../state/AppState';
 import { PriceEditModal } from './PriceEditModal';
 import { TickerList } from './TickerList';
@@ -17,10 +17,12 @@ export function PriceSetup({ when, step = false }: { when: boolean; step?: boole
   const [chosen, setChosen] = useState<'key' | 'typing' | null>(null);
   const [typing, setTyping] = useState(false);
   const message = useRef<HTMLParagraphElement>(null);
+  const errorId = useId();
 
   const getting = chosen === 'key' && (market.loading || market.sourceChanged);
   const asking = getting || (when && market.priceSetup !== null);
-  const rejected = market.priceSetup === 'rejected';
+  // Not while the key is asked again: said anew when the answer is the same.
+  const rejected = !getting && market.priceSetup === 'rejected';
 
   // The form went away with its button: go on from what became of it.
   const keyDone = chosen === 'key' && !asking;
@@ -73,13 +75,19 @@ export function PriceSetup({ when, step = false }: { when: boolean; step?: boole
             className="key-input"
             aria-label="Finnhub API key"
             aria-invalid={rejected || undefined}
+            aria-describedby={rejected ? errorId : undefined}
             autoFocus={!step}
           />
           <button type="submit" className="secondary small" disabled={key.trim() === ''}>
             Get prices
           </button>
         </span>
-        {step && rejected && <span className="error-text">{REJECTED}</span>}
+        {rejected && (
+          // Read out as the answer to the key sent here; one refused earlier is read with the field.
+          <span className="error-text" id={errorId} role={chosen === 'key' ? 'alert' : undefined}>
+            {REJECTED}
+          </span>
+        )}
         <span className="hint">
           Only ticker symbols are sent there, never your holdings. For stocks outside the US, set up a price forwarder in{' '}
           <a href="#/settings">Settings</a>.
@@ -103,16 +111,18 @@ export function PriceSetup({ when, step = false }: { when: boolean; step?: boole
           </>
         ) : (
           <>
-            <p>
-              {rejected
-                ? REJECTED
-                : missing.length > 0
+            {rejected && !open ? (
+              <p className="error-text">{REJECTED}</p>
+            ) : (
+              <p>
+                {missing.length > 0
                   ? "Prices aren't set up here yet."
                   : "Prices aren't set up here, so they don't update by themselves."}
-            </p>
+              </p>
+            )}
             <div className="row">
               <button type="button" className="secondary small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-                {rejected ? 'Change the key' : 'Add a free price key'}
+                {rejected || getting ? 'Change the key' : 'Add a free price key'}
               </button>
               <button type="button" className="secondary small" onClick={typeThem}>
                 Type prices myself

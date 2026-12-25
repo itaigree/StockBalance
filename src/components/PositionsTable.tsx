@@ -2,8 +2,9 @@ import { Fragment } from 'react';
 import type { Category } from '../types';
 import { unpricedHoldings, type CategoryValuation } from '../engine';
 import { useApp } from '../state/AppState';
+import { isShort } from '../lib/onTarget';
 import { groupOf } from '../lib/targetGroups';
-import { fmtAgo, fmtPercent, fmtPp, fmtShares, fmtUsd } from '../lib/format';
+import { fmtAgo, fmtPercent, fmtShares, fmtUsd, fmtVsTarget } from '../lib/format';
 import { TickerList } from './TickerList';
 import { WeightBar } from './WeightBar';
 
@@ -23,6 +24,8 @@ export function PositionsTable({
   const { data } = useApp();
   const unpriced = unpricedHoldings([valuation]).map((h) => h.ticker);
   const known = unpriced.length === 0;
+  // Before anything is bought there is nothing to compare.
+  const comparable = known && valuation.investedUsd > 0;
   return (
     <>
       {!known && (
@@ -42,7 +45,7 @@ export function PositionsTable({
               <th className="bar-col hide-sm">Now vs target</th>
               <th className="num">Now</th>
               <th className="num">Target</th>
-              <th className="num">Difference</th>
+              <th className="num">vs target</th>
             </tr>
           </thead>
           <tbody>
@@ -55,10 +58,10 @@ export function PositionsTable({
                 !valuation.positions.slice(0, idx).some((x) => groupOf(category, x.ticker) === group);
               // Not owned and no price either: it is 0% whatever its price.
               const now = known ? (p.weightPercent ?? 0) : null;
-              const diff = now === null ? null : now - p.targetPercent;
+              const diff = comparable && isTarget ? (p.weightPercent ?? 0) - p.targetPercent : null;
               return (
                 <Fragment key={p.ticker}>
-                  {firstOfGroup && <GroupRow name={group} category={category} valuation={valuation} known={known} />}
+                  {firstOfGroup && <GroupRow name={group} category={category} valuation={valuation} known={known} comparable={comparable} />}
                   <tr className={group ? 'member-row' : undefined}>
                     <td>
                       <span className="ticker">{p.ticker}</span>
@@ -66,7 +69,7 @@ export function PositionsTable({
                         <>
                           {' '}
                           <span className="badge" title="Kept, but never bought by this category">
-                            not a target
+                            kept
                           </span>
                         </>
                       )}
@@ -108,7 +111,7 @@ export function PositionsTable({
                     </td>
                     <td className="num">{now !== null ? fmtPercent(now) : '—'}</td>
                     <td className="num">{isTarget ? fmtPercent(p.targetPercent) : '—'}</td>
-                    <td className={`num ${diffClass(diff)}`}>{diff !== null ? fmtPp(diff) : '—'}</td>
+                    <VsTarget diff={diff} />
                   </tr>
                 </Fragment>
               );
@@ -120,10 +123,12 @@ export function PositionsTable({
   );
 }
 
-function diffClass(diff: number | null): string {
-  if (diff === null) return '';
-  const d = Math.abs(diff);
-  return d >= 5 ? 'bad-text' : d >= 2 ? 'warn-text' : '';
+/**
+ * How far a stock is from its target. Amber when it is short, which is where new money goes; plain when
+ * it is over, since the app never sells. Red is for what is wrong, and this isn't.
+ */
+function VsTarget({ diff }: { diff: number | null }) {
+  return <td className={`num vs-target${diff !== null && isShort(diff) ? ' warn-text' : ''}`}>{diff !== null ? fmtVsTarget(diff) : '—'}</td>;
 }
 
 /** Summary row for a group of stocks sharing one target: combined value and weight. */
@@ -132,18 +137,20 @@ function GroupRow({
   category,
   valuation,
   known,
+  comparable,
 }: {
   name: string;
   category: Category;
   valuation: CategoryValuation;
   known: boolean;
+  comparable: boolean;
 }) {
   const members = valuation.positions.filter((p) => p.targetPercent > 0 && groupOf(category, p.ticker) === name);
   const value = members.reduce((s, p) => s + (p.valueUsd ?? 0), 0);
   const priced = members.every((p) => p.shares === 0 || p.valueUsd !== null);
   const weight = known ? members.reduce((s, p) => s + (p.weightPercent ?? 0), 0) : null;
   const target = members.reduce((s, p) => s + p.targetPercent, 0);
-  const diff = weight === null ? null : weight - target;
+  const diff = weight !== null && comparable ? weight - target : null;
   return (
     <tr className="group-row">
       <td>
@@ -161,7 +168,7 @@ function GroupRow({
       <td className="num">
         <strong>{fmtPercent(target)}</strong>
       </td>
-      <td className={`num ${diffClass(diff)}`}>{diff !== null ? fmtPp(diff) : '—'}</td>
+      <VsTarget diff={diff} />
     </tr>
   );
 }

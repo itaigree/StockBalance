@@ -33,11 +33,11 @@ export function fmtPercent(n: number, digits = 1): string {
   return `${fixNegZero(n).toFixed(digits)}%`;
 }
 
-/** Percentage-point difference with sign: "+1.2 pp", "−0.4 pp", "0.0 pp". */
-export function fmtPp(n: number, digits = 1): string {
-  const r = Number(n.toFixed(digits));
-  if (r === 0) return `${(0).toFixed(digits)} pp`;
-  return `${r > 0 ? '+' : '−'}${Math.abs(r).toFixed(digits)} pp`;
+/** Points away from a target, in words: "6.6 under", "4.7 over", "0.0". */
+export function fmtVsTarget(diff: number): string {
+  const r = Number(diff.toFixed(1));
+  if (r === 0) return '0.0';
+  return `${Math.abs(r).toFixed(1)} ${r > 0 ? 'over' : 'under'}`;
 }
 
 /** USD/ILS rate: "3.6512". */

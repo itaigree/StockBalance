@@ -9,6 +9,7 @@ import { AllPurchases } from '../components/AllPurchases';
 import { BackupReminder } from '../components/Backup';
 import { ImportHoldings } from '../components/ImportHoldings';
 import { MarketBar } from '../components/MarketBar';
+import { OnTarget } from '../components/OnTarget';
 import { PositionsTable } from '../components/PositionsTable';
 import { PriceEditModal } from '../components/PriceEditModal';
 import { PriceSetup } from '../components/PriceSetup';
@@ -205,6 +206,7 @@ function CategoryCard({
             </span>
           )}
         </div>
+        <OnTarget category={category} valuation={valuation} />
       </div>
 
       {!hasTargets && (

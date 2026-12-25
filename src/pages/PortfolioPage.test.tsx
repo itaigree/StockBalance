@@ -39,9 +39,41 @@ describe('PortfolioPage', () => {
     // 40 × $560 = $22,400 of $36,530 → 61.3% vs a 60% target.
     expect(within(voo).getByText('$22,400.00')).toBeInTheDocument();
     expect(within(voo).getByText('61.3%')).toBeInTheDocument();
-    expect(within(voo).getByText('+1.3 pp')).toBeInTheDocument();
+    expect(within(voo).getByText('1.3 over')).toBeInTheDocument();
     const investments = screen.getByRole('region', { name: 'Investments' });
-    expect(within(investments).getByText('not a target')).toBeInTheDocument();
+    expect(within(investments).getByText('kept')).toBeInTheDocument();
+  });
+
+  it('says for each category whether it is on target', () => {
+    const data = sample();
+    renderApp('portfolio', data);
+    const line = (name: string) => screen.getByRole('region', { name }).querySelector('.on-target');
+    // 60 × $73 = $4,380 of $36,530 → 12.0% vs 15%; VOO 1.3 and VXUS 1.7 over are close enough.
+    expect(line('Pension')).toHaveTextContent(/^Short of BND \(3\.0\)$/);
+    expect(line('Kids')).toHaveTextContent(/^Short of BND \(4\.3\)$/);
+    expect(line('Investments')).toHaveTextContent(/^Short of VOO \(6\.\d\) and QQQ \(\d\.\d\)$/);
+
+    // Only what is short is marked in the table; a stock kept without a target is compared with nothing.
+    const investments = within(screen.getByRole('region', { name: 'Investments' }));
+    const last = (t: string) => [...investments.getByText(t, { selector: 'td .ticker' }).closest('tr')!.cells].at(-1)!;
+    expect(last('VOO')).toHaveTextContent(/^6\.\d under$/);
+    expect(last('VOO')).toHaveClass('warn-text');
+    expect(last('AAPL')).toHaveTextContent('—');
+    const kidsVoo = [...within(screen.getByRole('region', { name: 'Kids' })).getByText('VOO', { selector: 'td .ticker' }).closest('tr')!.cells].at(-1)!;
+    expect(kidsVoo).toHaveTextContent('4.3 over');
+    expect(kidsVoo).not.toHaveClass('warn-text');
+    expect(document.querySelector('.positions .bad-text')).toBeNull();
+  });
+
+  it('compares nothing in a category that owns nothing yet, or has no targets', () => {
+    const data = sample();
+    data.categories[1].holdings = {};
+    data.categories[2].targets = [];
+    renderApp('portfolio', data);
+    const kids = screen.getByRole('region', { name: 'Kids' });
+    expect(kids).toHaveTextContent('Nothing bought yet');
+    expect(kids).not.toHaveTextContent('under');
+    expect(screen.getByRole('region', { name: 'Investments' }).querySelector('.on-target')).toBeNull();
   });
 
   it('adds up shares of the same stock across categories in the broker view', async () => {
@@ -116,7 +148,8 @@ describe('PortfolioPage', () => {
     renderApp('portfolio', data);
     const pension = screen.getByRole('region', { name: 'Pension' });
     expect(pension).toHaveTextContent('Enter a price for VXUS to compare with your targets.');
-    // Now and Difference are the first and the last of the last three columns.
+    expect(pension.querySelector('.on-target')).toBeNull();
+    // Now and "vs target" are the first and the last of the last three columns.
     for (const t of ['VOO', 'VXUS', 'BND']) {
       const cells = [...within(pension).getByText(t, { selector: 'td .ticker' }).closest('tr')!.cells].map((c) => c.textContent);
       expect([cells.at(-3), cells.at(-1)]).toEqual(['—', '—']);
@@ -136,8 +169,10 @@ describe('PortfolioPage', () => {
     ];
     renderApp('portfolio', data);
     const kids = screen.getByRole('region', { name: 'Kids' });
-    const row = within(kids).getByText('SCHD').closest('tr')!;
+    const row = within(kids).getByText('SCHD', { selector: 'td .ticker' }).closest('tr')!;
     expect(within(row).getByText('0.0%')).toBeInTheDocument();
+    expect(within(row).getByText('20.0 under')).toBeInTheDocument();
+    expect(kids).toHaveTextContent('Short of SCHD (20.0) and BND (4.3)');
     expect(screen.getByRole('region', { name: 'Summary' })).not.toHaveTextContent(/at least/i);
   });
 

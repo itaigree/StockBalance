@@ -190,7 +190,7 @@ A restrained, cool palette: neutral greys carry the page, one clear blue marks w
 
 ### State
 - **Done Green** (#15803d; #4ade80 in dark), with **Done Green Wash** (#dcfce7; #12301f): placed orders, success, a category that "gets the rest", good badges.
-- **Heed Amber** (#b45309; #fbbf24 in dark), with **Heed Amber Wash** (#fef3c7; #3a2c0b): warnings that still let you continue, such as amounts that don't add up.
+- **Heed Amber** (#b45309; #fbbf24 in dark), with **Heed Amber Wash** (#fef3c7; #3a2c0b): warnings that still let you continue, such as amounts that don't add up, and a stock 2 points or more short of its target. A stock over its target stays in plain ink: the app never sells.
 - **Stop Red** (#b91c1c; #f87171 in dark), with **Stop Red Wash** (#fee2e2; #3b1414): errors, missing prices or rate, overspent cash, destructive buttons.
 
 ### Data series

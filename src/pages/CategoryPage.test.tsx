@@ -14,7 +14,7 @@ describe('CategoryPage', () => {
     const rows = within(legend).getAllByRole('row');
     expect(rows.map((r) => r.querySelector('td')?.textContent)).toEqual([undefined, 'VOO', 'VXUS', 'BND']);
     expect(within(rows[1]).getByText('60.0%')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Difference' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'vs target' })).toBeInTheDocument();
     expect(screen.getByText('No purchases recorded for Pension yet.')).toBeInTheDocument();
   });
 

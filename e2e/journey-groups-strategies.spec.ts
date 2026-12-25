@@ -994,9 +994,9 @@ async function checkCategoryPage(page: Page, name: string, price: Record<string,
   const groupsDone = new Set<string>();
   const usd2 = (n: number) =>
     `\\$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace('.', '\\.')}`;
-  const pp = (n: number) => {
+  const vsTarget = (n: number) => {
     const r = Number(n.toFixed(1));
-    return r === 0 ? '0\\.0 pp' : `${r > 0 ? '\\+' : '−'}${Math.abs(r).toFixed(1).replace('.', '\\.')} pp`;
+    return r === 0 ? '0\\.0' : `${Math.abs(r).toFixed(1).replace('.', '\\.')} ${r > 0 ? 'over' : 'under'}`;
   };
   for (const t of tickers) {
     const group = cat.targets.find((x) => x.ticker === t)?.group;
@@ -1008,7 +1008,7 @@ async function checkCategoryPage(page: Page, name: string, price: Record<string,
       const tp = members.reduce((s, m) => s + targetPct(m), 0);
       expected.push(
         new RegExp(
-          `^${group}\\s*group\\s*${usd2(v)}\\s*${pctText(w).replace('.', '\\.')}\\s*${pctText(tp).replace('.', '\\.')}\\s*${pp(w - tp)}$`,
+          `^${group}\\s*group\\s*${usd2(v)}\\s*${pctText(w).replace('.', '\\.')}\\s*${pctText(tp).replace('.', '\\.')}\\s*${vsTarget(w - tp)}$`,
         ),
       );
     }
@@ -1016,9 +1016,9 @@ async function checkCategoryPage(page: Page, name: string, price: Record<string,
     const shares = (cat.holdings[t] ?? 0).toLocaleString('en-US', { maximumFractionDigits: 4 });
     expected.push(
       new RegExp(
-        `^${t}${isTarget ? '' : ' not a target'}\\s*${shares.replace('.', '\\.')}\\s*${usd2(price[t])}\\s*(manual)?\\s*${usd2(value(t))}\\s*${pctText(nowPct(t)).replace('.', '\\.')}\\s*${
+        `^${t}${isTarget ? '' : ' kept'}\\s*${shares.replace('.', '\\.')}\\s*${usd2(price[t])}\\s*(manual)?\\s*${usd2(value(t))}\\s*${pctText(nowPct(t)).replace('.', '\\.')}\\s*${
           isTarget ? pctText(targetPct(t)).replace('.', '\\.') : '—'
-        }\\s*${isTarget ? pp(nowPct(t) - targetPct(t)) : '—'}$`,
+        }\\s*${isTarget ? vsTarget(nowPct(t) - targetPct(t)) : '—'}$`,
       ),
     );
   }

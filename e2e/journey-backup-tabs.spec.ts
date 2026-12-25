@@ -326,6 +326,43 @@ test('two tabs: a purchase recorded in one tab is kept when the other tab then c
   await page2.close();
 });
 
+test('two tabs: a price key typed in one tab arrives whole, and the other tab asks for no prices meanwhile', async ({ page }) => {
+  await loadSample(page);
+  const page2 = await openSecondTab(page, errors);
+  await expect(page2.getByRole('region', { name: 'Pension' }).locator('.category-totals')).toContainText('$37,301.00');
+  // Both are done with the prices they ask for when they open.
+  for (const p of [page, page2]) await expect(p.getByRole('button', { name: 'Refresh prices', includeHidden: true })).toBeAttached();
+  // From now on prices take a moment, as they do from the real services.
+  const asked = { first: 0, second: 0 };
+  for (const [p, tab] of [
+    [page, 'first'],
+    [page2, 'second'],
+  ] as const) {
+    await p.route('**/api/yahoo/**', async (route) => {
+      asked[tab]++;
+      await new Promise((r) => setTimeout(r, 300));
+      await route.fallback();
+    });
+  }
+
+  await goTo(page, 'Settings');
+  const key = 'c1a2b3c4d5e6f7g8h9i0';
+  const field = page.getByLabel('Finnhub API key');
+  await field.pressSequentially(key, { delay: 90 });
+  await page.waitForTimeout(500); // longer than an answer to the last letter would take
+  await expect(field).toHaveValue(key);
+  expect((await saved(page2)).settings.finnhubApiKey).toBe(key);
+  expect(asked).toEqual({ first: 0, second: 0 });
+
+  // Leaving Settings asks for the prices, once and only in the tab where the key was typed.
+  await goTo(page, 'Portfolio');
+  await expect.poll(() => asked.first).toBe(6);
+  await expect(page.getByRole('region', { name: 'Market data' }).locator('summary').first()).toContainText('updated just now');
+  await page.waitForTimeout(500);
+  expect(asked).toEqual({ first: 6, second: 0 });
+  await page2.close();
+});
+
 test('manual prices: typed prices are kept after a reload and a rate refresh; a stock with no live price is priced by hand', async ({
   page,
 }) => {

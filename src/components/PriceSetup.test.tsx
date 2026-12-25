@@ -1,31 +1,42 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { emptyData } from '../data/schema';
 import { AppStateProvider } from '../state/AppState';
-import { renderApp, sample, savedData } from '../test-utils';
+import { renderApp, sample, savedData, saveFromOtherCopy } from '../test-utils';
 import type { AppData } from '../types';
 
 const PRICES: Record<string, number> = { VOO: 575.3, BND: 72.9 };
 /** What Finnhub was asked, as "ticker key". */
 let asked: string[];
+/** Finnhub answers once this is done. */
+let answers: Promise<void>;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 /** A hosted copy: no local price service; Finnhub takes only the key "good"; the exchange rate comes in. */
 function hosted() {
   asked = [];
+  answers = Promise.resolve();
   vi.stubGlobal('fetch', async (url: string) => {
     if (url.includes('finnhub.io')) {
       const q = new URL(url).searchParams;
       asked.push(`${q.get('symbol')} ${q.get('token')}`);
+      await answers;
       if (q.get('token') !== 'good') return json({ error: 'Invalid API key.' }, 401);
       return json({ c: PRICES[q.get('symbol')!] ?? 0 });
     }
     if (url.includes('frankfurter')) return json({ base: 'USD', rates: { ILS: 3.65 } });
     return new Response('<html></html>', { status: 404, headers: { 'content-type': 'text/html' } });
   });
+}
+
+/** Finnhub keeps its answers until the returned function is called. */
+function holdAnswers(): () => void {
+  let release!: () => void;
+  answers = new Promise((r) => (release = r));
+  return release;
 }
 
 /** Two targets, one of them owned, and no prices: what a first category typed on a phone leaves. */
@@ -103,6 +114,33 @@ describe('setting prices up on a hosted copy', () => {
     expect(savedData().prices).toMatchObject({ BND: { priceUsd: 73 }, VOO: { priceUsd: 575 } });
   });
 
+  it('keeps the prices typed by hand when the source given up on answers late', async () => {
+    const release = holdAnswers();
+    const user = await openApp('categories', firstCategory());
+    await user.type(await screen.findByLabelText('Finnhub API key'), 'good{Enter}');
+    await waitFor(() => expect(asked).toHaveLength(2));
+    await user.click(screen.getByRole('button', { name: "I'll type prices myself" }));
+    await user.type(screen.getByLabelText('Price of BND in USD'), '73{Enter}');
+    release();
+    await user.type(screen.getByLabelText('Price of VOO in USD'), '575{Enter}');
+    await user.click(screen.getByRole('link', { name: 'Invest' }));
+    expect(await screen.findByRole('button', { name: 'Refresh rate' })).toBeEnabled();
+    expect(savedData().prices).toMatchObject({ BND: { priceUsd: 73, source: 'manual' }, VOO: { priceUsd: 575, source: 'manual' } });
+  });
+
+  it('asks a source again when its answer came while another one was chosen', async () => {
+    const release = holdAnswers();
+    const user = await openApp('settings', firstCategory({ finnhubApiKey: 'good' }));
+    await waitFor(() => expect(asked).toHaveLength(2));
+    await user.click(screen.getByRole('radio', { name: /Manual/ }));
+    release();
+    await waitFor(() => expect(savedData().fx?.usdIls).toBe(3.65));
+    expect(savedData().prices).toEqual({});
+    await user.click(screen.getByRole('radio', { name: /Automatic/ }));
+    await user.click(screen.getByRole('link', { name: 'Portfolio' }));
+    await waitFor(() => expect(summary()).toHaveTextContent('₪67,195'));
+  });
+
   it('says it once on the Portfolio page, whatever the number of stocks', async () => {
     const user = await openApp('portfolio', firstCategory());
     expect(await within(summary()).findByText("Prices aren't set up here yet.")).toBeInTheDocument();
@@ -142,6 +180,45 @@ describe('setting prices up on a hosted copy', () => {
     await user.click(screen.getByRole('link', { name: 'Portfolio' }));
     await waitFor(() => expect(summary()).toHaveTextContent('₪67,195'));
     expect(screen.queryByText(/Prices aren't set up/)).not.toBeInTheDocument();
+  });
+
+  it('leaves a source chosen in another window to that window, also while its key is typed', async () => {
+    await openApp('portfolio', firstCategory());
+    expect(await within(summary()).findByText("Prices aren't set up here yet.")).toBeInTheDocument();
+    await waitFor(() => expect(savedData().fx?.usdIls).toBe(3.65));
+    const typed = (finnhubApiKey: string) => ({ ...savedData(), settings: { ...savedData().settings, finnhubApiKey } });
+    for (const key of ['g', 'go', 'goo', 'good']) {
+      saveFromOtherCopy(typed(key));
+      // Whatever this window would ask or save by itself gets its turn.
+      await act(() => new Promise((r) => setTimeout(r, 5)));
+    }
+    expect(asked).toEqual([]);
+    expect(savedData().settings.finnhubApiKey).toBe('good');
+    // What was missing for the source before says nothing about the new one.
+    expect(screen.queryByText(/Prices aren't set up here|npm start/)).not.toBeInTheDocument();
+
+    // The other window asked, and its prices come with the data.
+    const asOf = new Date().toISOString();
+    saveFromOtherCopy({
+      ...typed('good'),
+      prices: { VOO: { priceUsd: 575.3, asOf, source: 'finnhub' }, BND: { priceUsd: 72.9, asOf, source: 'finnhub' } },
+    });
+    expect(summary()).toHaveTextContent('₪67,195');
+    expect(asked).toEqual([]);
+  });
+
+  it('does not save over a key typed in another window when its own answer comes late', async () => {
+    const release = holdAnswers();
+    await openApp('portfolio', firstCategory({ finnhubApiKey: 'good', priceProvider: 'finnhub' }));
+    await waitFor(() => expect(asked).toHaveLength(2));
+    await waitFor(() => expect(savedData()).not.toBeNull());
+    const other = savedData();
+    saveFromOtherCopy({ ...other, settings: { ...other.settings, finnhubApiKey: 'good2' } });
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh prices', hidden: true })).toBeEnabled());
+    expect(savedData().settings.finnhubApiKey).toBe('good2');
+    expect(savedData().prices).toEqual({});
+    expect(asked).toEqual(['BND good', 'VOO good']);
   });
 
   it('gives a reason once for all the stocks it stopped', async () => {

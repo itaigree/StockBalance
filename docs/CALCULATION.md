@@ -253,7 +253,10 @@ other copies hear of it even when the data itself doesn't change).
 - A copy with nothing to ask (hosted, with no forwarder and no key), or whose key Finnhub refuses, says so
   once for all the stocks (`setup` in the result of `fetchPrices`) and offers a field for the key, or
   typing the prices (the Manual source). Choosing another source asks it for every stock's price as soon as
-  Settings is left; the exchange rate stays as it is.
+  Settings is left; the exchange rate stays as it is. Only the copy of the app where it was chosen asks:
+  another open copy gets the prices with the saved data, so it doesn't save older data over a key still
+  being typed. Prices from a source that is no longer the chosen one when they arrive are dropped, so they
+  don't replace prices typed meanwhile.
 - FX fallbacks: Frankfurter `https://api.frankfurter.dev/v1/latest?base=USD&symbols=ILS` →
   `rates.ILS`; then open.er-api `https://open.er-api.com/v6/latest/USD` → `rates.ILS`.
 - Any price or the FX rate can be overridden manually; manual values are kept until the next

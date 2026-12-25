@@ -19,8 +19,8 @@ export function App() {
     window.scrollTo?.(0, 0);
   }, [where]);
 
-  // Another price source was chosen (a key pasted, typing prices by hand…): ask it, but not from
-  // Settings, where the key may still be being typed. The exchange rate stays as it is.
+  // Another price source was chosen in this copy (a key pasted, typing prices by hand…): ask it, but not
+  // from Settings, where the key may still be being typed. The exchange rate stays as it is.
   const source = priceSource(data.settings);
   const askAgain = market.sourceChanged && route.page !== 'settings';
   useEffect(() => {

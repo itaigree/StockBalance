@@ -53,7 +53,7 @@ describe('SettingsPage', () => {
     const { user } = renderApp('settings');
     const input = screen.getByLabelText('Backup file to restore');
     await user.upload(input, new File(['nope'], 'bad.json', { type: 'application/json' }));
-    expect(await screen.findByText(/not valid JSON/)).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent("This file can't be restored: This is not a StockBalance backup.");
 
     await user.upload(input, new File([serializeBackup(sample())], 'good.json', { type: 'application/json' }));
     expect(await screen.findByText(/3 categories and 0 recorded purchases/)).toBeInTheDocument();

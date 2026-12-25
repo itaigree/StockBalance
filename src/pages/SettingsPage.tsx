@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AppData, PriceProviderSetting } from '../types';
+import type { PriceProviderSetting } from '../types';
 import { useApp } from '../state/AppState';
-import { readBackupFile } from '../data/backup';
 import { fetchPrices } from '../data/prices';
 import { emptyData } from '../data/schema';
 import { sampleData } from '../data/sample';
@@ -10,6 +9,7 @@ import { BuyStrategyChoice } from '../components/BuyStrategyChoice';
 import { ImportHoldings } from '../components/ImportHoldings';
 import { Modal } from '../components/Modal';
 import { NumberField, UNREADABLE } from '../components/NumberField';
+import { RestoreBackup } from '../components/RestoreBackup';
 import { fmtAgo, fmtDateTime } from '../lib/format';
 import './SettingsPage.css';
 
@@ -53,8 +53,6 @@ export function SettingsPage() {
     unreadableNow.current = { ...unreadableNow.current, [field]: !valid };
     setUnreadable(unreadableNow.current);
   };
-  const [restore, setRestore] = useState<AppData | null>(null);
-  const [restoreError, setRestoreError] = useState<string | null>(null);
   const [confirmSample, setConfirmSample] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteText, setDeleteText] = useState('');
@@ -64,7 +62,6 @@ export function SettingsPage() {
     setDeleteText('');
   };
   const [done, setDone] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   // Follow changes made elsewhere (restoring a backup, "save as default" on the Invest page).
   useEffect(() => setMinOrder(settings.minOrderUsd), [settings.minOrderUsd]);
@@ -291,37 +288,11 @@ export function SettingsPage() {
               Save or send…
             </button>
           )}
-          <button type="button" className="secondary" onClick={() => fileInput.current?.click()}>
-            Restore from backup…
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json,text/plain,.txt"
-            className="visually-hidden"
-            aria-label="Backup file to restore"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (!file) return;
-              const result = await readBackupFile(file);
-              if (result.ok) {
-                setRestoreError(null);
-                setRestore(result.data);
-              } else {
-                setRestoreError(result.error);
-              }
-            }}
-          />
+          <RestoreBackup label="Restore from backup…" onDone={setDone} />
         </div>
         {backup.error && (
           <div className="banner error" role="alert">
             {backup.error}
-          </div>
-        )}
-        {restoreError && (
-          <div className="banner error" role="alert">
-            This file can't be restored: {restoreError}
           </div>
         )}
       </section>
@@ -332,7 +303,7 @@ export function SettingsPage() {
           Load your current shares from a Yahoo Finance portfolio export (Portfolio → Export). Before anything
           changes, you choose for each portfolio which category it goes into, or a new one.
         </p>
-        <ImportHoldings onDone={setDone} />
+        <ImportHoldings onDone={setDone} onRestored={setDone} />
       </section>
 
       <section className="card danger-zone" aria-labelledby="danger-title">
@@ -346,36 +317,6 @@ export function SettingsPage() {
           </button>
         </div>
       </section>
-
-      {restore && (
-        <Modal
-          title="Restore this backup?"
-          onClose={() => setRestore(null)}
-          footer={
-            <>
-              <button type="button" className="secondary" onClick={() => setRestore(null)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  actions.startOver(restore);
-                  setRestore(null);
-                  setDone('Backup restored.');
-                }}
-              >
-                Replace my data
-              </button>
-            </>
-          }
-        >
-          <p>
-            The file has {restore.categories.length} categor{restore.categories.length === 1 ? 'y' : 'ies'} and{' '}
-            {restore.transactions.length} recorded purchase{restore.transactions.length === 1 ? '' : 's'}.
-          </p>
-          <p>It will replace everything currently in the app.</p>
-        </Modal>
-      )}
 
       {confirmSample && (
         <Modal

@@ -14,7 +14,7 @@ describe('backup', () => {
   });
 
   it('explains bad files', async () => {
-    expect(await readBackupFile(new File(['hello'], 'b.json'))).toEqual({ ok: false, error: 'The file is not valid JSON.' });
+    expect(await readBackupFile(new File(['hello'], 'b.json'))).toEqual({ ok: false, error: 'This is not a StockBalance backup.' });
     expect(await readBackupFile(new File(['{"a":1}'], 'b.json'))).toMatchObject({ ok: false });
   });
 

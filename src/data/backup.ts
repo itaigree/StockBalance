@@ -34,11 +34,16 @@ export async function readBackupFile(file: File): Promise<ParseResult> {
   } catch {
     return { ok: false, error: "The file couldn't be read." };
   }
+  return parseBackup(text);
+}
+
+/** Read and validate the text of a backup file. */
+export function parseBackup(text: string): ParseResult {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'The file is not valid JSON.' };
+    return { ok: false, error: 'This is not a StockBalance backup.' };
   }
   return parseAppData(json);
 }

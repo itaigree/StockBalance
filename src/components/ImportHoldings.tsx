@@ -1,11 +1,25 @@
 import { useRef, useState } from 'react';
+import type { AppData } from '../types';
+import { parseBackup } from '../data/backup';
 import { applyImport, defaultTarget, parseYahooPortfolioCsv, type ImportedPortfolio, type ImportTarget } from '../data/importCsv';
 import { useApp } from '../state/AppState';
 import { fmtShares } from '../lib/format';
 import { Modal } from './Modal';
+import { RestoreDialog } from './RestoreBackup';
 
-/** Button that imports holdings from a Yahoo Finance portfolio CSV, with a preview before anything changes. */
-export function ImportHoldings({ className = 'secondary', onDone }: { className?: string; onDone?: (message: string) => void }) {
+/**
+ * Button that imports holdings from a Yahoo Finance portfolio CSV, with a preview before anything changes.
+ * Given the app's own backup file, it offers to restore that instead.
+ */
+export function ImportHoldings({
+  className = 'secondary',
+  onDone,
+  onRestored,
+}: {
+  className?: string;
+  onDone?: (message: string) => void;
+  onRestored: (message: string) => void;
+}) {
   const { data, actions } = useApp();
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<{
@@ -14,6 +28,7 @@ export function ImportHoldings({ className = 'secondary', onDone }: { className?
   } | null>(null);
   const [targets, setTargets] = useState<ImportTarget[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [backup, setBackup] = useState<AppData | null>(null);
 
   const setTarget = (i: number, t: ImportTarget) => setTargets((ts) => ts.map((x, j) => (j === i ? t : x)));
   const nameError = (t: ImportTarget): string | null => {
@@ -35,14 +50,22 @@ export function ImportHoldings({ className = 'secondary', onDone }: { className?
       <input
         ref={input}
         type="file"
-        accept=".csv,text/csv"
+        accept=".csv,text/csv,.json,application/json,.txt,text/plain"
         className="visually-hidden"
+        tabIndex={-1}
         aria-label="Yahoo Finance CSV file to import"
         onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
           if (!file) return;
-          const result = parseYahooPortfolioCsv(await file.text());
+          const text = await file.text();
+          if (/^\s*\{/.test(text)) {
+            const own = parseBackup(text);
+            setError(own.ok ? null : own.error);
+            if (own.ok) setBackup(own.data);
+            return;
+          }
+          const result = parseYahooPortfolioCsv(text);
           if (result.ok) {
             setError(null);
             setPreview(result);
@@ -51,9 +74,18 @@ export function ImportHoldings({ className = 'secondary', onDone }: { className?
         }}
       />
       {error && (
-        <div className="banner error" role="alert" style={{ marginTop: '0.75rem' }}>
+        <div className="banner error" role="alert">
           {error}
         </div>
+      )}
+
+      {backup && (
+        <RestoreDialog
+          backup={backup}
+          intro="This is a StockBalance backup, not a Yahoo Finance file."
+          onClose={() => setBackup(null)}
+          onDone={onRestored}
+        />
       )}
 
       {preview && (

@@ -12,6 +12,7 @@ import { MarketBar } from '../components/MarketBar';
 import { PositionsTable } from '../components/PositionsTable';
 import { PriceEditModal } from '../components/PriceEditModal';
 import { PriceSetup } from '../components/PriceSetup';
+import { RestoreBackup } from '../components/RestoreBackup';
 import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
 import './PortfolioPage.css';
 
@@ -99,9 +100,16 @@ export function PortfolioPage() {
 
 function Welcome() {
   const { data, actions } = useApp();
+  // Only seen when the backup had nothing in it: with categories, the portfolio takes this screen's place.
+  const [restored, setRestored] = useState<string | null>(null);
   return (
     <section className="card empty">
       <h1>Welcome to StockBalance</h1>
+      {restored && (
+        <div className="banner info" role="status">
+          {restored} There was nothing in it.
+        </div>
+      )}
       <p>
         Split your stocks into categories — for example pension, the kids' savings and investments — and set how much of
         each stock every category should hold.
@@ -114,7 +122,8 @@ function Welcome() {
         <button type="button" onClick={() => navigateTo('categories')}>
           Set up categories
         </button>
-        <ImportHoldings className="secondary" onDone={() => navigateTo('categories')} />
+        <RestoreBackup label="Restore from a backup file…" onDone={setRestored} />
+        <ImportHoldings className="secondary" onDone={() => navigateTo('categories')} onRestored={setRestored} />
         <button
           type="button"
           className="secondary"

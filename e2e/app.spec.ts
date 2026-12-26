@@ -126,6 +126,31 @@ test('works on a phone-sized screen', async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('phone: the broker view shows every value and the total whole while a price is missing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/chart/VOO?**', (route) =>
+    route.fulfill({ status: 404, json: { chart: { result: null, error: { code: 'Not Found', description: 'No data found' } } } }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load sample data' }).click();
+  await expect(page.getByRole('region', { name: 'Market data' })).toContainText('3.6512');
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('stockbalance:data')!);
+    delete data.prices.VOO;
+    localStorage.setItem('stockbalance:data', JSON.stringify(data));
+  });
+  await page.reload();
+  await page.getByText('Broker view').click();
+  const table = page.locator('.broker-view .table-wrap');
+  const total = table.locator('tfoot').getByText('at least $22,175.10');
+  await expect(total).toBeVisible();
+  const card = (await table.boundingBox())!;
+  for (const cell of [total, table.getByRole('cell', { name: '$9,915.00' })]) {
+    const box = (await cell.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+  }
+});
+
 test('groups on a phone: move stocks into a group and split it by shares of the group', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');

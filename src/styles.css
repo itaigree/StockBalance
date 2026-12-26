@@ -218,6 +218,11 @@ main {
   align-items: center;
   gap: 0.5rem;
 }
+/* A message about the buttons it is among: on its own line. */
+.row > .banner {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+}
 .spacer {
   flex: 1;
 }
@@ -264,6 +269,29 @@ main {
   font-size: 1.6rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+/* Under a total some stocks are missing from. */
+.unpriced-note {
+  margin: 0.75rem 0 0;
+}
+.price-setup {
+  margin-top: 0.75rem;
+}
+.price-setup.card {
+  margin-top: 0;
+}
+.price-setup p {
+  margin: 0 0 0.5rem;
+}
+.price-setup form {
+  margin: 0.75rem 0;
+}
+.price-setup [aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.price-setup > :last-child,
+.price-setup > p[role='status']:empty {
+  margin-bottom: 0;
 }
 .dot {
   display: inline-block;
@@ -453,6 +481,11 @@ button.small {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* Text that only takes the focus so that Tab and a screen reader go on from there: nothing to press. */
+main h1:focus,
+p[role='status']:focus {
+  outline: none;
+}
 
 input[type='text'],
 input[type='password'],
@@ -518,6 +551,10 @@ label {
 }
 .number-field.narrow input[type='text'] {
   width: 5.5rem;
+}
+/* Wide enough for "e.g. 3.70". */
+.rate-form .number-field.narrow input[type='text'] {
+  width: 6.8rem;
 }
 .number-field.invalid {
   border-color: var(--bad);
@@ -587,8 +624,17 @@ label {
   padding: 0.6rem 0.9rem;
   margin-bottom: 1rem;
 }
+.fold > .market-bar {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
 .market-bar .market-item {
   min-width: 0;
+}
+/* Nothing to say: it would still take a gap, and push the button beside it to the right. */
+.market-bar .market-item:empty {
+  display: none;
 }
 .market-bar > button {
   margin-left: auto;
@@ -601,6 +647,35 @@ label {
   margin: 0.25rem 0 0;
   padding-left: 1.2rem;
   font-size: 0.93rem;
+}
+
+/* ---------- Folded section ---------- */
+
+/* A card that folds to one line: its title, a short summary of what is inside, and a chevron. */
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 44px;
+  margin: -1rem;
+  padding: 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.fold[open] > summary {
+  margin-bottom: 0;
+}
+.fold-summary {
+  flex: 1;
+  font-size: 0.93rem;
+  color: var(--muted);
 }
 
 /* ---------- Modal ---------- */
@@ -623,6 +698,8 @@ label {
   border: 1px solid var(--border);
   width: 100%;
   max-width: 560px;
+  /* Also when what opened it is in a centered card. */
+  text-align: start;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
   outline: none;
 }
@@ -656,7 +733,7 @@ label {
   text-align: center;
   padding: 2.5rem 1rem;
 }
-.empty p {
+.empty > p {
   color: var(--muted);
   max-width: 34rem;
   margin: 0 auto 1rem;
@@ -905,6 +982,14 @@ label {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
+}
+/* Its two links are apart enough for their grown tap areas not to meet. */
+.backup-reminder .row {
+  gap: 0.5rem 1.6rem;
+}
+/* Order Blue is too close to the amber wash in dark: a step towards the text colour. */
+.backup-reminder .link-button {
+  color: color-mix(in srgb, var(--accent) 80%, var(--text));
 }
 .choices {
   border: none;

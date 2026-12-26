@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { focusPageTitle } from '../lib/focus';
 
 /** Chrome's way to hear Android's Back button (and Escape) while something is open; missing in other browsers. */
 interface CloseWatcher extends EventTarget {
@@ -84,7 +85,9 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
     return () => {
       document.removeEventListener('keydown', onKey);
       watcher?.destroy();
-      previous?.focus?.();
+      if (previous?.isConnected) previous.focus();
+      // (another dialog may have opened in its place and taken the focus)
+      else if (document.activeElement === document.body) focusPageTitle();
     };
   }, [previous]);
 

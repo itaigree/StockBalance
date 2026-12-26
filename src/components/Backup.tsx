@@ -99,10 +99,10 @@ export function BackupReminder() {
     <div className="banner warn backup-reminder" role="status">
       <span>{text}</span>
       <span className="row">
-        <button type="button" className="small" onClick={() => void backup.backUp()}>
+        <button type="button" className="link-button" onClick={() => void backup.backUp()}>
           Back up now
         </button>
-        <button type="button" className="secondary small" onClick={backup.snooze}>
+        <button type="button" className="link-button" onClick={backup.snooze}>
           Later
         </button>
       </span>

@@ -11,13 +11,27 @@ export interface FetchPricesResult {
    * ('notUsd'), as opposed to a source that couldn't be reached or asked.
    */
   unknown: Record<string, UnknownTicker>;
+  setup: PriceSetup;
 }
 
 export type UnknownTicker = 'missing' | 'notUsd';
 
+/**
+ * What the user has to set up before prices can come at all: 'missing' = there is nothing to ask here (a
+ * hosted copy with no price forwarder and no Finnhub key), 'rejected' = Finnhub refused the key.
+ */
+export type PriceSetup = 'missing' | 'rejected' | null;
+
+/** The settings that say where prices come from, as one text to compare. */
+export function priceSource(s: Settings): string {
+  return JSON.stringify([s.priceProvider, s.finnhubApiKey.trim(), s.yahooProxyUrl.trim()]);
+}
+
 const CONCURRENCY = 4;
 const YAHOO_UNAVAILABLE =
   "Couldn't reach Yahoo (Yahoo prices need the app running on your computer with npm start, or a price forwarder set in Settings).";
+const KEY_REJECTED = 'Finnhub rejected the API key.';
+const NOT_ON_PLAN = "Finnhub doesn't give this stock's price on your plan.";
 const FORWARDER_UNAVAILABLE = "Couldn't reach your price forwarder; check its address in Settings.";
 
 /** A price, or why there is none: `unknown` when the source says so, `temporary` when it may work later. */
@@ -50,12 +64,12 @@ export async function fetchPrices(
   const quotes: Record<string, PriceQuote> = {};
   const failures: Record<string, string> = {};
   const unknown: Record<string, UnknownTicker> = {};
-  if (list.length === 0) return { quotes, failures, unknown };
+  if (list.length === 0) return { quotes, failures, unknown, setup: null };
 
   const provider = settings.priceProvider;
   if (provider === 'manual') {
     for (const t of list) failures[t] = 'Prices are set to manual in Settings.';
-    return { quotes, failures, unknown };
+    return { quotes, failures, unknown, setup: null };
   }
 
   const key = settings.finnhubApiKey.trim();
@@ -95,14 +109,22 @@ export async function fetchPrices(
     }
   }
 
+  const noYahoo = (t: string) => (reasons[t] ?? []).includes(YAHOO_UNAVAILABLE);
   for (const t of missing) {
-    let why = (reasons[t] ?? []).join(' ');
-    if (provider === 'auto' && !key && why.includes(YAHOO_UNAVAILABLE)) {
-      why += ' Add a free Finnhub API key in Settings, or enter the price yourself.';
+    // With a key, Yahoo not being there is as expected: only what Finnhub said matters.
+    const said = (reasons[t] ?? []).filter((r, _, all) => r !== YAHOO_UNAVAILABLE || all.length === 1);
+    if (provider === 'auto' && noYahoo(t)) {
+      if (!key) said.push('Add a free Finnhub API key in Settings, or enter the price yourself.');
+      else if (said.includes(NOT_ON_PLAN) || unknown[t]) said.push('Stocks outside the US need a price forwarder (see Settings).');
     }
-    failures[t] = why || 'Unknown error.';
+    failures[t] = said.join(' ') || 'Unknown error.';
   }
-  return { quotes, failures, unknown };
+  const setup: PriceSetup = missing.some((t) => reasons[t]?.includes(KEY_REJECTED))
+    ? 'rejected'
+    : missing.length > 0 && (provider === 'yahoo' || !key) && missing.every((t) => provider === 'finnhub' || noYahoo(t))
+      ? 'missing'
+      : null;
+  return { quotes, failures, unknown, setup };
 }
 
 /**
@@ -169,7 +191,7 @@ async function yahooPrices(tickers: string[], proxyUrl: string, fetchImpl: Fetch
 async function finnhubPrices(tickers: string[], key: string, fetchImpl: FetchFn, timeoutMs: number): Promise<One[]> {
   let keyRejected = false;
   return mapLimit(tickers, CONCURRENCY, async (t): Promise<One> => {
-    if (keyRejected) return { error: 'Finnhub rejected the API key.' };
+    if (keyRejected) return { error: KEY_REJECTED };
     const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(t)}&token=${encodeURIComponent(key)}`;
     const r = await getJson(fetchImpl, url, timeoutMs);
     // 401 means the key is wrong, so the other tickers would fail too; 403 is Finnhub refusing one
@@ -178,9 +200,9 @@ async function finnhubPrices(tickers: string[], key: string, fetchImpl: FetchFn,
     const status = r.status;
     if (status === 401) {
       keyRejected = true;
-      return { error: 'Finnhub rejected the API key.' };
+      return { error: KEY_REJECTED };
     }
-    if (status === 403) return { error: "Finnhub doesn't give this stock's price on your plan." };
+    if (status === 403) return { error: NOT_ON_PLAN };
     if (status === 429) return { error: 'Finnhub rate limit reached; try again in a minute.', temporary: true };
     if (!r.ok) return { error: "Couldn't reach Finnhub." };
     const apiError = pick(r.json, 'error');

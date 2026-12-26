@@ -2,6 +2,10 @@
   margin: 0.1rem 0;
 }
 
+.summary-note {
+  margin: 0.75rem 0 0;
+}
+
 .category-share {
   margin-top: 1rem;
 }
@@ -31,9 +35,24 @@
   gap: 0.25rem 1.25rem;
 }
 
+/* Whether the category is on target: under its name and totals, on its own line. */
+.on-target {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .positions .bar-col {
   width: 18%;
   min-width: 90px;
+}
+
+/* The narrowest phones: all five columns fit, so "3.3 under" isn't cut. */
+@media (max-width: 345px) {
+  .positions th,
+  .positions td {
+    padding-inline: 0.2rem;
+    font-size: 0.93rem;
+  }
 }
 
 .price-button {

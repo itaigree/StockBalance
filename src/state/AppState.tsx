@@ -6,7 +6,7 @@ import { loadData, saveData, STORAGE_KEY } from '../data/storage';
 /** Written when a copy of the app starts over with other data (restore, sample, delete all). */
 const STARTED_OVER_KEY = 'stockbalance:started-over';
 import { parseAppData } from '../data/schema';
-import { fetchPrices } from '../data/prices';
+import { fetchPrices, priceSource, type PriceSetup } from '../data/prices';
 import { fetchUsdIls } from '../data/fx';
 
 type Action =
@@ -77,6 +77,10 @@ export interface MarketStatus {
   lastRun: string | null;
   /** Per-ticker reasons from the last refresh. */
   priceFailures: Record<string, string>;
+  /** What has to be set up before prices can come, as the last refresh found. */
+  priceSetup: PriceSetup;
+  /** Another price source was chosen in this copy of the app, and it hasn't been asked yet. */
+  sourceChanged: boolean;
   fxError: string | null;
 }
 
@@ -124,6 +128,11 @@ export function allTickers(categories: Category[]): string[] {
   return [...set].sort();
 }
 
+/** Held and target stocks that have no price. */
+export function missingPrices(data: AppData): string[] {
+  return allTickers(data.categories).filter((t) => !(data.prices[t]?.priceUsd > 0));
+}
+
 /** ticker → USD price, only for valid (finite, positive) prices. */
 export function priceMap(prices: Record<string, PriceQuote>): Record<string, number> {
   const out: Record<string, number> = {};
@@ -131,12 +140,30 @@ export function priceMap(prices: Record<string, PriceQuote>): Record<string, num
   return out;
 }
 
+/** `source`: the price source asked last; one chosen in another copy counts as asked, since that copy asks it. */
+type LastMarket = Omit<MarketStatus, 'sourceChanged'> & { source: string | null };
+
+/** The status once `source` is the one asked: what went wrong with another source says nothing about it. */
+function asking(m: LastMarket, source: string): LastMarket {
+  return m.source === source ? m : { ...m, source, priceSetup: null, priceFailures: {} };
+}
+
 export function AppStateProvider({ children, initialData }: { children: ReactNode; initialData?: AppData }) {
   const [initial] = useState(() => (initialData ? { data: initialData } : loadData()));
   const [data, dispatch] = useReducer(reducer, initial.data);
   const [loadError, setLoadError] = useState<string | null>(initial.error ?? null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [market, setMarket] = useState<MarketStatus>({ loading: false, lastRun: null, priceFailures: {}, fxError: null });
+  const [lastMarket, setMarket] = useState<LastMarket>({
+    loading: false,
+    lastRun: null,
+    priceFailures: {},
+    priceSetup: null,
+    source: null,
+    fxError: null,
+  });
+
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
   // Persist every change (except data that just came from storage, which is already saved).
   const fromStorage = useRef<AppData | null>(null);
@@ -174,14 +201,17 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
       fromStorage.current = parsed.data;
       // What is saved can be read now (e.g. a backup restored in the other copy).
       setLoadError(null);
+      // A price source chosen there (maybe a key still being typed) is that copy's to ask, and the prices
+      // come from it with the data. Asking here too would save older data over what is being typed.
+      const source = priceSource(parsed.data.settings);
+      if (source !== priceSource(dataRef.current.settings)) setMarket((m) => (m.source === null ? m : asking(m, source)));
+      // Known at once, for an answer that arrives before this is drawn.
+      dataRef.current = parsed.data;
       dispatch({ type: 'replace', data: parsed.data });
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
-
-  const dataRef = useRef(data);
-  dataRef.current = data;
 
   /** Tickers already requested this session, so failing ones aren't retried on every change. */
   const requested = useRef(new Set<string>());
@@ -195,26 +225,37 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
     const current = dataRef.current;
     // With manual prices only the exchange rate is fetched.
     const list = current.settings.priceProvider === 'manual' ? [] : (tickers ?? allTickers(current.categories));
+    const source = priceSource(current.settings);
     for (const t of list) requested.current.add(t);
     inFlight.current++;
-    setMarket((m) => ({ ...m, loading: true }));
+    setMarket((m) => ({ ...asking(m, source), loading: true }));
     const [priceResult, fxResult] = await Promise.all([
       fetchPrices(list, current.settings),
       // Pricing some tickers (stocks just added) leaves the exchange rate alone, e.g. one typed by hand.
       tickers ? Promise.resolve(null) : fetchUsdIls(current.settings),
     ]);
     inFlight.current--;
-    if (Object.keys(priceResult.quotes).length > 0) dispatch({ type: 'setPrices', quotes: priceResult.quotes });
+    // Another source was chosen meanwhile (e.g. typing the prices): this one's late answer no longer
+    // counts, or it would replace what was typed.
+    const late = source !== priceSource(dataRef.current.settings);
+    if (!late && Object.keys(priceResult.quotes).length > 0) dispatch({ type: 'setPrices', quotes: priceResult.quotes });
     if (fxResult && 'quote' in fxResult) dispatch({ type: 'setFx', fx: fxResult.quote });
     setMarket((m) => {
+      const loading = inFlight.current > 0;
+      const fxError = fxResult === null ? m.fxError : 'error' in fxResult ? fxResult.error : null;
+      // Going back to a source whose answer didn't count asks it again.
+      if (late) return { ...m, source: m.source === source ? '' : m.source, loading, fxError };
+      const manual = current.settings.priceProvider === 'manual';
       // A refresh of some tickers only replaces what is known about those tickers.
-      const failures = tickers ? { ...m.priceFailures } : {};
+      const failures = tickers && !manual ? { ...m.priceFailures } : {};
       for (const t of list) delete failures[t];
       return {
-        loading: inFlight.current > 0,
+        ...m,
+        loading,
         lastRun: new Date().toISOString(),
         priceFailures: { ...failures, ...priceResult.failures },
-        fxError: fxResult === null ? m.fxError : 'error' in fxResult ? fxResult.error : null,
+        priceSetup: list.length > 0 || manual ? priceResult.setup : m.priceSetup,
+        fxError,
       };
     });
   }, []);
@@ -245,6 +286,7 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
         // Restoring a backup or starting anew is what the "couldn't be read" message asks for; other
         // copies are told once the new data is saved.
         setLoadError(null);
+        setMarket((m) => ({ ...m, source: null, priceSetup: null }));
         startedOver.current = d;
         dispatch({ type: 'replace', data: d });
         setGeneration((g) => g + 1);
@@ -264,6 +306,13 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
     }),
     [refreshMarket],
   );
+
+  const market = useMemo<MarketStatus>(() => {
+    const now = priceSource(data.settings);
+    const sourceChanged = lastMarket.source !== null && lastMarket.source !== now;
+    const { source: _, ...m } = sourceChanged ? asking(lastMarket, now) : lastMarket;
+    return { ...m, sourceChanged };
+  }, [lastMarket, data.settings]);
 
   const value = useMemo(
     () => ({ data, actions, market, loadError, saveError }),

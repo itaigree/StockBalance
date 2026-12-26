@@ -5,7 +5,7 @@ import { applyTransaction, revertTransaction, transactionFromPlan } from './ledg
 import { planPurchase, roundWeights } from './plan';
 import { splitContribution } from './split';
 import type { PlanInput, PlanOptions } from './types';
-import { valueCategory } from './valuation';
+import { unpricedHoldings, valueCategory } from './valuation';
 import { waterfill } from './waterfill';
 
 function cat(
@@ -156,6 +156,14 @@ describe('valueCategory', () => {
     expect(v.missingPrices).toEqual(['BND']);
     expect(v.positions[0].weightPercent).toBe(0);
     expect(v.positions[1].weightPercent).toBeNull();
+  });
+
+  it('lists the owned stocks a total cannot count, but not a target nobody owns yet', () => {
+    const a = cat('a', { VOO: 50, BND: 50 }, { VOO: 2 });
+    const b = cat('b', { VOO: 100 }, { VOO: 0.5, GLD: 3 });
+    const at = (prices: Record<string, number>) => unpricedHoldings([a, b].map((c) => valueCategory(c, prices)));
+    expect(at({ GLD: 300 })).toEqual([{ ticker: 'VOO', shares: 2.5 }]);
+    expect(at({ VOO: 500, GLD: 300 })).toEqual([]);
   });
 
   it('scales targets that do not add up to 100', () => {

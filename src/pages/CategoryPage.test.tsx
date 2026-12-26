@@ -14,7 +14,7 @@ describe('CategoryPage', () => {
     const rows = within(legend).getAllByRole('row');
     expect(rows.map((r) => r.querySelector('td')?.textContent)).toEqual([undefined, 'VOO', 'VXUS', 'BND']);
     expect(within(rows[1]).getByText('60.0%')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Difference' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'vs target' })).toBeInTheDocument();
     expect(screen.getByText('No purchases recorded for Pension yet.')).toBeInTheDocument();
   });
 
@@ -39,6 +39,17 @@ describe('CategoryPage', () => {
     await user.type(field, '560');
     await user.click(screen.getByRole('button', { name: 'Save price' }));
     await waitFor(() => expect(savedData().prices.VOO).toMatchObject({ priceUsd: 560, source: 'manual' }));
+  });
+
+  it('says its total is only part of the value while a stock has no price', () => {
+    const data = sample();
+    delete data.prices.VOO;
+    renderApp('category/sample-kids', data);
+    const summary = screen.getByRole('region', { name: 'Summary' });
+    // 5 BND × $73 = $365, and ₪250 cash.
+    expect(summary).toHaveTextContent('At least ₪1,601');
+    expect(summary).toHaveTextContent('VOO has no price, so 3.5 shares are not counted.');
+    expect(within(summary).getByRole('button', { name: 'Enter price of VOO' })).toBeInTheDocument();
   });
 
   it('folds the smallest stocks into "Other" when there are more than six', () => {

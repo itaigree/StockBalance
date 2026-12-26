@@ -7,7 +7,15 @@ import { NumberField } from './NumberField';
 const SOURCE_LABEL = { yahoo: 'Yahoo Finance', finnhub: 'Finnhub', manual: 'entered manually' };
 
 /** Dialog to type a stock's USD price by hand. */
-export function PriceEditModal({ ticker, onClose }: { ticker: string; onClose: () => void }) {
+export function PriceEditModal({
+  ticker,
+  onClose,
+  onSaved = onClose,
+}: {
+  ticker: string;
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
   const { data, actions } = useApp();
   const quote = data.prices[ticker];
   const [price, setPrice] = useState<number | null>(quote?.priceUsd ?? null);
@@ -16,7 +24,7 @@ export function PriceEditModal({ ticker, onClose }: { ticker: string; onClose: (
   const save = () => {
     if (!valid) return;
     actions.setManualPrice(ticker, price);
-    onClose();
+    onSaved();
   };
 
   return (
@@ -50,7 +58,11 @@ export function PriceEditModal({ ticker, onClose }: { ticker: string; onClose: (
         <label className="field">
           Price per share (USD)
           <NumberField value={price} onChange={setPrice} prefix="$" aria-label={`Price of ${ticker} in USD`} autoFocus />
-          <span className="hint">The next price refresh will replace this with the live price.</span>
+          <span className="hint">
+            {data.settings.priceProvider === 'manual'
+              ? 'It stays until you change it.'
+              : 'The next price refresh will replace this with the live price.'}
+          </span>
         </label>
       </form>
     </Modal>

@@ -1,69 +1,54 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Category } from '../types';
-import { valueCategory, type CategoryValuation } from '../engine';
+import { unpricedHoldings, valueCategory, type CategoryValuation } from '../engine';
 import { sampleData } from '../data/sample';
-import { allTickers, priceMap, useApp } from '../state/AppState';
+import { allTickers, missingPrices, priceMap, useApp } from '../state/AppState';
 import { categoryHref, navigateTo } from '../lib/router';
-import { fmtIls, fmtPercent, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
+import { focusPageTitle } from '../lib/focus';
+import { fmtAgo, fmtIls, fmtPercent, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
+import { useClock } from '../lib/useClock';
 import { AllPurchases } from '../components/AllPurchases';
 import { BackupReminder } from '../components/Backup';
 import { ImportHoldings } from '../components/ImportHoldings';
-import { MarketBar } from '../components/MarketBar';
+import { MarketFold } from '../components/MarketBar';
+import { OnTarget } from '../components/OnTarget';
 import { PositionsTable } from '../components/PositionsTable';
 import { PriceEditModal } from '../components/PriceEditModal';
+import { PriceSetup } from '../components/PriceSetup';
+import { RateForm } from '../components/RateForm';
+import { RestoreBackup } from '../components/RestoreBackup';
+import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
 import './PortfolioPage.css';
 
 export function PortfolioPage() {
   const { data } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
+  const pricesFold = useRef<HTMLDetailsElement>(null);
   const prices = useMemo(() => priceMap(data.prices), [data.prices]);
   const valuations = useMemo(() => data.categories.map((c) => valueCategory(c, prices)), [data.categories, prices]);
 
   // A fresh start; with past purchases (all categories deleted), the page still lists them.
   if (data.categories.length === 0 && data.transactions.length === 0) return <Welcome />;
 
-  const rate = data.fx?.usdIls ?? null;
-  const investedUsd = valuations.reduce((s, v) => s + v.investedUsd, 0);
-  const cashIls = data.categories.reduce((s, c) => s + c.cashIls, 0);
+  const showPrices = () => {
+    const fold = pricesFold.current;
+    if (!fold) return;
+    fold.open = true;
+    fold.scrollIntoView?.({ block: 'center' });
+    fold.querySelector('summary')?.focus({ preventScroll: true });
+  };
 
   return (
     <>
       <div className="page-header">
-        <div>
-          <h1>Portfolio</h1>
-          <p className="muted">What you own, by category, compared with your targets.</p>
-        </div>
+        <h1>Portfolio</h1>
         <button type="button" onClick={() => navigateTo('invest')}>
           Invest money
         </button>
       </div>
 
-      <MarketBar />
+      <Summary valuations={valuations} onEditPrice={setEditing} onShowPrices={showPrices} />
       <BackupReminder />
-
-      <section className="card summary" aria-label="Summary">
-        <div className="grid">
-          <div>
-            <div className="muted small-text">Total value</div>
-            <div className="big-number">{rate ? fmtIls(investedUsd * rate + cashIls, true) : fmtUsd(investedUsd, true)}</div>
-            <div className="muted small-text">
-              {rate ? `${fmtUsd(investedUsd, true)} in stocks` : 'Set the USD/ILS rate to see shekel values'}
-              {!isZeroMoney(cashIls) && ` + ${fmtIls(cashIls, true)} cash`}
-            </div>
-          </div>
-          <div>
-            <div className="muted small-text">In stocks</div>
-            <div className="big-number">{fmtUsd(investedUsd, true)}</div>
-            {rate && <div className="muted small-text">{fmtIls(investedUsd * rate, true)}</div>}
-          </div>
-          <div>
-            <div className="muted small-text">Not invested yet</div>
-            <div className={`big-number${cashIls < 0 && !isZeroMoney(cashIls) ? ' bad-text' : ''}`}>{fmtIls(cashIls, true)}</div>
-            <div className="muted small-text">Cash kept for each category</div>
-          </div>
-        </div>
-        {investedUsd > 0 && <CategoryShareBar categories={data.categories} valuations={valuations} total={investedUsd} />}
-      </section>
 
       {data.categories.length === 0 && (
         <section className="card empty">
@@ -75,8 +60,10 @@ export function PortfolioPage() {
       )}
 
       {data.categories.map((c, i) => (
-        <CategoryCard key={c.id} category={c} valuation={valuations[i]} rate={rate} onEditPrice={setEditing} />
+        <CategoryCard key={c.id} category={c} valuation={valuations[i]} rate={data.fx?.usdIls ?? null} onEditPrice={setEditing} />
       ))}
+
+      <MarketFold ref={pricesFold} />
 
       <BrokerView categories={data.categories} prices={prices} onEditPrice={setEditing} />
 
@@ -87,11 +74,111 @@ export function PortfolioPage() {
   );
 }
 
+/** The one figure the page opens with, what it is made of, and what it still needs. */
+function Summary({
+  valuations,
+  onEditPrice,
+  onShowPrices,
+}: {
+  valuations: CategoryValuation[];
+  onEditPrice: (ticker: string) => void;
+  onShowPrices: () => void;
+}) {
+  const { data, market } = useApp();
+  const rate = data.fx?.usdIls ?? null;
+  const investedUsd = valuations.reduce((s, v) => s + v.investedUsd, 0);
+  const cashIls = data.categories.reduce((s, c) => s + c.cashIls, 0);
+  const hasCash = !isZeroMoney(cashIls);
+  const unpriced = unpricedHoldings(valuations);
+  const all = counted(investedUsd, unpriced);
+  /** While a price is missing, what prices need is said here; otherwise in the Prices section. */
+  const setupHere = missingPrices(data).length > 0;
+  // Dollars and shekels can't be one figure without a rate.
+  const total = rate
+    ? fmtIls(investedUsd * rate + cashIls, true)
+    : `${fmtUsd(investedUsd, true)}${hasCash ? ` ${cashIls < 0 ? '−' : '+'} ${fmtIls(Math.abs(cashIls), true)}` : ''}`;
+
+  return (
+    <section className="card summary" aria-label="Summary">
+      <div className="muted small-text">Total value</div>
+      <div className="big-number">{countedTotal(all, total)}</div>
+      <div className="category-totals">
+        <span>
+          <span className="muted">In stocks</span> <strong>{countedTotal(all, fmtUsd(investedUsd, true), true)}</strong>
+        </span>
+        <span>
+          <span className="muted">Not invested yet</span>{' '}
+          <strong className={hasCash && cashIls < 0 ? 'bad-text' : undefined}>{fmtIls(cashIls, true)}</strong>
+        </span>
+      </div>
+      {!rate && (
+        <div className="summary-note">
+          {market.loading ? (
+            'Getting the exchange rate…'
+          ) : (
+            <>
+              Enter the USD/ILS rate to see one total in shekels: <RateForm buttonClass="secondary small" onDone={focusPageTitle} />
+            </>
+          )}
+        </div>
+      )}
+      <UnpricedNote unpriced={unpriced} counted={all} onEditPrice={market.priceSetup ? undefined : onEditPrice} />
+      <PriceSetup when={setupHere} />
+      <NotUpdated priceReasonSaid={setupHere && market.priceSetup !== null} onShowPrices={onShowPrices} />
+      {investedUsd > 0 && all === 'all' && <CategoryShareBar categories={data.categories} valuations={valuations} total={investedUsd} />}
+    </section>
+  );
+}
+
+/** Says when the total rests on an old price or rate because updating it failed. What was typed by hand is as meant. */
+function NotUpdated({
+  priceReasonSaid,
+  onShowPrices,
+}: {
+  /** Why the prices are old is said just above, so there is nothing more to see. */
+  priceReasonSaid: boolean;
+  onShowPrices: () => void;
+}) {
+  const { data, market } = useApp();
+  useClock();
+  const old = (asOf: string | undefined) => asOf !== undefined && Date.now() - new Date(asOf).getTime() > 3_600_000;
+  const price = allTickers(data.categories)
+    .filter((t) => market.priceFailures[t] && data.prices[t]?.source !== 'manual')
+    .map((t) => data.prices[t]?.asOf)
+    .filter(old)
+    .sort()[0];
+  const rate = market.fxError && data.fx && data.fx.source !== 'manual' && old(data.fx.asOf) ? data.fx.asOf : undefined;
+  if (market.loading || (!price && !rate)) return null;
+  const what = [
+    ...(price ? [`prices from ${fmtAgo(price)}`] : []),
+    ...(rate ? [`an exchange rate from ${fmtAgo(rate)}`] : []),
+  ];
+  // "prices and an exchange rate from 3 days ago"
+  const used = price && rate && fmtAgo(price) === fmtAgo(rate) ? `prices and an exchange rate from ${fmtAgo(price)}` : what.join(' and ');
+  return (
+    <p className="summary-note">
+      The total uses {used}, since updating didn't work.{' '}
+      {(rate || !priceReasonSaid) && (
+        <button type="button" className="link-button" onClick={onShowPrices}>
+          See why
+        </button>
+      )}
+    </p>
+  );
+}
+
 function Welcome() {
   const { data, actions } = useApp();
+  // Only seen when the backup had nothing in it: with categories, the portfolio takes this screen's place.
+  const [restored, setRestored] = useState<string | null>(null);
   return (
     <section className="card empty">
       <h1>Welcome to StockBalance</h1>
+      {restored && (
+        <div className="banner info" role="status">
+          {restored} There was nothing in it.
+        </div>
+      )}
       <p>
         Split your stocks into categories — for example pension, the kids' savings and investments — and set how much of
         each stock every category should hold.
@@ -104,7 +191,8 @@ function Welcome() {
         <button type="button" onClick={() => navigateTo('categories')}>
           Set up categories
         </button>
-        <ImportHoldings className="secondary" onDone={() => navigateTo('categories')} />
+        <RestoreBackup label="Restore from a backup file…" onDone={setRestored} />
+        <ImportHoldings className="secondary" onDone={() => navigateTo('categories')} onRestored={setRestored} />
         <button
           type="button"
           className="secondary"
@@ -162,6 +250,7 @@ function CategoryCard({
   onEditPrice: (ticker: string) => void;
 }) {
   const hasTargets = category.targets.some((t) => t.percent > 0);
+  const all = counted(valuation.investedUsd, unpricedHoldings([valuation]));
 
   return (
     <section className="card category-card" aria-labelledby={`cat-${category.id}`}>
@@ -175,8 +264,8 @@ function CategoryCard({
         <div className="category-totals">
           <span>
             <span className="muted">Stocks </span>
-            <strong>{fmtUsd(valuation.investedUsd)}</strong>
-            {rate && <span className="muted"> ({fmtIls(valuation.investedUsd * rate, true)})</span>}
+            <strong>{countedTotal(all, fmtUsd(valuation.investedUsd), true)}</strong>
+            {rate && all !== 'none' && <span className="muted"> ({fmtIls(valuation.investedUsd * rate, true)})</span>}
           </span>
           {!isZeroMoney(category.cashIls) && (
             <span>
@@ -185,6 +274,7 @@ function CategoryCard({
             </span>
           )}
         </div>
+        <OnTarget category={category} valuation={valuation} />
       </div>
 
       {!hasTargets && (
@@ -225,6 +315,7 @@ function BrokerView({
     })
     .filter((r) => r.shares > 0);
   const total = rows.reduce((s, r) => s + (r.value ?? 0), 0);
+  const all = counted(total, rows.filter((r) => r.price === null));
 
   return (
     <details className="card broker-view">
@@ -278,9 +369,16 @@ function BrokerView({
             <tfoot>
               <tr>
                 <td>Total</td>
-                <td />
-                <td />
-                <td className="num">{fmtUsd(total)}</td>
+                {/* "at least …" goes across the empty cells, or it would widen the Value column off a phone's screen. */}
+                {all !== 'some' && (
+                  <>
+                    <td />
+                    <td />
+                  </>
+                )}
+                <td className="num" colSpan={all === 'some' ? 3 : 1}>
+                  {countedTotal(all, fmtUsd(total), true)}
+                </td>
                 <td />
               </tr>
             </tfoot>

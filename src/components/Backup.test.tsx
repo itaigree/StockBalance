@@ -29,6 +29,10 @@ describe('backups', () => {
     const data = sample();
     const { user } = renderApp('portfolio', data);
     expect(screen.getByText(REMINDER)).toBeInTheDocument();
+    // Below the figures, and not a second filled button next to "Invest money".
+    const summary = screen.getByRole('region', { name: 'Summary' });
+    expect(summary.compareDocumentPosition(screen.getByText(REMINDER)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back up now' })).toHaveClass('link-button');
     await user.click(screen.getByRole('button', { name: 'Back up now' }));
     expect(download).toHaveBeenCalledWith(data);
     expect(screen.queryByText(REMINDER)).not.toBeInTheDocument();

@@ -206,8 +206,9 @@ async function gotoTab(page: Page, name: 'Portfolio' | 'Invest' | 'Categories' |
   if (name !== 'Categories') await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
+/** A figure in a page's summary: what follows its label, large or in the line under the total. */
 function bigNumber(region: Locator, label: string): Locator {
-  return region.locator('.grid > div', { has: region.page().getByText(label, { exact: true }) }).locator('.big-number');
+  return region.getByText(label, { exact: true }).locator('xpath=following-sibling::*[1]');
 }
 
 /**

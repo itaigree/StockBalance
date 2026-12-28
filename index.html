@@ -18,6 +18,12 @@
         var token = '4864148512d8457ba7273e41117cb49d'; // '' = off
         var host = 'itaigree.github.io';
         if (!token || location.protocol !== 'https:' || location.hostname !== host) return;
+        // Nor are browsers run by a program, and the owner's own devices (README).
+        var skip = navigator.webdriver;
+        try {
+          skip = skip || localStorage.getItem('noVisitCount');
+        } catch (e) {}
+        if (skip) return;
         var script = document.createElement('script');
         script.defer = true;
         script.src = 'https://static.cloudflareinsights.com/beacon.min.js';

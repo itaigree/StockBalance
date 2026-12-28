@@ -106,7 +106,13 @@ the page address, the referrer, the browser and device and the load timings. Not
 portfolio is sent.
 
 The token is at the bottom of `index.html` (it isn't a secret). To turn the count off, set it to
-`''`. Running the app on your computer isn't counted.
+`''`. Running the app on your computer isn't counted, and neither are browsers run by a program
+(`navigator.webdriver`), like the ones that check the app during development.
+
+To leave out your own phone or computer, open
+[this link](https://itaigree.github.io/Animalstoothbrush/?count=off) on it once. The mark it saves in
+the browser (`noVisitCount`) covers all the apps on `itaigree.github.io`; the same link with
+`count=on` removes it.
 
 ## How the calculation works
 

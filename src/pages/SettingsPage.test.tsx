@@ -9,6 +9,8 @@ import { YAHOO_CSV } from '../data/importCsv.fixture';
 import { renderApp, sample, saveFromOtherCopy, savedData } from '../test-utils';
 
 const download = vi.hoisted(() => vi.fn());
+const coffee = vi.hoisted(() => ({ COFFEE_URL: '' }));
+vi.mock('../lib/coffee', () => coffee);
 vi.mock('../data/backup', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/backup')>()),
   downloadBackup: download,
@@ -40,6 +42,16 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('radio', { name: /Balance all stocks/ })).toBeChecked();
     await user.click(screen.getByRole('radio', { name: /Fewest orders/ }));
     await waitFor(() => expect(savedData().settings.buyStrategy).toBe('fewest'));
+  });
+
+  it('has a coffee button only when there is a payment link', () => {
+    const { unmount } = renderApp('settings', sample());
+    expect(screen.queryByRole('link', { name: 'Buy me a coffee!' })).not.toBeInTheDocument();
+    unmount();
+    coffee.COFFEE_URL = 'https://www.bitpay.co.il/app/me/example';
+    renderApp('settings', sample());
+    expect(screen.getByRole('link', { name: 'Buy me a coffee!' })).toHaveAttribute('href', 'https://www.bitpay.co.il/app/me/example');
+    coffee.COFFEE_URL = '';
   });
 
   it('downloads a backup', async () => {

@@ -36,3 +36,12 @@
 .forwarder-field {
   margin-top: 1rem;
 }
+.coffee {
+  text-align: center;
+}
+.coffee .button {
+  min-height: 44px;
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}

@@ -90,6 +90,11 @@ before suggestions were added, replace its code with the current file to get the
 
 The free plan allows 100,000 requests a day; refreshing prices uses one per stock.
 
+### Buy me a coffee
+
+The *Buy me a coffee!* button at the end of Settings opens a payment to the owner in bit (an Israeli app). The link is `COFFEE_URL` in
+`src/lib/coffee.ts`; while it is empty the button isn't shown.
+
 ### Visit count
 
 The hosted copy counts visits with

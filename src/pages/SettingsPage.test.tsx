@@ -9,7 +9,7 @@ import { YAHOO_CSV } from '../data/importCsv.fixture';
 import { renderApp, sample, saveFromOtherCopy, savedData } from '../test-utils';
 
 const download = vi.hoisted(() => vi.fn());
-const coffee = vi.hoisted(() => ({ COFFEE_URL: '' }));
+const coffee = vi.hoisted(() => ({ COFFEE_URL: '', COFFEE_QR: 'M4 4.5h7' }));
 vi.mock('../lib/coffee', () => coffee);
 vi.mock('../data/backup', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/backup')>()),
@@ -44,13 +44,25 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(savedData().settings.buyStrategy).toBe('fewest'));
   });
 
-  it('has a coffee button only when there is a payment link', () => {
-    const { unmount } = renderApp('settings', sample());
-    expect(screen.queryByRole('link', { name: 'Buy me a coffee!' })).not.toBeInTheDocument();
-    unmount();
+  it('has a coffee button only when there is a payment link: the link itself on a phone, a QR code on a computer', async () => {
+    const none = renderApp('settings', sample());
+    expect(screen.queryByText('Buy me a coffee!')).not.toBeInTheDocument();
+    none.unmount();
     coffee.COFFEE_URL = 'https://www.bitpay.co.il/app/me/example';
+
+    const computer = renderApp('settings', sample());
+    expect(screen.queryByRole('link', { name: 'Buy me a coffee!' })).not.toBeInTheDocument();
+    const code = screen.getByLabelText('QR code for paying with bit');
+    expect(code).not.toBeVisible();
+    await computer.user.click(screen.getByText('Buy me a coffee!'));
+    expect(code).toBeVisible();
+    computer.unmount();
+
+    const browser = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 16) Mobile');
     renderApp('settings', sample());
     expect(screen.getByRole('link', { name: 'Buy me a coffee!' })).toHaveAttribute('href', 'https://www.bitpay.co.il/app/me/example');
+    expect(screen.queryByLabelText('QR code for paying with bit')).not.toBeInTheDocument();
+    browser.mockRestore();
     coffee.COFFEE_URL = '';
   });
 

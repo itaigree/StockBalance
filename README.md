@@ -92,8 +92,9 @@ The free plan allows 100,000 requests a day; refreshing prices uses one per stoc
 
 ### Buy me a coffee
 
-The *Buy me a coffee!* button at the end of Settings opens a payment to the owner in bit (an Israeli app). The link is `COFFEE_URL` in
-`src/lib/coffee.ts`; while it is empty the button isn't shown.
+The *Buy me a coffee!* button at the end of Settings opens a payment to the owner in bit (an Israeli app). bit opens its
+link only on a phone, so on a computer the button shows a QR code to scan. The link is `COFFEE_URL` in `src/lib/coffee.ts` and the
+code is `COFFEE_QR` below it: change them together. While the link is empty the button isn't shown.
 
 ### Visit count
 

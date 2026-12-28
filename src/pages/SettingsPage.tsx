@@ -10,6 +10,7 @@ import { ImportHoldings } from '../components/ImportHoldings';
 import { Modal } from '../components/Modal';
 import { NumberField, UNREADABLE } from '../components/NumberField';
 import { RestoreBackup } from '../components/RestoreBackup';
+import { COFFEE_URL } from '../lib/coffee';
 import { fmtAgo, fmtDateTime } from '../lib/format';
 import './SettingsPage.css';
 
@@ -317,6 +318,14 @@ export function SettingsPage() {
           </button>
         </div>
       </section>
+
+      {COFFEE_URL && (
+        <p className="coffee">
+          <a className="button" href={COFFEE_URL} target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">☕</span> Buy me a coffee!
+          </a>
+        </p>
+      )}
 
       {confirmSample && (
         <Modal

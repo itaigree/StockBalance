@@ -39,6 +39,21 @@
 .coffee {
   text-align: center;
 }
+.coffee summary {
+  list-style: none;
+  cursor: pointer;
+}
+.coffee summary::-webkit-details-marker {
+  display: none;
+}
+/* Dark on white in both themes: that is what phones read. */
+.coffee svg {
+  display: block;
+  width: 205px;
+  margin: 0.75rem auto;
+  border-radius: 10px;
+  background: #fff;
+}
 .coffee .button {
   min-height: 44px;
   background: var(--surface);

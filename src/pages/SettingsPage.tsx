@@ -10,7 +10,7 @@ import { ImportHoldings } from '../components/ImportHoldings';
 import { Modal } from '../components/Modal';
 import { NumberField, UNREADABLE } from '../components/NumberField';
 import { RestoreBackup } from '../components/RestoreBackup';
-import { COFFEE_URL } from '../lib/coffee';
+import { COFFEE_QR, COFFEE_URL } from '../lib/coffee';
 import { fmtAgo, fmtDateTime } from '../lib/format';
 import './SettingsPage.css';
 
@@ -26,6 +26,7 @@ const PROVIDERS: { id: PriceProviderSetting; label: string; help: string }[] = [
 ];
 
 export function SettingsPage() {
+  const onPhone = /Android|iPhone|iPad|iPod/.test(navigator.userAgent);
   const { data, actions } = useApp();
   const { settings } = data;
   const backup = useBackup();
@@ -319,12 +320,26 @@ export function SettingsPage() {
         </div>
       </section>
 
-      {COFFEE_URL && (
+      {COFFEE_URL && onPhone && (
         <p className="coffee">
           <a className="button" href={COFFEE_URL} target="_blank" rel="noopener noreferrer">
             <span aria-hidden="true">☕</span> Buy me a coffee!
           </a>
         </p>
+      )}
+      {COFFEE_URL && !onPhone && (
+        <details
+          className="coffee"
+          onToggle={(e) => e.currentTarget.open && e.currentTarget.scrollIntoView?.({ block: 'nearest' })}
+        >
+          <summary className="button">
+            <span aria-hidden="true">☕</span> Buy me a coffee!
+          </summary>
+          <svg viewBox="0 0 41 41" shapeRendering="crispEdges" role="img" aria-label="QR code for paying with bit">
+            <path stroke="#000" d={COFFEE_QR} />
+          </svg>
+          <p>Scan with your phone to pay with bit</p>
+        </details>
       )}
 
       {confirmSample && (

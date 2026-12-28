@@ -92,7 +92,7 @@ The free plan allows 100,000 requests a day; refreshing prices uses one per stoc
 
 ### Buy me a coffee
 
-The *Buy me a coffee!* button at the end of Settings opens the owner's PayPal page. The link is `COFFEE_URL` in
+The *Buy me a coffee!* button at the end of Settings opens a payment to the owner in bit (an Israeli app). The link is `COFFEE_URL` in
 `src/lib/coffee.ts`; while it is empty the button isn't shown.
 
 ### Visit count

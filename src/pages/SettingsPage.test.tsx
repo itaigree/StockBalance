@@ -44,13 +44,13 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(savedData().settings.buyStrategy).toBe('fewest'));
   });
 
-  it('has a coffee button only when there is a PayPal link', () => {
+  it('has a coffee button only when there is a payment link', () => {
     const { unmount } = renderApp('settings', sample());
     expect(screen.queryByRole('link', { name: 'Buy me a coffee!' })).not.toBeInTheDocument();
     unmount();
-    coffee.COFFEE_URL = 'https://paypal.me/example';
+    coffee.COFFEE_URL = 'https://www.bitpay.co.il/app/me/example';
     renderApp('settings', sample());
-    expect(screen.getByRole('link', { name: 'Buy me a coffee!' })).toHaveAttribute('href', 'https://paypal.me/example');
+    expect(screen.getByRole('link', { name: 'Buy me a coffee!' })).toHaveAttribute('href', 'https://www.bitpay.co.il/app/me/example');
     coffee.COFFEE_URL = '';
   });
 

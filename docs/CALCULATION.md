@@ -214,18 +214,34 @@ gave it, adding up all the parts the purchase gave that category.
 
 ## Correcting the number of shares
 
-Pressing a stock's number of shares in a category's table opens a dialog that sets what the category
-owns of it. Nothing else changes: not the category's cash, and nothing is added to the list of purchases
+*Correct the number of shares*, in the list of actions a stock opens when it is pressed, sets what the
+category owns of it. Nothing else changes: not the category's cash, and nothing is added to the list of purchases
 and sales. 0 removes the stock from the holdings (it stays in the table while it has a target). The
 category editor's *Shares owned* does the same for several stocks at once.
 
 ## Moving between categories (`moveBetweenCategories`)
 
-*Move between categories* on the Portfolio page, on a category's page and in the dialog above takes shares
-and cash, up to what the category has, and adds them to another. A category whose cash is below 0 has none
+*Move shares or cash* on the Portfolio page and in a category's *More…* (or *Move to another category* on a
+stock) takes shares and cash, up to what the category has, and adds them to another. A category whose cash is below 0 has none
 to give, but can get some. Nothing is bought or sold, so nothing is added to the list of purchases and
 sales, past purchases stay where they were recorded, and moving the same back undoes it. The amounts typed
 on the Invest page stay, and the plan is made again.
+
+## Recording a purchase made without a plan (`transactionFromBuy`)
+
+*I bought shares* on the Portfolio page, on a category's page or in a stock's list of actions records
+shares bought in the broker app that the Invest page didn't suggest. It is one stock, one price and one
+rate, with the shares each category got. A category's part costs
+`shares × price × usdIls × (1 + fxFeePercent / 100)`, with the fee from Settings, rounded to 0.01 ₪.
+
+Each category pays for its own part. When one of them has cash, the user says where the money came from:
+
+- **New money:** `newMoneyIls` is the whole cost, so no cash changes.
+- **Cash that was waiting:** the cost comes off the category's cash as far as it goes, and the rest is
+  `newMoneyIls`. The cash never goes below 0 (or below what it was, when it was already below 0).
+
+It is a purchase like any other: it is listed, undone and counted by the wash sale rule in the same way,
+and recording it starts the Invest page over.
 
 ## Recording a sale (`transactionFromSale`)
 
@@ -241,7 +257,7 @@ A sale is kept with the purchases, as a transaction with `kind: 'sale'`: its sha
 leave the categories, and its `spentIls` is below 0 (money received), so the cash rule
 `cashIls += newMoneyIls − spentIls` is the same for both. Undoing it gives the shares back and takes the
 money off the cash, with a warning when that leaves a category's cash below 0. On a category's page
-sales have their own table; *Left over* counts their money, while *Money put in*, *Spent on stocks* and
+sales have their own table with its own total; *Money put in*, *Spent on stocks* and
 *Shares bought* are of purchases only.
 
 A sale doesn't start the Invest page over, as a purchase does: the amounts typed there stay, and the
@@ -445,9 +461,17 @@ is) or "I bought something different": shares and prices of the recommended orde
 
 ## Pages
 
-Portfolio (all categories, the broker view and all purchases and sales with undo), Invest, Categories (the
+Portfolio (all categories and the broker view), Invest, Categories (the
 list and their setup) and Settings. Each category also has its own page (`#/category/<id>`): its
 value and cash, its stocks now vs target as two donuts (now and target, same color per stock, at
 most six slices with the smallest folded into "Other") with a legend and the full table, and its
-purchases and sales. There is no separate history page: they show per category, and the full list is on
-the Portfolio page.
+purchases and sales. All of them, of every category, are on the history page (`#/history`), opened by
+*History and undo* on the Portfolio page. A purchase or sale can be undone in either place.
+
+## Undo
+
+Every change made from a dialog (a purchase, a sale, a move, a correction, the cash, a category saved,
+merged, split or deleted, and undoing a purchase or sale) is said in a notice with *Undo*. It puts the
+categories, the purchases and the sales back exactly as they were just before, and leaves prices and
+settings alone. It is offered only while they are still as that change left them: once anything else
+changed them, here or in another window, the notice goes away.

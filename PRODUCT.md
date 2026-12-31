@@ -56,13 +56,18 @@ the price services. The hosted copy also counts visits anonymously (Cloudflare W
 
 ## Capabilities and Constraints
 
-- Pages: Portfolio (all categories, the broker view, All purchases and sales with undo), Invest, Categories,
-  each category's own page (now vs target as donuts and a table, plus its purchases), Settings.
+- Pages: Portfolio (all categories, the broker view), All purchases and sales (the history, with undo, opened from
+  Portfolio), Invest, Categories, each category's own page (now vs target as donuts and a table, plus its purchases,
+  with undo), Settings.
+- Nothing has to be remembered: what can be done is a labelled button where the person looks for it. Pressing a stock
+  opens everything that can be done with it; a category's More… opens the same list wherever the category is shown.
+- Every change to shares, cash or categories is said in a notice with Undo, until the next change. Purchases and sales
+  can also be undone later, from the history or the category's page.
 - Terms the app uses: category, target, stock group (several stocks sharing one target, split
   equally or by share), contribution rule (fixed amount, percent, the rest, none), carried-over cash,
   Fewest orders, whole shares, minimum order, max different stocks,
-  Choose which stocks to buy, I made a purchase, I sold shares, Move between categories, wash sale, All
-  purchases and sales.
+  Choose which stocks to buy, I made a purchase (the Invest page's plan), I bought shares (without the plan), I sold
+  shares, Move shares or cash, History and undo, wash sale, All purchases and sales.
 - Buy only: the app never suggests selling. A sale the user decided on is recorded (I sold shares), and
   its money goes to the category's cash. Correcting a number of shares never moves cash. The app
   applies the user's own targets and rules; it does not pick stocks or give financial advice.

@@ -486,7 +486,7 @@ export function InvestPage() {
               <strong>Purchase recorded:</strong>{' '}
               {recordedOrders.map((o) => `${fmtOrderShares(o.shares)} ${o.ticker}`).join(', ')} for{' '}
               {fmtUsd(recordedOrders.reduce((s, o) => s + o.shares * o.priceUsd, 0))}. Your holdings and cash were
-              updated; it's listed on each category's page.
+              updated. It is in <a href="#/history">All purchases and sales</a>.
             </>
           ) : (
             "Saved. The money was added to each category's cash and will be included next time."
@@ -513,16 +513,7 @@ export function InvestPage() {
         </div>
       )}
       {undoing && recordedTx && (
-        <UndoModal
-          tx={recordedTx}
-          categories={data.categories}
-          onClose={() => setUndoing(false)}
-          onConfirm={() => {
-            actions.undoTransaction(recordedTx.id);
-            setUndoing(false);
-            setRecorded(null);
-          }}
-        />
+        <UndoModal tx={recordedTx} onClose={() => setUndoing(false)} />
       )}
 
       <div className="card receipt">

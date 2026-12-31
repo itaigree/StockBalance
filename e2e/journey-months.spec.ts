@@ -351,7 +351,7 @@ interface ShownRow {
 }
 async function readPurchaseTable(table: Locator): Promise<{ tickers: string[]; rows: ShownRow[]; total: ShownRow }> {
   const heads = await table.locator('thead th').allTextContents();
-  const tickers = heads.slice(4, -2).map((h) => h.replace(' bought · price', '').trim());
+  const tickers = heads.slice(4, -3).map((h) => h.replace(' bought · price', '').trim());
   const read = async (tr: Locator): Promise<ShownRow> => {
     const cells = (await tr.locator('td').allTextContents()).map((s) => s.trim());
     const buys: ShownRow['buys'] = {};
@@ -362,8 +362,8 @@ async function readPurchaseTable(table: Locator): Promise<{ tickers: string[]; r
       rate: cells[2],
       moneyUsd: cells[3],
       buys,
-      spentUsd: cells[cells.length - 2],
-      spentIls: cells[cells.length - 1],
+      spentUsd: cells[cells.length - 3],
+      spentIls: cells[cells.length - 2],
     };
   };
   const trs = table.locator('tbody tr');
@@ -492,14 +492,11 @@ async function checkCategoryPages(page: Page, purchases: Purchase[]) {
     expect(recUsd).toBeCloseTo(spentUsd, 1);
     await expect(bigNumber(totals, 'Money put in')).toHaveText(ils(put, true));
     await expect(bigNumber(totals, 'Spent on stocks')).toHaveText(usd(recUsd, true));
-    await expect(bigNumber(totals, 'Left over')).toHaveText(ils(put - recIls, true));
     expect(round(start[name].cash + put - spentIls, 2), `${name}: cash = before + left over`).toBeCloseTo(c.cash, 1);
     expect(round(start[name].cash + put - recIls, 2), `${name}: stored cash = before + left over`).toBeCloseTo(
       sc.cashIls,
       6,
     );
-    if (Math.abs(sc.cashIls - (put - recIls)) >= 0.5)
-      await expect(totals).toContainText(`Cash now: ${ils(sc.cashIls)}`);
     for (const t of shown.tickers) {
       const n = mine.reduce((s, p) => s + (p.parts[name].buys[t]?.shares ?? 0), 0);
       if (n <= 0) continue;
@@ -537,9 +534,7 @@ async function checkPortfolio(page: Page, purchases: Purchase[]) {
     cash += c.cashIls;
     const card = page.getByRole('region', { name, exact: true });
     await expect(card.locator('.category-totals'), `${name} card: stocks`).toContainText(`Stocks ${usd(value)}`);
-    if (Math.abs(c.cashIls) >= 0.005)
-      await expect(card.locator('.category-totals'), `${name} card: cash`).toContainText(`Cash ${ils(c.cashIls)}`);
-    else await expect(card.locator('.category-totals')).not.toContainText('Cash');
+    await expect(card.locator('.category-totals'), `${name} card: cash`).toContainText(`Cash ${ils(c.cashIls)}`);
   }
   const summary = page.getByRole('region', { name: 'Summary' });
   await expect(bigNumber(summary, 'In stocks')).toHaveText(usd(invested, true));
@@ -559,11 +554,11 @@ async function checkPortfolio(page: Page, purchases: Purchase[]) {
   }
 }
 
-/** "All purchases" on Portfolio: newest first, each with its orders and per-category money. */
+/** The history: newest first, each with its orders and per-category money. */
 async function checkAllPurchases(page: Page, purchases: Purchase[]) {
   await gotoTab(page, 'Portfolio');
-  const list = page.locator('details.all-purchases');
-  if (!(await list.evaluate((d) => (d as HTMLDetailsElement).open))) await list.locator('summary').first().click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
+  const list = page.locator('.all-purchases');
   const cards = list.getByRole('article');
   await expect(cards).toHaveCount(purchases.length);
   const newestFirst = [...purchases].reverse();
@@ -646,7 +641,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await page.getByRole('button', { name: 'Load sample data' }).click();
     await expect(page.getByRole('region', { name: 'Market data' })).toContainText(RATE.toFixed(4));
     await expect(
-      page.getByRole('region', { name: 'Pension' }).getByRole('button', { name: /\$575\.30/ }),
+      page.getByRole('region', { name: 'Pension' }).getByRole('cell', { name: '$575.30' }),
     ).toBeVisible();
     checkStored(await storedWhen(page, (d) => d.categories.length === 3), []);
   });
@@ -790,10 +785,10 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await checkEverything(page, purchases);
   });
 
-  await test.step('undo the middle (July) purchase from "All purchases"', async () => {
+  await test.step('undo the middle (July) purchase from the history', async () => {
     await gotoTab(page, 'Portfolio');
-    const list = page.locator('details.all-purchases');
-    if (!(await list.evaluate((d) => (d as HTMLDetailsElement).open))) await list.locator('summary').first().click();
+    await page.getByRole('button', { name: 'History and undo' }).click();
+    const list = page.locator('.all-purchases');
     const july = list.getByRole('article', { name: `Purchase on ${dateText('2026-07-12')}` });
     await expect(list.getByRole('article').nth(1)).toHaveAttribute(
       'aria-label',
@@ -817,7 +812,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Market data' })).toContainText(RATE.toFixed(4));
     await expect(
-      page.getByRole('region', { name: 'Pension' }).getByRole('button', { name: /\$575\.30/ }),
+      page.getByRole('region', { name: 'Pension' }).getByRole('cell', { name: '$575.30' }),
     ).toBeVisible();
     // The price typed by hand is kept (the market has none for SCHD).
     expect((await stored(page)).prices.SCHD.priceUsd).toBe(SCHD_TODAY);
@@ -873,7 +868,7 @@ test('undoing a purchase where a category got one stock from two orders warns wh
 
   // Undo it: the dialog says Kids' holding will be set to 0, as it has less than the purchase added.
   await gotoTab(page, 'Portfolio');
-  await page.locator('details.all-purchases > summary').click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
   await page.getByRole('article').getByRole('button', { name: 'Undo' }).click();
   const dialog = page.getByRole('dialog', { name: 'Undo this purchase?' });
   await expect.soft(dialog.locator('.banner.warn'), 'the warning about Kids is shown').toContainText(`Kids: ${ticker}`);

@@ -9,8 +9,12 @@ import { parseAppData } from '../data/schema';
 import { fetchPrices, priceSource, type PriceSetup } from '../data/prices';
 import { fetchUsdIls } from '../data/fx';
 
-type Action =
+/** What is owned and how it got there: what a recorded change touches, and what undoing it puts back. */
+export type Books = Pick<AppData, 'categories' | 'transactions'>;
+
+export type Action =
   | { type: 'replace'; data: AppData }
+  | { type: 'setBooks'; books: Partial<Books> }
   | { type: 'upsertCategory'; category: Category }
   | { type: 'deleteCategory'; id: Id }
   | { type: 'moveCategory'; id: Id; delta: -1 | 1 }
@@ -21,10 +25,18 @@ type Action =
   | { type: 'recordTransaction'; tx: Transaction }
   | { type: 'undoTransaction'; id: Id };
 
+/** The changes that touch only what is owned, so they can be undone whole. */
+export type BooksAction = Extract<
+  Action,
+  { type: 'setBooks' | 'upsertCategory' | 'deleteCategory' | 'recordTransaction' | 'undoTransaction' }
+>;
+
 export function reducer(state: AppData, action: Action): AppData {
   switch (action.type) {
     case 'replace':
       return action.data;
+    case 'setBooks':
+      return { ...state, ...action.books };
     case 'upsertCategory': {
       const exists = state.categories.some((c) => c.id === action.category.id);
       const categories = exists
@@ -84,7 +96,22 @@ export interface MarketStatus {
   fxError: string | null;
 }
 
+/** The last change to what is owned, said on every page until the next one, with a way back. */
+export interface Notice {
+  text: string;
+  /** What to put back on Undo; null when there is nothing to undo (it was just undone). */
+  before: Books | null;
+}
+
 export interface AppActions {
+  /**
+   * Make a change to what is owned (shares, cash, categories, purchases, sales) and say what was done,
+   * with Undo: for everything a person does from a dialog that then closes.
+   */
+  change(text: string, action: BooksAction): void;
+  /** Take back the change the notice is about. */
+  undoChange(): void;
+  dismissNotice(): void;
   /** Replace the data with an edited version of it (merge, split, import). */
   replaceData(data: AppData): void;
   /**
@@ -93,7 +120,6 @@ export interface AppActions {
    */
   startOver(data: AppData): void;
   upsertCategory(category: Category): void;
-  deleteCategory(id: Id): void;
   moveCategory(id: Id, delta: -1 | 1): void;
   setManualPrice(ticker: string, priceUsd: number): void;
   /** Prices found elsewhere (e.g. checking a stock that is added). */
@@ -101,7 +127,6 @@ export interface AppActions {
   setManualFx(usdIls: number): void;
   updateSettings(patch: Partial<Settings>): void;
   recordTransaction(tx: Transaction): void;
-  undoTransaction(id: Id): void;
   /** Fetch prices for every held/target ticker (or the given ones) and the USD/ILS rate. */
   refreshMarket(tickers?: string[]): Promise<void>;
 }
@@ -110,6 +135,7 @@ export interface AppContextValue {
   data: AppData;
   actions: AppActions;
   market: MarketStatus;
+  notice: Notice | null;
   /** Problem loading saved data (shown once as a banner). */
   loadError: string | null;
   /** Problem saving data (e.g. storage full or disabled). */
@@ -164,6 +190,13 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
 
   const dataRef = useRef(data);
   dataRef.current = data;
+
+  /** The last change and what the data was right after it: once anything else changed, it is old news. */
+  const [lastChange, setLastChange] = useState<(Notice & { after: Books }) | null>(null);
+  const lastChangeRef = useRef(lastChange);
+  lastChangeRef.current = lastChange;
+  const stillLast = (c: typeof lastChange, d: AppData) =>
+    c !== null && c.after.categories === d.categories && c.after.transactions === d.transactions;
 
   // Persist every change (except data that just came from storage, which is already saved).
   const fromStorage = useRef<AppData | null>(null);
@@ -278,6 +311,21 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
 
   const actions = useMemo<AppActions>(
     () => ({
+      change: (text, action) => {
+        const { categories, transactions } = dataRef.current;
+        dataRef.current = reducer(dataRef.current, action);
+        const after = { categories: dataRef.current.categories, transactions: dataRef.current.transactions };
+        dispatch({ type: 'setBooks', books: after });
+        setLastChange({ text, before: { categories, transactions }, after });
+      },
+      undoChange: () => {
+        const last = lastChangeRef.current;
+        if (!last?.before || !stillLast(last, dataRef.current)) return;
+        dataRef.current = { ...dataRef.current, ...last.before };
+        dispatch({ type: 'setBooks', books: last.before });
+        setLastChange({ text: 'Undone. Everything is as it was before.', before: null, after: last.before });
+      },
+      dismissNotice: () => setLastChange(null),
       replaceData: (d) => dispatch({ type: 'replace', data: d }),
       startOver: (d) => {
         // New data: fetch everything again (prices and the exchange rate) once it has stocks.
@@ -292,7 +340,6 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
         setGeneration((g) => g + 1);
       },
       upsertCategory: (category) => dispatch({ type: 'upsertCategory', category }),
-      deleteCategory: (id) => dispatch({ type: 'deleteCategory', id }),
       moveCategory: (id, delta) => dispatch({ type: 'moveCategory', id, delta }),
       addPrices: (quotes) => dispatch({ type: 'setPrices', quotes }),
       setManualPrice: (ticker, priceUsd) =>
@@ -301,7 +348,6 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
         dispatch({ type: 'setFx', fx: { usdIls, asOf: new Date().toISOString(), source: 'manual' } }),
       updateSettings: (patch) => dispatch({ type: 'updateSettings', patch }),
       recordTransaction: (tx) => dispatch({ type: 'recordTransaction', tx }),
-      undoTransaction: (id) => dispatch({ type: 'undoTransaction', id }),
       refreshMarket,
     }),
     [refreshMarket],
@@ -314,9 +360,10 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
     return { ...m, sourceChanged };
   }, [lastMarket, data.settings]);
 
+  const notice = stillLast(lastChange, data) ? lastChange : null;
   const value = useMemo(
-    () => ({ data, actions, market, loadError, saveError }),
-    [data, actions, market, loadError, saveError],
+    () => ({ data, actions, market, notice, loadError, saveError }),
+    [data, actions, market, notice, loadError, saveError],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

@@ -20,13 +20,17 @@ you invest so that every category stays balanced the way you want.
   divided between its ticked stocks.
 - **Record.** After you buy, press *I made a purchase* and record what was actually bought. The
   shares go to the right categories, and any leftover money stays with its category for next time.
-  The purchase shows on each category's page and in *All purchases and sales* on the Portfolio page,
-  where it can be undone.
-- **Correct or sell.** Press a stock's number of shares, on the Portfolio page or its category's page,
-  to correct it: only the number changes, never the cash. If you sold shares in the broker app, press
-  *I sold shares*: they leave the category, and the money goes to its cash for the next purchase.
-- **Move.** *Move between categories* moves shares and cash from one category to another. Nothing is
-  bought or sold.
+  The purchase shows on each category's page and under *History and undo* on the Portfolio page. It
+  can be undone in both. Bought something without the plan? Press *I bought shares* on the Portfolio
+  page and write down what you bought.
+- **Sell.** If you sold shares in the broker app, press *I sold shares*: they leave the category, and
+  the money goes to its cash for the next purchase.
+- **Move.** *Move shares or cash* moves them from one category to another. Nothing is bought or sold.
+- **Everything about a stock is one press away.** Press a stock, on the Portfolio page or its
+  category's page, to see what you can do with it: buy, sell, move, correct the number of shares,
+  change its price or its target. Press a category's cash to correct it. Its *More…* button has the
+  rest: merge, split and delete.
+- **Every change can be undone.** After each one the app says what it did, with *Undo* beside it.
 - **Wash sales.** A stock you sold is left out of your purchases for 30 days, unless you ask for it, and
   the app warns when you record a sale within 30 days of buying the same stock. This is a US tax rule, and
   it matters only for shares sold at a loss. The app doesn't know what your shares cost, so it warns about

@@ -232,9 +232,7 @@ async function checkAllPagesAgree(page: Page, data: StoredData, newMoney: Record
   for (const [i, c] of data.categories.entries()) {
     const card = page.getByRole('region', { name: c.name, exact: true });
     await expect(card.locator('.category-totals')).toContainText(`Stocks ${usd(invested[i])}`);
-    if (Math.abs(c.cashIls) >= 0.005)
-      await expect(card.locator('.category-totals')).toContainText(`Cash ${ils(c.cashIls)}`);
-    else await expect(card.locator('.category-totals')).not.toContainText('Cash');
+    await expect(card.locator('.category-totals')).toContainText(`Cash ${ils(c.cashIls)}`);
     for (const [t, n] of Object.entries(c.holdings)) {
       const row = card.locator('table.positions tbody tr:not(.group-row)', {
         has: page.locator('.ticker', { hasText: new RegExp(`^${t}$`) }),
@@ -306,7 +304,6 @@ async function checkAllPagesAgree(page: Page, data: StoredData, newMoney: Record
       const totals = page.getByRole('region', { name: `${c.name} totals` });
       await expect(bigNumber(totals, 'Money put in')).toHaveText(ils(put, true));
       await expect(bigNumber(totals, 'Spent on stocks')).toHaveText(usd(spentUsd, true));
-      await expect(bigNumber(totals, 'Left over')).toHaveText(ils(put - spentIls, true));
       const bought = new Map<string, number>();
       for (const a of allocations) bought.set(a.ticker, (bought.get(a.ticker) ?? 0) + a.shares);
       for (const [t, n] of bought) {
@@ -318,7 +315,12 @@ async function checkAllPagesAgree(page: Page, data: StoredData, newMoney: Record
       const last = table.locator('tbody tr').last();
       await expect(last.locator('td').nth(1)).toHaveText(ils(put));
       await expect(last.locator('td').nth(2)).toHaveText(RATE.toFixed(4));
-      await expect(last.locator('td').last()).toHaveText(ils(spentIls));
+      await expect(last.locator('td').nth(-2)).toHaveText(ils(spentIls));
+      // On a phone it is read as a list instead: the table would run off the screen.
+      const list = table.locator('.purchase-list > li');
+      await expect(list).toHaveCount(data.transactions.length);
+      await expect(list.last()).toBeVisible();
+      await expect(list.last()).toContainText(`${ils(put)} new money`);
     }
     await expectNoSidewaysScroll(page, `${c.name}'s page`);
   }
@@ -531,7 +533,7 @@ async function reloadAndCheck(page: Page, data: StoredData, newMoney: Record<str
   expect(reloaded.transactions).toEqual(data.transactions);
   await checkAllPagesAgree(page, reloaded, newMoney);
   await gotoTab(page, 'Portfolio');
-  await page.locator('.all-purchases > summary').click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
   await expect(page.getByRole('article')).toHaveCount(data.transactions.length);
   // The purchase as recorded: its orders, its total, and each category's part of it.
   const tx = data.transactions.at(-1)!;

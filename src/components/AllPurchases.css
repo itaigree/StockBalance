@@ -28,18 +28,6 @@
 .tx-card .card-header h2 {
   font-size: 1rem;
 }
-.all-purchases > summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-  cursor: pointer;
-  list-style-position: inside;
-}
-.all-purchases > summary h2 {
-  display: inline;
-  margin: 0;
-}
-.all-purchases[open] > summary {
-  margin-bottom: 0.25rem;
+.all-purchases > .tx-card:first-child {
+  padding-top: 0;
 }

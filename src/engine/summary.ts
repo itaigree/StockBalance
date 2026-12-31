@@ -49,9 +49,6 @@ export interface CategoryPurchaseSummary {
     spentIls: number;
     /** What its sales brought in (ILS). */
     receivedIls: number;
-    /** New money and money from sales that wasn't spent on these purchases (ILS / USD). */
-    leftoverIls: number;
-    leftoverUsd: number;
   };
 }
 
@@ -59,8 +56,6 @@ export interface CategoryPurchaseSummary {
 export function categoryPurchaseSummary(category: Category, transactions: Transaction[]): CategoryPurchaseSummary {
   const rows: CategoryPurchaseRow[] = [];
   const sales: CategorySaleRow[] = [];
-  /** What the sales brought in, in the dollars it buys (like `newMoneyUsd`). */
-  let receivedUsd = 0;
   for (const tx of transactions) {
     const allocations = tx.allocations.filter((a) => a.categoryId === category.id);
     const cash = tx.cash.find((c) => c.categoryId === category.id);
@@ -68,7 +63,6 @@ export function categoryPurchaseSummary(category: Category, transactions: Transa
 
     if (tx.kind === 'sale') {
       const receivedIls = 0 - (cash?.spentIls ?? 0);
-      receivedUsd += receivedIls / (tx.usdIls * (1 + tx.fxFeePercent / 100));
       sales.push({
         txId: tx.id,
         date: tx.date,
@@ -146,8 +140,6 @@ export function categoryPurchaseSummary(category: Category, transactions: Transa
       spentUsd,
       spentIls,
       receivedIls,
-      leftoverIls: newMoneyIls + receivedIls - spentIls,
-      leftoverUsd: newMoneyUsd + receivedUsd - spentUsd,
     },
   };
 }

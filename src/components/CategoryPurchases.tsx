@@ -1,26 +1,47 @@
+import { useState } from 'react';
 import type { Category, Transaction } from '../types';
 import { categoryPurchaseSummary, type CategoryPurchaseSummary } from '../engine';
 import { fmtDate, fmtIls, fmtRate, fmtShares, fmtUsd } from '../lib/format';
+import { UndoModal } from './AllPurchases';
 import './CategoryPurchases.css';
 
-/** One category's purchases and its sales, if any, as tables. */
+/** One category's purchases and its sales, if any, each with Undo: as tables, and on a phone as a list. */
 export function CategoryPurchases({ category, transactions }: { category: Category; transactions: Transaction[] }) {
   const s = categoryPurchaseSummary(category, transactions);
+  const [undoing, setUndoing] = useState<Transaction | null>(null);
+  const undoButton = (txId: string, what: string) => (
+    <button
+      type="button"
+      className="secondary small"
+      aria-label={`Undo the ${what}`}
+      onClick={() => setUndoing(transactions.find((t) => t.id === txId) ?? null)}
+    >
+      Undo
+    </button>
+  );
   return (
     <>
       <h2 className="section-title">Purchases</h2>
-      <Purchases category={category} summary={s} />
+      <Purchases category={category} summary={s} undoButton={undoButton} />
       {s.sales.length > 0 && (
         <>
           <h2 className="section-title">Sales</h2>
-          <Sales category={category} summary={s} />
+          <Sales category={category} summary={s} undoButton={undoButton} />
         </>
       )}
+      {undoing && <UndoModal tx={undoing} onClose={() => setUndoing(null)} />}
     </>
   );
 }
 
-function Sales({ category, summary: s }: { category: Category; summary: CategoryPurchaseSummary }) {
+interface ListProps {
+  category: Category;
+  summary: CategoryPurchaseSummary;
+  /** The button that undoes a purchase or sale, named for what it is ("purchase of 23 Dec 2026"). */
+  undoButton: (txId: string, what: string) => React.ReactNode;
+}
+
+function Sales({ category, summary: s, undoButton }: ListProps) {
   return (
     <section className="card" aria-label={`${category.name} sales`}>
       <div className="table-wrap">
@@ -31,6 +52,9 @@ function Sales({ category, summary: s }: { category: Category; summary: Category
               <th>Sold</th>
               <th className="num hide-sm">Sold for ($)</th>
               <th className="num">Added to cash (₪)</th>
+              <th>
+                <span className="visually-hidden">Undo</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -50,6 +74,7 @@ function Sales({ category, summary: s }: { category: Category; summary: Category
                 </td>
                 <td className="num hide-sm">{fmtUsd(r.soldUsd)}</td>
                 <td className="num">{fmtIls(r.receivedIls)}</td>
+                <td className="num">{undoButton(r.txId, `sale of ${fmtDate(r.date)}`)}</td>
               </tr>
             ))}
           </tbody>
@@ -59,6 +84,7 @@ function Sales({ category, summary: s }: { category: Category; summary: Category
               <td />
               <td className="num hide-sm">{fmtUsd(s.sales.reduce((sum, r) => sum + r.soldUsd, 0))}</td>
               <td className="num">{fmtIls(s.totals.receivedIls)}</td>
+              <td />
             </tr>
           </tfoot>
         </table>
@@ -68,7 +94,7 @@ function Sales({ category, summary: s }: { category: Category; summary: Category
 }
 
 /** The purchases as a table (one row per purchase) with totals, like a hand-kept spreadsheet. */
-function Purchases({ category, summary: s }: { category: Category; summary: CategoryPurchaseSummary }) {
+function Purchases({ category, summary: s, undoButton }: ListProps) {
   const t = s.totals;
 
   if (s.rows.length === 0) {
@@ -104,20 +130,34 @@ function Purchases({ category, summary: s }: { category: Category; summary: Cate
                 </div>
               ))}
           </div>
-          <div>
-            <div className="muted small-text">Left over</div>
-            <div className="big-number">{fmtIls(t.leftoverIls, true)}</div>
-            <div className="muted small-text">≈ {fmtUsd(t.leftoverUsd)}</div>
-            {s.sales.length > 0 && <div className="muted small-text">With {fmtIls(t.receivedIls)} from sales</div>}
-            {Math.abs(category.cashIls - t.leftoverIls) >= 0.5 && (
-              <div className="muted small-text">Cash now: {fmtIls(category.cashIls)} (includes money from before)</div>
-            )}
-          </div>
         </div>
       </section>
 
       <section className="card" aria-label={`${category.name} purchases`}>
-        <div className="table-wrap">
+        {/* On a phone the table would run far off the screen: the same, as a list, newest first. */}
+        <ul className="purchase-list">
+          {[...s.rows].reverse().map((r) => (
+            <li key={r.txId}>
+              <div className="purchase-head">
+                <strong>{fmtDate(r.date)}</strong>
+                {undoButton(r.txId, `purchase of ${fmtDate(r.date)}`)}
+              </div>
+              {s.tickers
+                .filter((tk) => r.buys[tk])
+                .map((tk) => (
+                  <div key={tk}>
+                    {fmtShares(r.buys[tk].shares)} <span className="ticker">{tk}</span>{' '}
+                    <span className="muted small-text">at {fmtUsd(r.buys[tk].priceUsd)}</span>
+                  </div>
+                ))}
+              <div className="muted small-text">
+                {fmtIls(r.newMoneyIls)} new money · {r.spentIls === 0 ? 'nothing bought' : `${fmtIls(r.spentIls)} spent`}
+              </div>
+              {r.note && <div className="muted small-text">{r.note}</div>}
+            </li>
+          ))}
+        </ul>
+        <div className="table-wrap hide-sm">
           <table className="purchases-table">
             <thead>
               <tr>
@@ -132,6 +172,9 @@ function Purchases({ category, summary: s }: { category: Category; summary: Cate
                 ))}
                 <th className="num">Bought ($)</th>
                 <th className="num">Bought (₪)</th>
+                <th>
+                  <span className="visually-hidden">Undo</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -157,6 +200,7 @@ function Purchases({ category, summary: s }: { category: Category; summary: Cate
                   })}
                   <td className="num">{fmtUsd(r.spentUsd)}</td>
                   <td className="num">{fmtIls(r.spentIls)}</td>
+                  <td className="num">{undoButton(r.txId, `purchase of ${fmtDate(r.date)}`)}</td>
                 </tr>
               ))}
             </tbody>
@@ -176,11 +220,12 @@ function Purchases({ category, summary: s }: { category: Category; summary: Cate
                 ])}
                 <td className="num">{fmtUsd(t.spentUsd)}</td>
                 <td className="num">{fmtIls(t.spentIls)}</td>
+                <td />
               </tr>
             </tfoot>
           </table>
         </div>
-        <p className="muted small-text">
+        <p className="muted small-text hide-sm">
           "Money" is the new money given to {category.name} in that purchase; "Bought" is what its share of the orders cost.
           The difference stays as {category.name}'s cash for the next purchase.
         </p>

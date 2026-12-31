@@ -129,6 +129,24 @@ export interface ExecutedPurchase {
   note?: string;
 }
 
+/** What was bought without a plan: one stock, for one or more categories, in one broker order. */
+export interface ExecutedBuy {
+  ticker: string;
+  /** Shares each category got (0 = none). */
+  shares: Record<Id, number>;
+  priceUsd: number;
+  usdIls: number;
+  fxFeePercent: number;
+  /**
+   * Paid from the categories' cash, as far as it goes, and with new money for the rest. False: all of
+   * it was new money, so no cash changes.
+   */
+  fromCash: boolean;
+  /** ISO timestamp. */
+  date: string;
+  note?: string;
+}
+
 /** What was sold: one stock, by one or more categories, in one broker order. */
 export interface ExecutedSale {
   ticker: string;

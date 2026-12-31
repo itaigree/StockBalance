@@ -28,12 +28,10 @@ describe('CategoryPage', () => {
     expect(within(screen.getByRole('img', { name: /^Now:/ })).getByText('VXUS')).toBeInTheDocument();
   });
 
-  it('has a way to change a known price that a phone shows too', async () => {
+  it('has a way to change a known price', async () => {
     const { user } = renderApp('category/sample-pension', sample());
-    const button = screen.getByRole('button', { name: /^Change price of VOO, now \$/ });
-    expect(button).toHaveClass('show-sm');
-    expect(button.closest('.hide-sm')).toBeNull();
-    await user.click(button);
+    await user.click(screen.getByRole('button', { name: 'VOO in Pension' }));
+    await user.click(screen.getByRole('button', { name: 'Change the price' }));
     const field = screen.getByLabelText('Price of VOO in USD');
     await user.clear(field);
     await user.type(field, '560');

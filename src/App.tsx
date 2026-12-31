@@ -6,12 +6,14 @@ import { PortfolioPage } from './pages/PortfolioPage';
 import { InvestPage } from './pages/InvestPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CategoryPage } from './pages/CategoryPage';
+import { HistoryPage } from './pages/HistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { Notice } from './components/Notice';
 
 export function App() {
   const route = useRoute();
   const { data, actions, market, loadError, saveError } = useApp();
-  const tab = route.page === 'category' ? 'categories' : route.page;
+  const tab = route.page === 'category' ? 'categories' : route.page === 'history' ? 'portfolio' : route.page;
   const where = route.page === 'category' ? `category/${route.categoryId}` : route.page;
 
   // Start each page at the top.
@@ -49,15 +51,18 @@ export function App() {
         )}
         {saveError && (
           <div className="banner error" role="alert">
-            Your changes could not be saved in this browser: {saveError} Export a backup from Settings to keep them.
+            Your changes could not be saved in this browser: {saveError} Download a backup in{' '}
+            <a href="#/settings">Settings</a> to keep them.
           </div>
         )}
         {route.page === 'portfolio' && <PortfolioPage />}
         {route.page === 'invest' && <InvestPage />}
         {route.page === 'categories' && <CategoriesPage />}
         {route.page === 'category' && <CategoryPage categoryId={route.categoryId} />}
+        {route.page === 'history' && <HistoryPage />}
         {route.page === 'settings' && <SettingsPage />}
       </main>
+      <Notice />
     </>
   );
 }

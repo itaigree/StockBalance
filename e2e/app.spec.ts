@@ -7,7 +7,7 @@ test('first run: sample data, live prices and the broker view', async ({ page })
   await page.getByRole('button', { name: 'Load sample data' }).click();
   await expect(page.getByRole('heading', { name: 'Pension' })).toBeVisible();
   // The stubbed "live" price replaced the sample price.
-  await expect(page.getByRole('region', { name: 'Pension' }).getByRole('button', { name: /\$575\.30/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pension' }).getByRole('cell', { name: '$575.30' })).toBeVisible();
   await expect(page.getByText('3.6512')).toBeVisible();
   await page.getByText('Broker view').click();
   const voo = page.locator('.broker-view tr', { hasText: 'VOO' });
@@ -26,7 +26,7 @@ test('create a category, with validation', async ({ page }) => {
   await dialog.getByLabel('Ticker, row 2').fill('BND');
   await dialog.getByLabel('Target percent, row 2').fill('20');
   await dialog.getByRole('button', { name: 'Save category' }).click();
-  await expect(dialog.getByText('Please fix the highlighted fields.')).toBeVisible();
+  await expect(dialog.getByText('Targets add up to 90.00%; they must add up to 100%.')).toBeVisible();
   await dialog.getByLabel('Target percent, row 2').fill('30');
   await dialog.getByRole('button', { name: 'Save category' }).click();
   await expect(dialog).toBeHidden();
@@ -77,13 +77,13 @@ test('invest, record, check holdings and the category page, undo', async ({ page
   await expect(page.getByRole('region', { name: 'Kids purchases' }).locator('tbody tr')).toHaveCount(1);
   await expect(page.getByRole('img', { name: /^Now: VOO/ })).toBeVisible();
 
-  // …and can be undone from "All purchases" on the Portfolio page.
+  // …and can be undone from the history.
   await page.getByRole('link', { name: 'Portfolio' }).click();
-  await page.getByText('All purchases').click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('button', { name: 'Undo purchase' }).click();
-  await expect(page.getByText('None recorded yet')).toBeVisible();
+  await expect(page.getByText(/^Nothing is recorded yet/)).toBeVisible();
   const reverted = await page.evaluate(() => JSON.parse(localStorage.getItem('stockbalance:data')!));
   expect(reverted.categories.find((c: { id: string }) => c.id === 'sample-pension').holdings).toEqual({ VOO: 40, VXUS: 150, BND: 60 });
   expect(reverted.categories.find((c: { id: string }) => c.id === 'sample-kids').cashIls).toBeCloseTo(250, 6);
@@ -102,11 +102,13 @@ test('phone: correct a number of shares, then record a sale, also after a reload
 
   // Only the number changes.
   const card = page.getByRole('region', { name: 'Kids' });
-  await card.getByRole('button', { name: '3.5', exact: true }).click();
+  await card.getByRole('button', { name: 'VOO in Kids' }).click();
+  await noSidewaysScroll();
+  await page.getByRole('button', { name: 'Correct the number of shares' }).click();
   await page.getByLabel('Shares of VOO owned by Kids').fill('6');
   await noSidewaysScroll();
   await page.getByRole('button', { name: 'Save shares' }).click();
-  await expect(card.getByRole('button', { name: '6', exact: true })).toBeVisible();
+  await expect(card.getByRole('cell', { name: '6', exact: true })).toBeVisible();
   expect(await kids()).toMatchObject({ holdings: { VOO: 6, BND: 5 }, cashIls: 250 });
 
   // A sale adds its money to the cash: 2 × $575.30 × 3.6512.
@@ -120,12 +122,13 @@ test('phone: correct a number of shares, then record a sale, also after a reload
   await dialog.getByRole('button', { name: 'Record sale' }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
-  await expect(card.getByRole('button', { name: '4', exact: true })).toBeVisible();
+  await expect(card.getByRole('cell', { name: '4', exact: true })).toBeVisible();
   expect(await kids()).toMatchObject({ holdings: { VOO: 4, BND: 5 }, cashIls: 4451.07 });
 
-  await page.getByText('All purchases and sales').click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
   await expect(page.getByRole('article', { name: /^Sale on/ })).toContainText('$1,150.60 · ₪4,201.07 added to cash');
   await noSidewaysScroll();
+  await page.getByRole('link', { name: '‹ Portfolio' }).click();
   await page.getByRole('link', { name: 'Kids' }).click();
   await expect(page.getByRole('region', { name: 'Kids sales' })).toContainText('2 VOO at $575.30');
   await noSidewaysScroll();
@@ -144,7 +147,7 @@ test('phone: move between categories, sell, and choose what to buy without the s
   await page.getByRole('button', { name: 'Load sample data' }).click();
   await expect(page.getByText('3.6512')).toBeAttached();
 
-  await page.getByRole('button', { name: 'Move between categories' }).click();
+  await page.getByRole('button', { name: 'Move shares or cash' }).click();
   await page.getByLabel('From').selectOption({ label: 'Kids' });
   await page.getByLabel('Shares of VOO to move').fill('1.5');
   await page.getByLabel('Cash to move in ILS').fill('100');

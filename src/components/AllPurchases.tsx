@@ -3,6 +3,7 @@ import type { Category, Transaction } from '../types';
 import { revertTransaction } from '../engine';
 import { useApp } from '../state/AppState';
 import { fmtDate, fmtIls, fmtRate, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
+import { navigateTo } from '../lib/router';
 import { Modal } from './Modal';
 import './AllPurchases.css';
 
@@ -14,42 +15,34 @@ const receivedIls = (tx: Transaction) => 0 - tx.cash.reduce((s, c) => s + c.spen
 
 /** Every recorded purchase and sale, newest first (on the same day: the last one recorded first), each with its orders, per-category details and Undo. */
 export function AllPurchases() {
-  const { data, actions } = useApp();
+  const { data } = useApp();
   const [undoing, setUndoing] = useState<Transaction | null>(null);
   const byId = new Map(data.categories.map((c) => [c.id, c]));
   const transactions = [...data.transactions].reverse().sort((a, b) => dayOf(b) - dayOf(a));
 
+  if (transactions.length === 0) {
+    return (
+      <section className="card empty">
+        <p>Nothing is recorded yet. What you buy and sell shows here once you record it, and can be undone.</p>
+        <button type="button" onClick={() => navigateTo('portfolio')}>
+          Back to Portfolio
+        </button>
+      </section>
+    );
+  }
   return (
-    <details className="card all-purchases">
-      <summary>
-        <h2>All purchases and sales</h2>
-        <span className="muted small-text">
-          {transactions.length === 0
-            ? 'None recorded yet'
-            : `${transactions.length} recorded, newest first — check them or undo a mistake`}
-        </span>
-      </summary>
-      {transactions.length === 0 ? (
-        <p className="muted">After you buy, record the purchase on the Invest page and it will show up here. So will sales you record on this page.</p>
-      ) : (
-        transactions.map((tx) => {
+    <>
+      <p className="muted">
+        {transactions.length} recorded, newest first. If one is wrong, undo it and record it again.
+      </p>
+      <section className="card all-purchases">
+        {transactions.map((tx) => {
           const Card = tx.kind === 'sale' ? SaleCard : TransactionCard;
           return <Card key={tx.id} tx={tx} byId={byId} onUndo={() => setUndoing(tx)} />;
-        })
-      )}
-
-      {undoing && (
-        <UndoModal
-          tx={undoing}
-          categories={data.categories}
-          onClose={() => setUndoing(null)}
-          onConfirm={() => {
-            actions.undoTransaction(undoing.id);
-            setUndoing(null);
-          }}
-        />
-      )}
-    </details>
+        })}
+        {undoing && <UndoModal tx={undoing} onClose={() => setUndoing(null)} />}
+      </section>
+    </>
   );
 }
 
@@ -209,17 +202,17 @@ function TransactionCard({ tx, byId, onUndo }: CardProps) {
   );
 }
 
-export function UndoModal({
-  tx,
-  categories,
-  onClose,
-  onConfirm,
-}: {
-  tx: Transaction;
-  categories: Category[];
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
+/** Asks before taking a purchase or a sale back, says what that changes, and does it. */
+export function UndoModal({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
+  const { data, actions } = useApp();
+  const { categories } = data;
+  const onConfirm = () => {
+    actions.change(`The ${tx.kind === 'sale' ? 'sale' : 'purchase'} of ${fmtDate(tx.date)} was removed.`, {
+      type: 'undoTransaction',
+      id: tx.id,
+    });
+    onClose();
+  };
   const missing = new Set(tx.allocations.map((a) => a.categoryId).filter((id) => !categories.some((c) => c.id === id))).size;
   if (tx.kind === 'sale') {
     // The money may have been invested since.

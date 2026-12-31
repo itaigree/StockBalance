@@ -8,7 +8,7 @@ const category = (data: AppData, name: string) => data.categories.find((c) => c.
 describe('moving between categories', () => {
   it('moves shares and cash, without recording a purchase or a sale', async () => {
     const { user } = renderApp('portfolio', sample());
-    await user.click(screen.getByRole('button', { name: 'Move between categories' }));
+    await user.click(screen.getByRole('button', { name: 'Move shares or cash' }));
     const dialog = screen.getByRole('dialog', { name: 'Move between categories' });
     const move = within(dialog).getByRole('button', { name: 'Move' });
     expect(move).toBeDisabled();
@@ -26,7 +26,7 @@ describe('moving between categories', () => {
 
   it('refuses more than there is, and starts again when the category changes', async () => {
     const { user } = renderApp('portfolio', sample());
-    await user.click(screen.getByRole('button', { name: 'Move between categories' }));
+    await user.click(screen.getByRole('button', { name: 'Move shares or cash' }));
     const dialog = screen.getByRole('dialog');
     const move = within(dialog).getByRole('button', { name: 'Move' });
     await user.selectOptions(within(dialog).getByLabelText('From'), 'Kids');
@@ -46,10 +46,10 @@ describe('moving between categories', () => {
     expect(dialog).toHaveTextContent('Enter what to move.');
   });
 
-  it('opens from the number of shares, on that stock and category', async () => {
+  it('opens from the stock, on that stock and category', async () => {
     const { user } = renderApp('category/sample-kids', sample());
-    await user.click(screen.getAllByTitle('Correct the number of shares, or record a sale')[0]);
-    await user.click(screen.getByRole('button', { name: 'Move them' }));
+    await user.click(screen.getByRole('button', { name: 'VOO in Kids' }));
+    await user.click(screen.getByRole('button', { name: 'Move to another category' }));
     const dialog = screen.getByRole('dialog', { name: 'Move between categories' });
     expect(within(dialog).getByLabelText('From')).toHaveValue('sample-kids');
     expect(within(dialog).getByLabelText('Shares of VOO to move')).toHaveFocus();
@@ -58,7 +58,8 @@ describe('moving between categories', () => {
   it('works from what the category has now, when another copy of the app changed it', async () => {
     const data = sample();
     const { user } = renderApp('category/sample-kids', data);
-    await user.click(screen.getByRole('button', { name: 'Move to another category' }));
+    await user.click(screen.getByRole('button', { name: 'More…' }));
+    await user.click(screen.getByRole('button', { name: 'Move shares or cash' }));
     await user.type(screen.getByLabelText('Shares of VOO to move'), '3');
     saveFromOtherCopy({
       ...data,
@@ -72,11 +73,11 @@ describe('moving between categories', () => {
     const one = sample();
     one.categories = one.categories.slice(0, 1);
     const { unmount } = renderApp('portfolio', one);
-    expect(screen.queryByRole('button', { name: 'Move between categories' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move shares or cash' })).not.toBeInTheDocument();
     unmount();
     const empty = sample();
     empty.categories = empty.categories.map((c) => ({ ...c, holdings: {}, cashIls: 0 }));
     renderApp('portfolio', empty);
-    expect(screen.queryByRole('button', { name: 'Move between categories' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move shares or cash' })).not.toBeInTheDocument();
   });
 });

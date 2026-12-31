@@ -3,7 +3,7 @@ import type { Transaction } from '../types';
 import { mergedTargets, transactionFromSale } from '../engine';
 import { useApp } from '../state/AppState';
 import { newId } from '../lib/ids';
-import { dateFieldIso, fmtDate, fmtIls, fmtOrderShares, fmtRate, fmtUsd, todayLocal } from '../lib/format';
+import { dateFieldIso, fmtDate, fmtIls, fmtOrderShares, fmtRate, fmtUsd, listWords, todayLocal } from '../lib/format';
 import { clearFrom, datesNear } from '../lib/washSale';
 import { AmountLine } from './AmountLine';
 import { Modal } from './Modal';
@@ -28,7 +28,7 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
   const held = [...new Set(sellers.flatMap((c) => Object.keys(c.holdings).filter((t) => c.holdings[t] > 0)))].sort();
   const marketPrice = (t: string) => data.prices[t]?.priceUsd ?? null;
 
-  const [ticker, setTicker] = useState(() => initialTicker ?? held[0] ?? '');
+  const [ticker, setTicker] = useState(() => initialTicker ?? (held.length === 1 ? held[0] : ''));
   /** Shares sold, by category. */
   const [shares, setShares] = useState<Record<string, number | null>>({});
   const [startPrice, setStartPrice] = useState(() => marketPrice(ticker));
@@ -64,7 +64,9 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
   const receivedError = unreadable.has('received') ? UNREADABLE : received !== null && received < 0 ? "This can't be negative." : null;
   /** Why the sale can't be recorded yet, said next to the button. */
   const blockedBecause =
-    owners.length === 0
+    ticker === ''
+      ? 'Choose the stock you sold.'
+      : owners.length === 0
       ? 'These shares are no longer here.'
       : owners.some((c) => sharesError(c.id, c.holdings[ticker]))
         ? 'Check the shares sold.'
@@ -110,7 +112,11 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
 
   const record = () => {
     if (!sale) return;
-    actions.recordTransaction({ ...sale, id: newId() });
+    const cash = cashOf(sale).map((x) => `${fmtIls(x.ils)} added to ${owners.find((c) => c.id === x.categoryId)?.name}'s cash`);
+    actions.change(`Sale recorded: ${fmtOrderShares(total)} ${ticker}${cash.length > 0 ? `, ${listWords(cash)}` : ''}.`, {
+      type: 'recordTransaction',
+      tx: { ...sale, id: newId() },
+    });
     onClose();
   };
   const edited =
@@ -152,7 +158,8 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
         <label className="field">
           Stock
           <select value={ticker} onChange={(e) => chooseStock(e.target.value)}>
-            {(held.includes(ticker) ? held : [ticker, ...held]).map((t) => (
+            {ticker === '' && <option value="">Choose a stock…</option>}
+            {(ticker === '' || held.includes(ticker) ? held : [ticker, ...held]).map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
@@ -161,6 +168,7 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
         </label>
         {isoDate && <SoldSoonNote ticker={ticker} bought={datesNear(data.transactions, 'purchase', ticker, isoDate)} />}
 
+        {owners.length > 0 && (
         <fieldset className="plain-fieldset amount-lines">
           <legend>Shares sold</legend>
           {owners.map((c, i) => {
@@ -187,6 +195,7 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
             );
           })}
         </fieldset>
+        )}
         {data.settings.wholeShares && !blockedBecause && Math.abs(total - Math.round(total)) > 1e-6 && (
           <p className="warn-text" role="status">
             That's {fmtOrderShares(total)} shares in all, and your broker trades whole shares. Check it against the broker

@@ -307,6 +307,15 @@ The Invest page's answer is one card read top to bottom: Money in (the amount, t
 - **Choosing the stocks:** a small secondary button under the orders opens the one dialog of the receipt: a line per stock, pressed anywhere to tick it, with what it would get on the right, updated as stocks are ticked.
 - **Row menu (⋯):** a quiet icon button beside the ticker that opens an inline confirmation on Quiet Panel, never a dialog.
 
+### What can be done (recognise, don't remember)
+- **Page actions:** under a page's summary, one labelled button for each thing that can be done there. On a phone they sit two in a row at 44px, with the page's main action across the full width above them.
+- **The › mark:** text that opens something when pressed ends with a Slate Note "›": a category's name, a stock's ticker, a category's cash, an owner in the broker view. A dashed underline means only "tap to copy", on the Invest page.
+- **Stock line:** the whole line of a stock is pressed, and washes in Order Blue Wash under a pointer. On a phone the price is under the ticker and the target under the weight now ("of 60.0%"), so the columns fit.
+- **Action list:** a dialog with one line per action: its name (600), what it does in a Slate Note line under it, and a chevron. Pressing one puts that action's dialog in its place. A destructive action is last, in Stop Red.
+- **Notice:** after a change, a Done Green Wash bar at the bottom of the screen says what was done, with an Undo button and ×. It stays until the next change.
+
+**The No Memory Rule.** An action that can only be found by knowing where to press doesn't exist. Give it a labelled button where the person looks for it, and link to a place instead of describing how to get there.
+
 **The Thumb Rule.** Every control a person taps during a round is at least 44px in both directions on a touch screen: small buttons by min-height, link buttons by padding cancelled with a negative margin, folded sections by making the whole header the target (an invisible extension may supply the width when a row is tight).
 
 ## Do's and Don'ts

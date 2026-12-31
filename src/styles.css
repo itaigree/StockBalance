@@ -182,6 +182,19 @@ main {
   margin: 0;
 }
 
+/* What can be done here, one button for each. On a phone: two in a row, the main one across. */
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+/* A title with its dot keeps them together: a long name breaks inside itself. */
+h1.row,
+h2.row {
+  flex-wrap: nowrap;
+}
+
 /* ---------- Cards & layout ---------- */
 
 .card {
@@ -466,6 +479,37 @@ button.small {
     margin: 0;
   }
 }
+/* Something on the page that opens when pressed: it says so with the same mark as a link to a page ("Pension ›"). */
+.go {
+  background: none;
+  border: none;
+  color: inherit;
+  font-weight: inherit;
+  padding: 0;
+  gap: 0.3rem;
+}
+.go::after {
+  content: '›' / '';
+  color: var(--muted);
+  font-family: var(--font);
+}
+.go:hover {
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  /* A taller tap area that takes no room in the line. */
+  .cash-button {
+    padding: 12px 10px;
+    margin: -12px -10px;
+  }
+  .owner-chip.go {
+    min-height: 44px;
+    padding-inline: 0.75rem;
+  }
+}
+.owner-chip.go {
+  background: var(--surface-2);
+}
 .icon-button {
   background: none;
   border: none;
@@ -678,6 +722,66 @@ label {
   color: var(--muted);
 }
 
+/* ---------- What can be done with something, and what was just done ---------- */
+
+.action-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.action-list li {
+  border-top: 1px solid var(--border);
+}
+.action-list button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.25rem;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: inherit;
+  text-align: start;
+}
+.action-list button:hover {
+  background: var(--accent-soft);
+}
+.action-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.action-text .muted {
+  font-weight: 400;
+}
+.notice {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(36rem, calc(100vw - 1.5rem));
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.5rem 0.6rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--good) 35%, transparent);
+  border-radius: var(--radius);
+  background: var(--good-soft);
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.18);
+}
+/* The end of the page can be scrolled clear of it. */
+main:has(+ .notice) {
+  padding-bottom: 7rem;
+}
+.notice-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Modal ---------- */
 
 .modal-backdrop {
@@ -766,6 +870,17 @@ label {
   .market-bar > button {
     margin-left: 0;
   }
+  .page-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .page-actions button {
+    justify-content: center;
+    min-height: 44px;
+  }
+  .page-actions .main-action {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ---------- Helpers ---------- */
@@ -817,7 +932,7 @@ label {
   /* A stock's price, on its own line under the ticker */
   .positions .show-sm {
     display: block;
-    font-size: 0.85rem;
+    font-size: 0.93rem;
   }
   .modal-backdrop {
     padding: 0.5rem;
@@ -1024,6 +1139,9 @@ label {
   min-width: 0;
   display: grid;
   gap: 0.5rem;
+}
+.stack > .choices {
+  margin: 0.75rem 0 0;
 }
 .choices legend {
   font-weight: 600;

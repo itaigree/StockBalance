@@ -13,14 +13,16 @@ describe('PortfolioPage', () => {
     await waitFor(() => expect(savedData().categories).toHaveLength(3));
   });
 
-  it('keeps listing past purchases when every category was deleted', () => {
+  it('keeps listing past purchases when every category was deleted', async () => {
     const data = sample();
     data.categories = [];
     data.transactions = [{ id: 't', date: '2026-10-01T12:00:00.000Z', usdIls: 3.7, fxFeePercent: 0, orders: [], allocations: [], cash: [] }];
-    renderApp('portfolio', data);
+    const { user } = renderApp('portfolio', data);
     expect(screen.queryByRole('heading', { name: 'Welcome to StockBalance' })).not.toBeInTheDocument();
-    expect(screen.getByText('All purchases and sales')).toBeInTheDocument();
     expect(screen.getByText(/There are no categories now/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'History and undo' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'All purchases and sales' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
   });
 
   it('keeps the user’s settings when loading the sample on the welcome page', async () => {
@@ -88,12 +90,13 @@ describe('PortfolioPage', () => {
   it('lets the user type a price by hand', async () => {
     const { user } = renderApp('portfolio', sample());
     const pension = screen.getByRole('region', { name: 'Pension' });
-    await user.click(within(pension).getByRole('button', { name: /^\$65\.00/ }));
+    await user.click(within(pension).getByRole('button', { name: 'VXUS in Pension' }));
+    await user.click(screen.getByRole('button', { name: 'Change the price' }));
     const input = screen.getByLabelText('Price of VXUS in USD');
     await user.clear(input);
     await user.type(input, '70');
     await user.click(screen.getByRole('button', { name: 'Save price' }));
-    expect(within(pension).getByRole('button', { name: /^\$70\.00/ })).toBeInTheDocument();
+    expect(within(pension).getByText('$70.00', { selector: 'td' })).toHaveTextContent('$70.00manual');
     await waitFor(() => expect(savedData().prices.VXUS).toMatchObject({ priceUsd: 70, source: 'manual' }));
   });
 
@@ -173,7 +176,7 @@ describe('PortfolioPage', () => {
     // Now and "vs target" are the first and the last of the last three columns.
     for (const t of ['VOO', 'VXUS', 'BND']) {
       const cells = [...within(pension).getByText(t, { selector: 'td .ticker' }).closest('tr')!.cells].map((c) => c.textContent);
-      expect([cells.at(-3), cells.at(-1)]).toEqual(['—', '—']);
+      expect([cells.at(-3), cells.at(-1)]).toEqual([expect.stringMatching(/^—/), '—']);
     }
     // Kids owns no VXUS: nothing changes there.
     const kids = screen.getByRole('region', { name: 'Kids' });

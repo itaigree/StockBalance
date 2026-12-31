@@ -10,8 +10,8 @@ export const PAGES: { id: Page; label: string }[] = [
   { id: 'settings', label: 'Settings' },
 ];
 
-/** Where the app is: a main page, or one category's own page (under Categories). */
-export type Route = { page: Page } | { page: 'category'; categoryId: string };
+/** Where the app is: a main page, one category's own page (under Categories), or the history (under Portfolio). */
+export type Route = { page: Page | 'history' } | { page: 'category'; categoryId: string };
 
 export function routeFromHash(hash: string): Route {
   const path = hash.replace(/^#\/?/, '');
@@ -24,6 +24,7 @@ export function routeFromHash(hash: string): Route {
       return { page: 'category', categoryId: m[1] };
     }
   }
+  if (path === 'history') return { page: 'history' };
   return { page: PAGES.some((p) => p.id === path) ? (path as Page) : 'portfolio' };
 }
 
@@ -46,7 +47,7 @@ export function categoryHref(categoryId: string): string {
 }
 
 /** Go to another page (for buttons deep in the tree). */
-export function navigateTo(page: Page): void {
+export function navigateTo(page: Page | 'history'): void {
   window.location.hash = `#/${page}`;
   window.scrollTo?.(0, 0);
 }

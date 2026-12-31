@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Category, ContributionRule, PriceQuote } from '../types';
 import { useApp } from '../state/AppState';
 import { apportion } from '../engine/apportion';
 import { offBy001 } from '../engine/targets';
 import { CATEGORY_COLORS, newId } from '../lib/ids';
-import { fmtPercent, isTicker, normalizeTicker, parseNumber } from '../lib/format';
+import { fmtPercent, fmtShares, isTicker, normalizeTicker, parseNumber } from '../lib/format';
 import { RULE_EXPLANATION } from '../lib/rules';
 import { Modal } from './Modal';
 import { NumberField } from './NumberField';
@@ -38,6 +38,8 @@ interface Row {
    * while the share shown is left as it is (so opening and saving keeps the targets as they were).
    */
   exact?: { shown: number; share: number };
+  /** Added in this editor as a stock of the category: leaving it with neither a target nor shares is an oversight. */
+  added?: boolean;
 }
 
 /** A group of stocks sharing one target, e.g. "Corporates" 5% of the category over AMZN, TSLA… */
@@ -68,7 +70,7 @@ const emptyRow = (group?: string): Row => ({
   ticker: '',
   percent: null,
   shares: null,
-  ...(group ? { group } : {}),
+  ...(group ? { group } : { added: true }),
 });
 
 /** `total` split in proportion to `parts`, rounded to 0.01 and adding up exactly (never below 0). */
@@ -315,6 +317,9 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
       else if (r.group && ownPercent(r) && !(shareOf(groupOfRow(r)!, r) > 0))
         e.rows[r.key] = 'Set this stock’s share of the group (above 0%).';
       else if (r.shares !== null && r.shares < 0) e.rows[r.key] = "Shares can't be negative.";
+      // It wouldn't be saved: say so, instead of dropping what was typed.
+      else if (r.added && !r.group && !((r.percent ?? 0) > 0) && !((r.shares ?? 0) > 0))
+        e.rows[r.key] = 'Set a target or the shares owned, or remove it (×).';
       seen.add(t);
     }
     const groupNames = new Set<string>();
@@ -479,6 +484,7 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
               {
                 ...withShare(x, null),
                 group: undefined,
+                added: undefined,
                 percent: others.length === 0 ? (g.percent ?? null) : part > 0 ? part : null,
               }
             : shares.has(x.key)
@@ -655,6 +661,10 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
 
   const show = (msg?: string) => (submitted && msg ? <span className="error-text">{msg}</span> : null);
 
+  /** Shares the category owns of this row's stock, as saved: they would go with the row. */
+  const ownedShares = (r: Row) => (opened && r.ticker === normalizeTicker(r.ticker) ? (opened.holdings[r.ticker] ?? 0) : 0);
+  /** The row whose × is being asked about, since the category owns shares of it. */
+  const [askingRemove, setAskingRemove] = useState<string | null>(null);
   const removeRow = (r: Row) =>
     setRows((rs) => {
       const rest = rs.filter((x) => x.key !== r.key);
@@ -700,7 +710,8 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
     />
   );
   const stockRow = (r: Row, i: number) => (
-    <tr key={r.key} className={submitted && errors.rows[r.key] ? 'has-error' : undefined}>
+    <Fragment key={r.key}>
+    <tr className={submitted && errors.rows[r.key] ? 'has-error' : undefined}>
       <td>{tickerInput(r, i, 'VOO')}</td>
       <td className="num">
         <NumberField
@@ -715,11 +726,55 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
       </td>
       <td className="num">{sharesInput(r, i)}</td>
       <td>
-        <button type="button" className="icon-button" aria-label={`Remove row ${i + 1}`} onClick={() => removeRow(r)}>
+        <button type="button" className="icon-button" aria-label={`Remove row ${i + 1}`}
+          onClick={() => ((r.shares ?? 0) > 0 && ownedShares(r) > 0 ? setAskingRemove(r.key) : removeRow(r))}
+        >
           ×
         </button>
       </td>
     </tr>
+    {askingRemove === r.key && (
+      <tr>
+        <td colSpan={4}>
+          <div className="remove-ask" role="group" aria-label={`Remove ${r.ticker}?`}>
+            <p>
+              {opened!.name} owns {fmtShares(r.shares ?? 0)} {r.ticker}. If you sold them, close this and press <strong>I sold shares</strong>{' '}
+              instead, so the money is counted.
+            </p>
+            <div className="row">
+              {(r.percent ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className="small"
+                  autoFocus
+                  onClick={() => {
+                    forgetPercentText([r.key]);
+                    updateRow(r.key, { percent: null });
+                    setAskingRemove(null);
+                  }}
+                >
+                  Keep the shares, stop buying it
+                </button>
+              )}
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => {
+                  setAskingRemove(null);
+                  removeRow(r);
+                }}
+              >
+                Remove it and its shares
+              </button>
+              <button type="button" className="secondary small" onClick={() => setAskingRemove(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </td>
+      </tr>
+    )}
+    </Fragment>
   );
   /** A group in the list of stocks: its name, target and stocks; its stocks are edited in the group box. */
   const groupRow = (g: Group, gi: number) => {
@@ -957,7 +1012,7 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
       keepOpen={formKey !== openedKey}
       footer={
         <>
-          {submitted && !valid && <span className="error-text spacer">Please fix the highlighted fields.</span>}
+          {submitted && !valid && <span className="error-text spacer">{errors.total && Object.keys(errors.rows).length + Object.keys(errors.groups).length === 0 && !errors.name && !errors.rule && !errors.cash ? errors.total : 'Please fix the highlighted fields.'}</span>}
           {conflict && valid && (
             <span className="error-text spacer" role="alert">
               {conflict}
@@ -1008,8 +1063,8 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
                 <button
                   key={c}
                   type="button"
-                  className={`swatch${c === color ? ' selected' : ''}`}
-                  style={{ background: c }}
+                  className={`color-choice${c === color ? ' selected' : ''}`}
+                  style={{ color: c }}
                   aria-label={`Color ${c}`}
                   aria-pressed={c === color}
                   onClick={() => setColor(c)}

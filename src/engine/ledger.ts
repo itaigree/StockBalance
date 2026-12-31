@@ -1,7 +1,7 @@
 import type { Category, Transaction, TransactionAllocation, TransactionCategoryCash } from '../types';
 import { normalizeTicker } from '../lib/format';
 import { apportion } from './apportion';
-import type { ExecutedPurchase, ExecutedSale, PlanResult } from './types';
+import type { ExecutedBuy, ExecutedPurchase, ExecutedSale, PlanResult } from './types';
 
 const SHARE_DECIMALS = 6;
 
@@ -72,6 +72,61 @@ export function transactionFromPlan(plan: PlanResult, executed: ExecutedPurchase
     orders,
     allocations,
     cash,
+    ...(note ? { note } : {}),
+  };
+}
+
+/**
+ * Build a transaction from shares that were bought without a plan: each category pays for the shares
+ * it got, from its cash or with new money. See docs/CALCULATION.md, "Recording a purchase made without
+ * a plan".
+ */
+export function transactionFromBuy(categories: Category[], buy: ExecutedBuy, id: string): Transaction {
+  const ticker = normalizeTicker(buy.ticker);
+  if (!ticker) throw new Error('Choose the stock that was bought.');
+  if (!(Number.isFinite(buy.priceUsd) && buy.priceUsd > 0)) throw new Error(`${ticker}: the price must be more than 0.`);
+  if (!(Number.isFinite(buy.usdIls) && buy.usdIls > 0)) throw new Error('The exchange rate must be more than 0.');
+  if (!(Number.isFinite(buy.fxFeePercent) && buy.fxFeePercent >= 0)) throw new Error('The conversion fee must be 0 or more.');
+
+  const got: { category: Category; shares: number }[] = [];
+  for (const [categoryId, shares] of Object.entries(buy.shares)) {
+    if (!(Number.isFinite(shares) && shares >= 0)) throw new Error(`${ticker}: the number of shares must be 0 or more.`);
+    if (shares === 0) continue;
+    const category = categories.find((c) => c.id === categoryId);
+    if (!category) throw new Error('A category of this purchase no longer exists.');
+    got.push({ category, shares });
+  }
+  if (got.length === 0) throw new Error('Enter how many shares were bought.');
+
+  const rate = buy.usdIls * (1 + buy.fxFeePercent / 100);
+  const note = buy.note?.trim();
+  return {
+    id,
+    date: buy.date,
+    usdIls: buy.usdIls,
+    fxFeePercent: buy.fxFeePercent,
+    orders: [
+      {
+        ticker,
+        shares: roundTo(
+          got.reduce((s, x) => s + x.shares, 0),
+          9,
+        ),
+        priceUsd: buy.priceUsd,
+      },
+    ],
+    allocations: got.map(({ category, shares }) => ({
+      categoryId: category.id,
+      ticker,
+      shares,
+      costUsd: shares * buy.priceUsd,
+      priceUsd: buy.priceUsd,
+    })),
+    cash: got.map(({ category, shares }) => {
+      const spentIls = roundTo(shares * buy.priceUsd * rate, 2);
+      const fromCash = buy.fromCash ? Math.min(spentIls, Math.max(0, roundTo(category.cashIls, 2))) : 0;
+      return { categoryId: category.id, newMoneyIls: roundTo(spentIls - fromCash, 2), spentIls };
+    }),
     ...(note ? { note } : {}),
   };
 }

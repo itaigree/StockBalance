@@ -4,15 +4,15 @@ import { unpricedHoldings, type CategoryValuation } from '../engine';
 import { useApp } from '../state/AppState';
 import { isShort } from '../lib/onTarget';
 import { groupOf } from '../lib/targetGroups';
-import { fmtAgo, fmtPercent, fmtShares, fmtUsd, fmtVsTarget } from '../lib/format';
-import { SharesModal } from './SharesModal';
+import { fmtPercent, fmtShares, fmtUsd, fmtVsTarget } from '../lib/format';
+import { StockModal } from './StockModal';
 import { TickerList } from './TickerList';
 import { WeightBar } from './WeightBar';
 
 /**
  * A category's stocks: shares, price, value and weight now vs target, with a summary row per group.
- * While a stock it owns has no price nobody's weight is known, so none is shown. A number of shares is
- * corrected, or sold from, by pressing it.
+ * While a stock it owns has no price nobody's weight is known, so none is shown. Pressing a stock's line
+ * opens everything that can be done with it.
  */
 export function PositionsTable({
   category,
@@ -24,11 +24,23 @@ export function PositionsTable({
   onEditPrice: (ticker: string) => void;
 }) {
   const { data } = useApp();
-  const [editingShares, setEditingShares] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
   const unpriced = unpricedHoldings([valuation]).map((h) => h.ticker);
   const known = unpriced.length === 0;
   // Before anything is bought there is nothing to compare.
   const comparable = known && valuation.investedUsd > 0;
+  const enterPrice = (ticker: string) => (
+    <button
+      type="button"
+      className="small warn-button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onEditPrice(ticker);
+      }}
+    >
+      Enter price
+    </button>
+  );
   return (
     <>
       {!known && (
@@ -47,7 +59,7 @@ export function PositionsTable({
               <th className="num hide-sm">Value</th>
               <th className="bar-col hide-sm">Now vs target</th>
               <th className="num">Now</th>
-              <th className="num">Target</th>
+              <th className="num hide-sm">Target</th>
               <th className="num">vs target</th>
             </tr>
           </thead>
@@ -65,9 +77,27 @@ export function PositionsTable({
               return (
                 <Fragment key={p.ticker}>
                   {firstOfGroup && <GroupRow name={group} category={category} valuation={valuation} known={known} comparable={comparable} />}
-                  <tr className={group ? 'member-row' : undefined}>
+                  <tr
+                    className={`stock-row${group ? ' member-row' : ''}`}
+                    onClick={() => {
+                      // Not when a number was just selected with the mouse, to copy it.
+                      if (!window.getSelection()?.toString()) setOpened(p.ticker);
+                    }}
+                  >
                     <td>
-                      <span className="ticker">{p.ticker}</span>
+                      {/* The whole line can be pressed; this is the button a keyboard or a screen reader finds. */}
+                      <button
+                        type="button"
+                        className="go"
+                        aria-label={`${p.ticker} in ${category.name}`}
+                        aria-haspopup="dialog"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpened(p.ticker);
+                        }}
+                      >
+                        <span className="ticker">{p.ticker}</span>
+                      </button>
                       {!isTarget && (
                         <>
                           {' '}
@@ -76,53 +106,33 @@ export function PositionsTable({
                           </span>
                         </>
                       )}
-                      {/* On a phone the Price column is hidden: the price is here, and is changed here. */}{' '}
-                      <button
-                        type="button"
-                        className="link-button show-sm"
-                        onClick={() => onEditPrice(p.ticker)}
-                        aria-label={p.priceUsd !== null ? `Change price of ${p.ticker}, now ${fmtUsd(p.priceUsd)}` : undefined}
-                      >
-                        {p.priceUsd !== null ? fmtUsd(p.priceUsd) : 'enter price'}
-                      </button>
+                      {/* On a phone the Price column is hidden: the price is here. */}{' '}
+                      {p.priceUsd !== null ? (
+                        <span className="show-sm muted">{fmtUsd(p.priceUsd)}</span>
+                      ) : (
+                        <span className="show-sm">{enterPrice(p.ticker)}</span>
+                      )}
                     </td>
-                    <td className="num shares-cell">
-                      <button
-                        type="button"
-                        className="price-button"
-                        title="Correct the number of shares, or record a sale"
-                        onClick={() => setEditingShares(p.ticker)}
-                      >
-                        {fmtShares(p.shares)}
-                      </button>
-                    </td>
+                    <td className="num">{fmtShares(p.shares)}</td>
                     <td className="num hide-sm">
                       {p.priceUsd !== null ? (
-                        <button
-                          type="button"
-                          className="price-button"
-                          onClick={() => onEditPrice(p.ticker)}
-                          title={
-                            quote
-                              ? `${quote.source === 'manual' ? 'Entered manually' : `From ${quote.source}`}, ${fmtAgo(quote.asOf)}. Click to change.`
-                              : undefined
-                          }
-                        >
+                        <>
                           {fmtUsd(p.priceUsd)}
                           {quote?.source === 'manual' && <span className="badge">manual</span>}
-                        </button>
+                        </>
                       ) : (
-                        <button type="button" className="small warn-button" onClick={() => onEditPrice(p.ticker)}>
-                          Enter price
-                        </button>
+                        enterPrice(p.ticker)
                       )}
                     </td>
                     <td className="num hide-sm">{p.valueUsd !== null ? fmtUsd(p.valueUsd) : '—'}</td>
                     <td className="bar-col hide-sm">
                       <WeightBar current={now} target={p.targetPercent} color={category.color} />
                     </td>
-                    <td className="num">{now !== null ? fmtPercent(now) : '—'}</td>
-                    <td className="num">{isTarget ? fmtPercent(p.targetPercent) : '—'}</td>
+                    <td className="num">
+                      {now !== null ? fmtPercent(now) : '—'}
+                      {isTarget && <OfTarget percent={p.targetPercent} />}
+                    </td>
+                    <td className="num hide-sm">{isTarget ? fmtPercent(p.targetPercent) : '—'}</td>
                     <VsTarget diff={diff} />
                   </tr>
                 </Fragment>
@@ -131,7 +141,7 @@ export function PositionsTable({
           </tbody>
         </table>
       </div>
-      {editingShares && <SharesModal categoryId={category.id} ticker={editingShares} onClose={() => setEditingShares(null)} />}
+      {opened && <StockModal categoryId={category.id} ticker={opened} onClose={() => setOpened(null)} />}
     </>
   );
 }
@@ -142,6 +152,11 @@ export function PositionsTable({
  */
 function VsTarget({ diff }: { diff: number | null }) {
   return <td className={`num vs-target${diff !== null && isShort(diff) ? ' warn-text' : ''}`}>{diff !== null ? fmtVsTarget(diff) : '—'}</td>;
+}
+
+/** On a phone the Target column is hidden: the target is under the weight now. */
+function OfTarget({ percent }: { percent: number }) {
+  return <span className="show-sm muted">of {fmtPercent(percent)}</span>;
 }
 
 /** Summary row for a group of stocks sharing one target: combined value and weight. */
@@ -177,8 +192,9 @@ function GroupRow({
       </td>
       <td className="num">
         <strong>{weight !== null ? fmtPercent(weight) : '—'}</strong>
+        <OfTarget percent={target} />
       </td>
-      <td className="num">
+      <td className="num hide-sm">
         <strong>{fmtPercent(target)}</strong>
       </td>
       <VsTarget diff={diff} />

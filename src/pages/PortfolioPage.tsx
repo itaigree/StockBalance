@@ -7,8 +7,11 @@ import { categoryHref, navigateTo } from '../lib/router';
 import { focusPageTitle } from '../lib/focus';
 import { fmtAgo, fmtIls, fmtPercent, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
 import { useClock } from '../lib/useClock';
-import { AllPurchases } from '../components/AllPurchases';
 import { BackupReminder } from '../components/Backup';
+import { CashButton } from '../components/CashButton';
+import { BuyModal } from '../components/BuyModal';
+import { CashModal } from '../components/CashModal';
+import { EditCategory } from '../components/EditCategory';
 import { ImportHoldings } from '../components/ImportHoldings';
 import { MarketFold } from '../components/MarketBar';
 import { MoveModal, canMove } from '../components/MoveModal';
@@ -18,15 +21,16 @@ import { PriceEditModal } from '../components/PriceEditModal';
 import { PriceSetup } from '../components/PriceSetup';
 import { RateForm } from '../components/RateForm';
 import { RestoreBackup } from '../components/RestoreBackup';
+import { Chevron } from '../components/PlanResultView';
 import { SellModal } from '../components/SellModal';
+import { StockModal } from '../components/StockModal';
 import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
 import './PortfolioPage.css';
 
 export function PortfolioPage() {
   const { data } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
-  const [selling, setSelling] = useState(false);
-  const [moving, setMoving] = useState(false);
+  const [doing, setDoing] = useState<'buy' | 'sell' | 'move' | null>(null);
   const pricesFold = useRef<HTMLDetailsElement>(null);
   const prices = useMemo(() => priceMap(data.prices), [data.prices]);
   const valuations = useMemo(() => data.categories.map((c) => valueCategory(c, prices)), [data.categories, prices]);
@@ -45,31 +49,38 @@ export function PortfolioPage() {
 
   return (
     <>
-      <div className="page-header">
-        <h1>Portfolio</h1>
-        <div className="row">
-          {canMove(data.categories) && (
-            <button type="button" className="secondary" aria-label="Move between categories" onClick={() => setMoving(true)}>
-              Move<span className="hide-sm">&nbsp;between categories</span>
-            </button>
-          )}
-          {ownsShares && (
-            <button type="button" className="secondary" onClick={() => setSelling(true)}>
-              I sold shares
-            </button>
-          )}
-          <button type="button" onClick={() => navigateTo('invest')}>
-            Invest money
-          </button>
-        </div>
-      </div>
+      <h1>Portfolio</h1>
 
       <Summary valuations={valuations} onEditPrice={setEditing} onShowPrices={showPrices} />
+
+      <div className="page-actions">
+        <button type="button" className="main-action" onClick={() => navigateTo('invest')}>
+          Invest money
+        </button>
+        {data.categories.length > 0 && (
+          <button type="button" className="secondary" onClick={() => setDoing('buy')}>
+            I bought shares
+          </button>
+        )}
+        {ownsShares && (
+          <button type="button" className="secondary" onClick={() => setDoing('sell')}>
+            I sold shares
+          </button>
+        )}
+        {canMove(data.categories) && (
+          <button type="button" className="secondary" onClick={() => setDoing('move')}>
+            Move shares or cash
+          </button>
+        )}
+        <button type="button" className="secondary" onClick={() => navigateTo('history')}>
+          History and undo
+        </button>
+      </div>
       <BackupReminder />
 
       {data.categories.length === 0 && (
         <section className="card empty">
-          <p>There are no categories now. Your past purchases are still listed below.</p>
+          <p>There are no categories now. Your past purchases are still in the history.</p>
           <button type="button" onClick={() => navigateTo('categories')}>
             Set up categories
           </button>
@@ -84,11 +95,10 @@ export function PortfolioPage() {
 
       <BrokerView categories={data.categories} prices={prices} onEditPrice={setEditing} />
 
-      <AllPurchases />
-
       {editing && <PriceEditModal ticker={editing} onClose={() => setEditing(null)} />}
-      {selling && <SellModal onClose={() => setSelling(false)} />}
-      {moving && <MoveModal onClose={() => setMoving(false)} />}
+      {doing === 'buy' && <BuyModal onClose={() => setDoing(null)} />}
+      {doing === 'sell' && <SellModal onClose={() => setDoing(null)} />}
+      {doing === 'move' && <MoveModal onClose={() => setDoing(null)} />}
     </>
   );
 }
@@ -268,6 +278,7 @@ function CategoryCard({
   rate: number | null;
   onEditPrice: (ticker: string) => void;
 }) {
+  const [doing, setDoing] = useState<'targets' | 'cash' | null>(null);
   const hasTargets = category.targets.some((t) => t.percent > 0);
   const all = counted(valuation.investedUsd, unpricedHoldings([valuation]));
 
@@ -286,12 +297,7 @@ function CategoryCard({
             <strong>{countedTotal(all, fmtUsd(valuation.investedUsd), true)}</strong>
             {rate && all !== 'none' && <span className="muted"> ({fmtIls(valuation.investedUsd * rate, true)})</span>}
           </span>
-          {!isZeroMoney(category.cashIls) && (
-            <span>
-              <span className="muted">Cash </span>
-              <strong className={category.cashIls < 0 && !isZeroMoney(category.cashIls) ? 'bad-text' : ''}>{fmtIls(category.cashIls)}</strong>
-            </span>
-          )}
+          <CashButton category={category} onClick={() => setDoing('cash')} />
         </div>
         <OnTarget category={category} valuation={valuation} />
       </div>
@@ -299,7 +305,7 @@ function CategoryCard({
       {!hasTargets && (
         <p className="banner info">
           This category has no target stocks yet.{' '}
-          <button type="button" className="link-button" onClick={() => navigateTo('categories')}>
+          <button type="button" className="link-button" onClick={() => setDoing('targets')}>
             Set its targets
           </button>
         </p>
@@ -310,6 +316,8 @@ function CategoryCard({
       ) : (
         <p className="muted">No stocks yet.</p>
       )}
+      {doing === 'targets' && <EditCategory category={category} onClose={() => setDoing(null)} />}
+      {doing === 'cash' && <CashModal categoryId={category.id} onClose={() => setDoing(null)} />}
     </section>
   );
 }
@@ -323,6 +331,8 @@ function BrokerView({
   prices: Record<string, number>;
   onEditPrice: (ticker: string) => void;
 }) {
+  /** The category's stock pressed, to correct it. */
+  const [opened, setOpened] = useState<{ categoryId: string; ticker: string } | null>(null);
   const rows = allTickers(categories)
     .map((ticker) => {
       const owners = categories
@@ -337,14 +347,14 @@ function BrokerView({
   const all = counted(total, rows.filter((r) => r.price === null));
 
   return (
-    <details className="card broker-view">
+    <details className="card fold broker-view">
       <summary>
         <h2>Broker view</h2>
-        <span className="muted small-text">Total shares of each stock across all categories</span>
+        <span className="fold-summary">Total shares of each stock, to check against your broker</span>
+        <Chevron />
       </summary>
       <p className="muted small-text">
-        Compare these totals with your broker statement — they should match. If one doesn't, press the stock's number of
-        shares in its category above to correct it.
+        These totals should match your broker statement. If one doesn't, press the category whose number is wrong.
       </p>
       {rows.length === 0 ? (
         <p className="muted">You don't own any shares yet.</p>
@@ -355,7 +365,7 @@ function BrokerView({
               <tr>
                 <th>Stock</th>
                 <th className="num">Total shares</th>
-                <th className="num">Price</th>
+                <th className="num hide-sm">Price</th>
                 <th className="num">Value</th>
                 <th>Owned by</th>
               </tr>
@@ -365,7 +375,7 @@ function BrokerView({
                 <tr key={r.ticker}>
                   <td className="ticker">{r.ticker}</td>
                   <td className="num">{fmtShares(r.shares)}</td>
-                  <td className="num">
+                  <td className="num hide-sm">
                     {r.price !== null ? (
                       fmtUsd(r.price)
                     ) : (
@@ -378,10 +388,16 @@ function BrokerView({
                   <td>
                     <div className="owners">
                       {r.owners.map((o) => (
-                        <span key={o.category.id} className="owner-chip">
+                        <button
+                          key={o.category.id}
+                          type="button"
+                          className="owner-chip go"
+                          aria-haspopup="dialog"
+                          onClick={() => setOpened({ categoryId: o.category.id, ticker: r.ticker })}
+                        >
                           <span className="dot" style={{ background: o.category.color }} />
                           {o.category.name} {fmtShares(o.shares)}
-                        </span>
+                        </button>
                       ))}
                     </div>
                   </td>
@@ -395,7 +411,7 @@ function BrokerView({
                 {all !== 'some' && (
                   <>
                     <td />
-                    <td />
+                    <td className="hide-sm" />
                   </>
                 )}
                 <td className="num" colSpan={all === 'some' ? 3 : 1}>
@@ -407,6 +423,7 @@ function BrokerView({
           </table>
         </div>
       )}
+      {opened && <StockModal categoryId={opened.categoryId} ticker={opened.ticker} onClose={() => setOpened(null)} />}
     </details>
   );
 }

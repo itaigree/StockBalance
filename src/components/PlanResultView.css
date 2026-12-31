@@ -254,6 +254,9 @@
   font-size: 0.93rem;
   color: var(--muted);
 }
+.orders + .banner {
+  margin-top: 0.75rem;
+}
 .choose-line {
   margin: 0.75rem 0 0;
 }

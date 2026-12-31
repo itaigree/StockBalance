@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import type { Transaction } from '../types';
-import { transactionFromSale } from '../engine';
+import { mergedTargets, transactionFromSale } from '../engine';
 import { useApp } from '../state/AppState';
 import { newId } from '../lib/ids';
-import { dateFieldIso, fmtIls, fmtOrderShares, fmtRate, fmtUsd, todayLocal } from '../lib/format';
+import { dateFieldIso, fmtDate, fmtIls, fmtOrderShares, fmtRate, fmtUsd, todayLocal } from '../lib/format';
+import { clearFrom, datesNear } from '../lib/washSale';
 import { AmountLine } from './AmountLine';
 import { Modal } from './Modal';
 import { NumberField, UNREADABLE, useUnreadable } from './NumberField';
+import { SoldSoonNote } from './WashSaleNote';
 
 interface Props {
   /** Sell from this category only; otherwise from any category that owns the stock. */
@@ -100,6 +102,12 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
   /** What it comes to by the price, the rate and the fee: used while nothing is typed as received. */
   const estimate = blockedBecause ? null : sumIls(saleWith(null));
 
+  /** The first day Invest buys the stock again (null when that day has come, or no category wants the stock). */
+  const buyFrom =
+    isoDate && new Date(clearFrom(isoDate)) > new Date() && data.categories.some((c) => mergedTargets(c).some((t) => t.ticker === ticker))
+      ? clearFrom(isoDate)
+      : null;
+
   const record = () => {
     if (!sale) return;
     actions.recordTransaction({ ...sale, id: newId() });
@@ -151,6 +159,7 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
             ))}
           </select>
         </label>
+        {isoDate && <SoldSoonNote ticker={ticker} bought={datesNear(data.transactions, 'purchase', ticker, isoDate)} />}
 
         <fieldset className="plain-fieldset amount-lines">
           <legend>Shares sold</legend>
@@ -240,6 +249,12 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
                   .map((x) => `${owners.find((c) => c.id === x.categoryId)?.name} ${fmtIls(x.ils)}`)
                   .join(', ')})`}{' '}
             for the next purchase.
+            {buyFrom && (
+              <div>
+                Invest leaves {ticker} out until {fmtDate(buyFrom)}, unless you ask for it, so it isn't bought back too soon
+                (wash sale).
+              </div>
+            )}
           </div>
         )}
       </form>

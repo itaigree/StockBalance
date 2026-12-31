@@ -60,10 +60,14 @@ the price services. The hosted copy also counts visits anonymously (Cloudflare W
   each category's own page (now vs target as donuts and a table, plus its purchases), Settings.
 - Terms the app uses: category, target, stock group (several stocks sharing one target, split
   equally or by share), contribution rule (fixed amount, percent, the rest, none), carried-over cash,
-  Fewest orders, whole shares, minimum order, max different stocks, I made a purchase, I sold shares, All purchases and sales.
+  Fewest orders, whole shares, minimum order, max different stocks,
+  Choose which stocks to buy, I made a purchase, I sold shares, Move between categories, wash sale, All
+  purchases and sales.
 - Buy only: the app never suggests selling. A sale the user decided on is recorded (I sold shares), and
-  its money goes to the category's cash. Correcting a number of shares never moves cash. The app applies the user's own targets and rules; it does not
-  pick stocks or give financial advice.
+  its money goes to the category's cash. Correcting a number of shares never moves cash. The app
+  applies the user's own targets and rules; it does not pick stocks or give financial advice.
+- Wash sales are a warning, never a block: a stock sold in the last 30 days is left out of the suggested
+  orders until the user asks for it, and can always be bought or sold.
 - Money is exact: split amounts are rounded to 0.01 ₪ so they add up to the total, and every page
   must agree with what was bought, also after a reload.
 - Prices are in USD; money in is in ILS (₪). A stock that is added is checked by getting its price,

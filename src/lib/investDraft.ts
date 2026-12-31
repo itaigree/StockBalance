@@ -29,6 +29,8 @@ export interface InvestInputs {
   excluded?: string[];
   /** The only stocks to buy, chosen by the user; null or missing: the app chooses. */
   chosen?: string[] | null;
+  /** Stocks sold lately that the user buys anyway (optional: older drafts don't have it). */
+  buyBack?: string[];
   /** How each category's money is spread (optional: older drafts don't have it). */
   strategy?: BuyStrategy;
 }

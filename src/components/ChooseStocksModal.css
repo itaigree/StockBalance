@@ -19,10 +19,13 @@
   flex-wrap: wrap;
   gap: 0 0.75rem;
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: 0.93rem;
 }
 .choose-owners .dot {
   margin-right: 0.35rem;
+}
+.choose-sold {
+  display: block;
 }
 .choose-order {
   display: flex;

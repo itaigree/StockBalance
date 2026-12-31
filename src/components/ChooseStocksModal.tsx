@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Category } from '../types';
 import { mergedTargets, type PlanResult } from '../engine';
-import { fmtIls, fmtOrderShares, fmtUsd, listWords } from '../lib/format';
+import { fmtDate, fmtIls, fmtOrderShares, fmtUsd, listWords } from '../lib/format';
+import { clearFrom } from '../lib/washSale';
 import { Modal } from './Modal';
 import { orderChanges } from './PlanResultView';
 import './ChooseStocksModal.css';
@@ -18,12 +19,14 @@ interface Props {
   wholeShares: boolean;
   /** Orders marked as placed in the broker (`orderKey`). */
   placed: string[];
+  /** Stocks sold in the last 30 days, with the date. */
+  sold: Map<string, string>;
   onChoose: (chosen: string[]) => void;
   onClose: () => void;
 }
 
 /** Choose which stocks to buy this round: each category's money is divided between the ones ticked. */
-export function ChooseStocksModal({ stocks, categories, current, planFor, wholeShares, placed, onChoose, onClose }: Props) {
+export function ChooseStocksModal({ stocks, categories, current, planFor, wholeShares, placed, sold, onChoose, onClose }: Props) {
   const [start] = useState(() => stocks.filter((t) => current.orders.some((o) => o.ticker === t)));
   const [ticked, setTicked] = useState(() => new Set(start));
   const chosen = stocks.filter((t) => ticked.has(t));
@@ -80,6 +83,11 @@ export function ChooseStocksModal({ stocks, categories, current, planFor, wholeS
                         </span>
                       ))}
                   </span>
+                  {sold.has(t) && (
+                    <span className="warn-text small-text choose-sold">
+                      Sold on {fmtDate(sold.get(t)!)}: possible wash sale if bought before {fmtDate(clearFrom(sold.get(t)!))}
+                    </span>
+                  )}
                 </span>
                 <span className="choose-order num">
                   {order ? (

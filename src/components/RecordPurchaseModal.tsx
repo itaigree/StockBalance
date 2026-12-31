@@ -4,10 +4,12 @@ import { transactionFromPlan, type PlanResult } from '../engine';
 import { useApp } from '../state/AppState';
 import { newId } from '../lib/ids';
 import { dateFieldIso, fmtIls, fmtOrderShares, fmtRate, fmtUsd, isTicker, listWords, normalizeTicker, todayLocal } from '../lib/format';
+import { soldNear } from '../lib/washSale';
 import { Modal } from './Modal';
 import { placedShares } from './PlanResultView';
 import { NumberField } from './NumberField';
 import { TickerCheckNote, useTickerChecks } from './TickerCheckNote';
+import { BoughtBackNote } from './WashSaleNote';
 
 interface Props {
   plan: PlanResult;
@@ -126,6 +128,12 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
     rate !== usdIls ||
     fee !== fxFeePercent ||
     rows.some((r, i) => r.shares !== start.shares[i] || r.price !== plan.orders[i]?.priceUsd);
+  const bought = exact
+    ? plan.orders.map((o) => o.ticker)
+    : [
+        ...rows.filter((r) => (r.shares ?? 0) > 0).map((r) => r.ticker),
+        ...extras.filter((x) => (x.shares ?? 0) > 0).map((x) => normalizeTicker(x.ticker)),
+      ];
   /** Why "Record purchase" can't be pressed yet, said next to it. */
   const firstExtraError = extras.filter((x) => touched.has(x.key)).map(extraError).find((e) => e !== null);
   const blockedBecause = valid
@@ -468,6 +476,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
             <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. monthly deposit" />
           </label>
         </div>
+        {isoDate && <BoughtBackNote sold={soldNear(data.transactions, bought, isoDate)} />}
       </form>
     </Modal>
   );

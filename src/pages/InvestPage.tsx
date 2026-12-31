@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BuyStrategy, Category } from '../types';
 import { mergedTargets, planPurchase, splitContribution, transactionFromPlan, type PlanResult } from '../engine';
-import { priceMap, useApp } from '../state/AppState';
+import { allTickers, priceMap, useApp } from '../state/AppState';
 import { navigateTo } from '../lib/router';
 import { fmtAgo, fmtDateTime, fmtIls, fmtOrderShares, fmtRate, fmtUsd, isZeroMoney } from '../lib/format';
 import { newId } from '../lib/ids';
@@ -21,6 +21,7 @@ import {
   type SavedPlan,
 } from '../lib/investDraft';
 import { shortRule } from '../lib/rules';
+import { soldNear } from '../lib/washSale';
 import { MarketBar } from '../components/MarketBar';
 import { RateForm } from '../components/RateForm';
 import { NumberField, UNREADABLE } from '../components/NumberField';
@@ -69,6 +70,8 @@ export function InvestPage() {
   /** The only stocks to buy, chosen by the user (null: the app chooses). Each category's money is divided between them. */
   const [chosen, setChosen] = useState<string[] | null>(restored?.chosen ?? null);
   const [choosing, setChoosing] = useState(false);
+  /** Stocks sold in the last 30 days that the user buys anyway. */
+  const [buyBack, setBuyBack] = useState<string[]>(restored?.buyBack ?? []);
   const [strategy, setStrategy] = useState<BuyStrategy>(opened.strategy);
   /** Orders marked as placed in the broker (`orderKey`); kept with the saved plan, not an input. */
   const [placed, setPlaced] = useState<string[]>(draft?.placed ?? []);
@@ -132,6 +135,7 @@ export function InvestPage() {
     setExcluded([]);
     setChosen(null);
     setChoosing(false);
+    setBuyBack([]);
     setPlaced([]);
     setRateOverride(null);
     setWholeShares(settingsOptions.wholeShares);
@@ -157,6 +161,7 @@ export function InvestPage() {
     rateOverride,
     excluded,
     chosen,
+    buyBack,
     strategy,
   };
   // Any change to the inputs or the categories means planning again.
@@ -239,9 +244,13 @@ export function InvestPage() {
   const funded = categories.filter((c) => budgets[c.id] > 0);
   /** The stocks there is money for this round. */
   const buyable = [...new Set(funded.flatMap((c) => mergedTargets(c).map((t) => t.ticker)))];
+  /** Stocks sold in the last 30 days: the app doesn't buy them back by itself (US wash sale rule). */
+  const sold = soldNear(data.transactions, allTickers(categories), new Date().toISOString());
   /** Stocks not to buy when these are skipped and only those are chosen (null: the app chooses). */
   const leaveOut = (skipped: string[], only: string[] | null) =>
-    [...new Set([...skipped, ...(only ? buyable.filter((t) => !only.includes(t)) : [])])].sort();
+    [
+      ...new Set([...skipped, ...buyable.filter((t) => (only ? !only.includes(t) : sold.has(t) && !buyBack.includes(t)))]),
+    ].sort();
   const planWith = (skipped: string[], only: string[] | null): PlanResult | null =>
     usdIls !== null && usdIls > 0 && optionsValid && amountsValid && missingPrices.length === 0
       ? planPurchase({
@@ -639,6 +648,13 @@ export function InvestPage() {
             placed={placed}
             onTogglePlaced={(k) => setPlaced((ps) => (ps.includes(k) ? ps.filter((p) => p !== k) : [...ps, k]))}
             previewSkipped={(skipped) => (mismatch ? null : planWith(skipped, chosen))}
+            sold={sold}
+            held={
+              chosen
+                ? []
+                : leaveOut([], null).filter((t) => !excluded.includes(t) && !plan.orders.some((o) => o.ticker === t))
+            }
+            onBuyBack={(t) => setBuyBack((xs) => [...xs, t].sort())}
             leftOut={leaveOut(excluded, chosen)}
             chosen={chosen !== null}
             onChoose={buyable.length > 0 ? () => setChoosing(true) : undefined}
@@ -770,6 +786,7 @@ export function InvestPage() {
           planFor={(only) => (mismatch ? null : planWith([], only))}
           wholeShares={wholeShares}
           placed={placed}
+          sold={sold}
           onChoose={(only) => {
             setChosen(only);
             setExcluded([]);

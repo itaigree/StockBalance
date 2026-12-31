@@ -321,6 +321,14 @@ describe('planPurchase', () => {
     expect(plan.categories[0].after.positions.find((p) => p.ticker === 'A')!.targetPercent).toBe(50);
   });
 
+  it('spends what is left on one more share when told to spend all, as near to the targets as it can', () => {
+    // A is above its target and a share of B costs more than there is, so by default the money waits.
+    const c = cat('p', { A: 10, B: 90 }, { A: 10 });
+    const run = (o: object) => orderMap(planPurchase(input([c], { A: 100, B: 5000 }, { p: 950 }, { wholeShares: true, ...o })));
+    expect(run({})).toEqual({});
+    expect(run({ spendAll: true })).toEqual({ A: 9 });
+  });
+
   it('keeps the money as cash when every stock of a category is excluded', () => {
     const plan = planPurchase(input([cat('p', { A: 100 }), cat('q', { B: 100 })], { A: 1, B: 1 }, { p: 100, q: 100 }, { excludeTickers: ['A'] }));
     expect(orderMap(plan)).toEqual({ B: 100 });

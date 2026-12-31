@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Transaction } from '../types';
-import { mergeCategories, splitCategory } from './categoryOps';
+import { mergeCategories, splitCategory, moveBetweenCategories } from './categoryOps';
 import { applyTransaction, revertTransaction } from './ledger';
 import { categoryPurchaseSummary } from './summary';
 
@@ -125,5 +125,39 @@ describe('splitCategory', () => {
     expect(() => splitCategory([eitan], { sourceId: 'Eitan', newCategory: { ...newCategory, name: 'eitan' }, moveShares: {}, moveCashIls: 0 })).toThrow(
       /already has this name/,
     );
+  });
+});
+
+describe('moveBetweenCategories', () => {
+  const from = cat('A', { VT: 5, VTI: 1.5 }, 100.5);
+  const to = cat('B', { VT: 2 }, -40);
+  const other = cat('C', { VT: 9 }, 7);
+
+  it('moves shares and cash, and changes nothing else', () => {
+    const before = structuredClone([from, other, to]);
+    const r = moveBetweenCategories([from, other, to], { fromId: 'A', toId: 'B', shares: { VT: 1.25, VTI: 1.5 }, cashIls: 60.25 });
+    expect(r).toEqual([
+      { ...from, holdings: { VT: 3.75 }, cashIls: 40.25 },
+      other,
+      { ...to, holdings: { VT: 3.25, VTI: 1.5 }, cashIls: 20.25 },
+    ]);
+    expect([from, other, to]).toEqual(before);
+  });
+
+  it('gives everything back when moved the other way', () => {
+    const there = moveBetweenCategories([from, to], { fromId: 'A', toId: 'B', shares: { VT: 0.1 }, cashIls: 0.1 });
+    expect(moveBetweenCategories(there, { fromId: 'B', toId: 'A', shares: { VT: 0.1 }, cashIls: 0 })[0].holdings).toEqual(from.holdings);
+  });
+
+  it('refuses more than there is, nothing at all, and the same or a missing category', () => {
+    const move = (o: object) => () => moveBetweenCategories([from, to], { fromId: 'A', toId: 'B', shares: {}, cashIls: 0, ...o });
+    expect(move({ shares: { VT: 5.1 } })).toThrow(/only 5 VT/);
+    expect(move({ shares: { VT: -1 } })).toThrow(/invalid/);
+    expect(move({ cashIls: 101 })).toThrow(/cash/);
+    // B owes cash, so it has none to give.
+    expect(move({ fromId: 'B', toId: 'A', cashIls: 1 })).toThrow(/cash/);
+    expect(move({})).toThrow('Enter what to move.');
+    expect(move({ toId: 'A', cashIls: 1 })).toThrow('two different');
+    expect(move({ toId: 'gone', cashIls: 1 })).toThrow('two different');
   });
 });

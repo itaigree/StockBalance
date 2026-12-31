@@ -394,7 +394,8 @@ function roundOrders(
 
 /**
  * Step 3b (whole shares): spend leftovers on one more share at a time of the `tickers` given,
- * choosing the share that reduces the balance objective the most, until no extra share helps.
+ * choosing the share that reduces the balance objective the most, until no extra share helps. With
+ * `spendAll` it goes on while a share can be paid for, choosing the one that harms the balance least.
  * Mutates `shares` and `orderShares`.
  */
 function topUp(
@@ -431,6 +432,8 @@ function topUp(
     ];
   };
   const candidates = [...tickers].sort();
+  /** No extra share helps any more, and the money is spent anyway (`spendAll`). */
+  let spending = false;
 
   for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
     let best: { t: string; payers: number[]; pay: number[]; delta: number } | null = null;
@@ -442,26 +445,31 @@ function topUp(
 
       // Only categories still below their target for t (and for its group) pay, and each at most
       // 2 × its smallest gap, so no category ends further from a target than before (each of its
-      // a·(a − 2·gap) stays ≤ 0). A group at or above its target is never bought.
+      // a·(a − 2·gap) stays ≤ 0). A group at or above its target is never bought. (When spending all the
+      // money, whoever has some left pays.)
       const payers: number[] = [];
       const terms: { gap: number; weight: number }[][] = [];
       for (let i = 0; i < cats.length; i++) {
         if (!cats[i].weights.has(t) || !(leftover[i] > EPS)) continue;
         const ts = termsOf(i, t);
-        if (ts.some((x) => !(x.gap > EPS))) continue;
+        if (!spending && ts.some((x) => !(x.gap > EPS))) continue;
         payers.push(i);
         terms.push(ts);
       }
       const gaps = terms.map((ts) => Math.min(...ts.map((x) => x.gap)));
-      const caps = payers.map((i, k) => Math.min(leftover[i], 2 * gaps[k]));
+      const caps = payers.map((i, k) => (spending ? leftover[i] : Math.min(leftover[i], 2 * gaps[k])));
       if (sum(caps) < p - EPS) continue;
 
       const pay = splitCost(p, gaps, caps);
       // Change in Σ (v − g)² / w for each payer: a·(a − 2·gap) / w per term.
       const delta = sum(terms.map((ts, k) => sum(ts.map((x) => (pay[k] * (pay[k] - 2 * x.gap)) / x.weight))));
-      if (delta < -EPS && (!best || delta < best.delta)) best = { t, payers, pay, delta };
+      if ((spending || delta < -EPS) && (!best || delta < best.delta)) best = { t, payers, pay, delta };
     }
-    if (!best) return;
+    if (!best) {
+      if (spending || !options.spendAll) return;
+      spending = true;
+      continue;
+    }
 
     const p = price(best.t);
     orderShares.set(best.t, (orderShares.get(best.t) ?? 0) + 1);

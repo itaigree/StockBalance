@@ -131,6 +131,60 @@ test('phone: correct a number of shares, then record a sale, also after a reload
   await noSidewaysScroll();
 });
 
+test('phone: move between categories, sell, and choose what to buy without the stock just sold', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fits = async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    const dialog = page.getByRole('dialog');
+    if (await dialog.isVisible()) expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
+  };
+  const saved = async () => page.evaluate(() => JSON.parse(localStorage.getItem('stockbalance:data')!));
+  const category = async (id: string) => (await saved()).categories.find((c: { id: string }) => c.id === id);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load sample data' }).click();
+  await expect(page.getByText('3.6512')).toBeAttached();
+
+  await page.getByRole('button', { name: 'Move between categories' }).click();
+  await page.getByLabel('From').selectOption({ label: 'Kids' });
+  await page.getByLabel('Shares of VOO to move').fill('1.5');
+  await page.getByLabel('Cash to move in ILS').fill('100');
+  await fits();
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(await category('sample-kids')).toMatchObject({ holdings: { VOO: 2, BND: 5 }, cashIls: 150 });
+  expect(await category('sample-pension')).toMatchObject({ holdings: { VOO: 41.5 }, cashIls: 100 });
+  expect((await saved()).transactions).toEqual([]);
+
+  await page.getByRole('button', { name: 'I sold shares' }).click();
+  await page.getByRole('dialog').getByLabel('Stock').selectOption('BND');
+  await page.getByLabel('Shares of BND sold from Pension').fill('3');
+  await expect(page.getByText(/^Invest leaves BND out until/)).toBeVisible();
+  await fits();
+  await page.getByRole('button', { name: 'Record sale' }).click();
+
+  // BND is left out by itself; then only two stocks are chosen, and the choice survives a reload.
+  await page.getByRole('link', { name: 'Invest', exact: true }).click();
+  await page.getByLabel('Amount to invest in ILS').fill('20000');
+  const orders = page.getByRole('region', { name: 'Orders to place' });
+  const copy = orders.getByRole('button', { name: /^Copy .* shares of/ });
+  await expect(orders.getByRole('button', { name: 'Buy BND anyway' })).toBeVisible();
+  await expect(copy).toHaveText(['7', '17', '1']);
+  for (const t of ['VOO', 'VXUS', 'QQQ']) await expect(orders.getByRole('button', { name: `Skip ${t}…` })).toBeVisible();
+  await fits();
+  await page.getByRole('button', { name: 'Choose which stocks to buy' }).click();
+  await expect(page.getByRole('checkbox', { name: /^BND.*possible wash sale/ })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Untick all' }).click();
+  await page.getByText('QQQ', { exact: true }).last().click();
+  await page.getByRole('checkbox', { name: /^VXUS/ }).check();
+  await fits();
+  await page.getByRole('button', { name: 'Buy these' }).click();
+  await expect(copy).toHaveCount(2);
+  await page.reload();
+  await expect(copy).toHaveCount(2);
+  await expect(orders.getByText('You chose what to buy this round.')).toBeVisible();
+  await fits();
+});
+
 test('data survives a reload, and backups download and restore', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Load sample data' }).click();

@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Category } from '../types';
 import { mergedTargets, roundWeights, type CategoryPlan, type PlanResult } from '../engine';
-import { fmtIls, fmtOrderShares, fmtPercent, fmtRate, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
+import { fmtDate, fmtIls, fmtOrderShares, fmtPercent, fmtRate, fmtShares, fmtUsd, isZeroMoney, listWords } from '../lib/format';
 import { groupOf } from '../lib/targetGroups';
+import { clearFrom } from '../lib/washSale';
+import { BoughtBackNote } from './WashSaleNote';
 import { WeightBar } from './WeightBar';
 import './PlanResultView.css';
 
@@ -72,6 +74,18 @@ interface OrdersProps {
   /** Orders marked as placed in the broker (`orderKey`). */
   placed: string[];
   onTogglePlaced: (key: string) => void;
+  /** Stocks sold in the last 30 days, with the date (`soldNear`). */
+  sold: Map<string, string>;
+  /** Those of them left out, so they aren't bought back too soon. */
+  held: string[];
+  onBuyBack: (ticker: string) => void;
+  /** Every stock left out this round: skipped, sold lately or not chosen. */
+  leftOut: string[];
+  /** The user chose which stocks to buy this round. */
+  chosen: boolean;
+  /** Opens the choice of stocks (missing when there is nothing to choose from). */
+  onChoose?: () => void;
+  onLetAppChoose: () => void;
 }
 
 /**
@@ -90,6 +104,13 @@ export function ReceiptOrders({
   previewSkipped,
   placed,
   onTogglePlaced,
+  sold,
+  held,
+  onBuyBack,
+  leftOut,
+  chosen,
+  onChoose,
+  onLetAppChoose,
 }: OrdersProps) {
   /** What the copy confirmation says; `value` when copying failed, to select by hand. */
   const [copied, setCopied] = useState<{ text: string; value?: string } | null>(null);
@@ -170,6 +191,30 @@ export function ReceiptOrders({
 
   const placedCount = plan.orders.filter((o) => placed.includes(orderKey(o))).length;
   const leftovers = plan.categories.filter((c) => !isZeroMoney(c.leftoverIls));
+  const choice = chosen ? (
+    <p className="choose-line">
+      You chose what to buy this round.{' '}
+      {onChoose && (
+        <>
+          <button type="button" className="link-button" onClick={onChoose}>
+            Change
+          </button>
+          {' · '}
+        </>
+      )}
+      <button type="button" className="link-button" onClick={onLetAppChoose}>
+        Let the app choose
+      </button>
+    </p>
+  ) : (
+    onChoose && (
+      <p className="choose-line">
+        <button type="button" className="secondary small" onClick={onChoose}>
+          Choose which stocks to buy
+        </button>
+      </p>
+    )
+  );
 
   return (
     <>
@@ -183,7 +228,7 @@ export function ReceiptOrders({
         </div>
       )}
 
-      {plan.orders.length === 0 && excluded.length === 0 ? (
+      {plan.orders.length === 0 && excluded.length === 0 && held.length === 0 ? (
         <div className="receipt-section">
           <p className="receipt-empty">
             Nothing to buy with these amounts this time. Keep the money as cash in its categories, and it will be added
@@ -194,6 +239,7 @@ export function ReceiptOrders({
               Keep the money as cash for next time
             </button>
           )}
+          {choice}
         </div>
       ) : (
         <section className="receipt-section" aria-labelledby="orders-title" ref={measure}>
@@ -307,7 +353,7 @@ export function ReceiptOrders({
                   const placedHit = changes.filter((c) => c.placed);
                   // Said only when it's the whole story: one category buys the stock this round.
                   const owner = owners.length === 1 ? byId.get(owners[0].categoryId) : undefined;
-                  const group = owner ? groupOfSkipped(o.ticker, owner, excluded) : null;
+                  const group = owner ? groupOfSkipped(o.ticker, owner, leftOut) : null;
                   const staysAsCash = preview !== null && changes.length === 0;
                   rows.push(
                     <tr key={`${o.ticker}-ask`} className="skip-confirm">
@@ -373,6 +419,24 @@ export function ReceiptOrders({
                   </td>
                 </tr>
               ))}
+              {held.map((t) => (
+                <tr key={t} className="excluded-row">
+                  <td className="placed-col" />
+                  <td className="order-stock">
+                    <span className="ticker order-ticker">{t}</span>
+                  </td>
+                  <td colSpan={3}>
+                    <span className="muted">
+                      Sold on {fmtDate(sold.get(t)!)}. If that was at a loss, buying it before{' '}
+                      {fmtDate(clearFrom(sold.get(t)!))} is a wash sale, so it's left out; its money{' '}
+                      {plan.orders.length > 0 ? 'went to the other stocks' : 'stays as cash'}.
+                    </span>{' '}
+                    <button type="button" className="link-button" aria-label={`Buy ${t} anyway`} onClick={() => onBuyBack(t)}>
+                      Buy anyway
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
             <tfoot>
               <tr>
@@ -392,13 +456,16 @@ export function ReceiptOrders({
           </table>
           {plan.orders.length === 0 && (
             <p className="receipt-empty">
-              Nothing is bought with these stocks skipped. Buy one again, or keep the money as cash for next time.
+              Nothing is bought with these stocks {excluded.length > 0 ? 'skipped' : 'left out'}. Buy one{' '}
+              {excluded.length > 0 ? 'again' : 'anyway'}, or keep the money as cash for next time.
             </p>
           )}
+          <BoughtBackNote sold={new Map(plan.orders.flatMap((o) => (sold.has(o.ticker) ? [[o.ticker, sold.get(o.ticker)!]] : [])))} />
+          {choice}
         </section>
       )}
 
-      {(plan.orders.length > 0 || excluded.length > 0) && (
+      {(plan.orders.length > 0 || excluded.length > 0 || held.length > 0) && (
         <div className="receipt-grand">
           <div className="receipt-grand-line">
             <span>Stays as cash</span>
@@ -572,7 +639,7 @@ function CategoryPlanCard({
 }
 
 /** How the orders differ after a change: dropped, changed and added orders, placed ones marked. */
-function orderChanges(
+export function orderChanges(
   before: { ticker: string; shares: number }[],
   after: { ticker: string; shares: number }[],
   placed: string[],
@@ -605,9 +672,4 @@ function groupOfSkipped(
     .filter((x) => x.group === group && x.ticker !== ticker && x.percent > 0 && !excluded.includes(x.ticker))
     .map((x) => x.ticker);
   return others.length > 0 ? { category: c.name, name: group, others } : null;
-}
-
-/** "A", "A and B", "A, B and C". */
-function listWords(items: string[]): string {
-  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }

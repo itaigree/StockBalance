@@ -116,6 +116,9 @@ tickers were all dropped keeps its budget as cash (warning: it will be included 
   - A new order (ticker not bought yet) must respect `maxTickers`, and every order must end up at
     least `minOrderUsd`.
   - Pick the candidate that decreases `E` the most; stop when no candidate decreases `E`.
+  - With `spendAll` (stocks the user chose, below) it then goes on: every category with money left and `t`
+    as a target may pay with all of it, and the share that raises `E` the least is bought, until what
+    is left can't pay for a share of any chosen stock.
 - If an order ended below `minOrderUsd` after rounding, ban that ticker and start again from step 1.
 - If some tickers were dropped in step 2 and a ticker that kept its place couldn't buy even one
   share, ban those wasted tickers and start again from step 1, so the dropped tickers get another
@@ -216,6 +219,14 @@ owns of it. Nothing else changes: not the category's cash, and nothing is added 
 and sales. 0 removes the stock from the holdings (it stays in the table while it has a target). The
 category editor's *Shares owned* does the same for several stocks at once.
 
+## Moving between categories (`moveBetweenCategories`)
+
+*Move between categories* on the Portfolio page, on a category's page and in the dialog above takes shares
+and cash, up to what the category has, and adds them to another. A category whose cash is below 0 has none
+to give, but can get some. Nothing is bought or sold, so nothing is added to the list of purchases and
+sales, past purchases stay where they were recorded, and moving the same back undoes it. The amounts typed
+on the Invest page stay, and the plan is made again.
+
 ## Recording a sale (`transactionFromSale`)
 
 *I sold shares* on the Portfolio page sells from any category that owns the stock; on a category's page
@@ -235,6 +246,24 @@ sales have their own table; *Left over* counts their money, while *Money put in*
 
 A sale doesn't start the Invest page over, as a purchase does: the amounts typed there stay, and the
 plan is made again for the categories as they are after the sale.
+
+## Wash sales (`src/lib/washSale.ts`)
+
+By US tax rules a loss on shares sold doesn't count now when the same stock is bought from 30 days before
+the sale to 30 days after it: 61 days with the day of the sale. So the wait is 30 days on each side, and
+the 31st day after is clear. The app goes by calendar days and by the ticker, over all categories (one
+broker account):
+
+- On the Invest page a stock sold in the last 30 days is left out (`excludeTickers`, as if it was skipped),
+  and its row says until when. As with a skipped stock, its money goes to the category's other stocks, even
+  past their usual targets; later purchases balance that again. *Buy anyway* puts it back for this round, with a warning under the orders.
+- When the user chooses the stocks, such a stock says so and starts unticked.
+- Recording a purchase warns about a stock sold within 30 days of the purchase's date, and recording a
+  sale about purchases within 30 days of the sale's date. Neither is blocked.
+
+The app can't tell a loss from a gain (it doesn't know what the shares cost), so it warns about every sale.
+It doesn't see "substantially identical" funds with another ticker, other accounts, or what isn't recorded in
+it. Moving shares between categories is not a sale.
 
 ## Persistence
 
@@ -395,6 +424,17 @@ stocks are excluded) the excluded target is dropped and the category's remaining
 up proportionally, so the money that would have gone to it is spread over the other stocks (the cap
 at the target value then applies to these scaled targets). A category whose stocks are all excluded
 keeps its budget as cash.
+
+## Choosing the stocks of a purchase
+
+*Choose which stocks to buy*, under the orders, lists the target stocks of the categories that get money
+this round, with the app's own orders ticked. The stocks left unticked are excluded as above, so all the
+money of each category is divided between its ticked stocks, to end as near to their targets as it can. A
+ticked stock may still get nothing, when the others are further below their targets or what is left isn't
+enough for a share; the dialog says so as stocks are ticked. A category with no ticked stock keeps its
+money as cash. The limits that keep the orders few (fewest orders, minimum order, max different stocks) are
+for when the app chooses, so they don't apply, and `spendAll` buys more shares while there is money for
+one. The choice is for this round: it is kept with the saved plan, and *Let the app choose* ends it.
 
 ## Recording what was actually bought
 

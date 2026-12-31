@@ -11,6 +11,7 @@ import { AllPurchases } from '../components/AllPurchases';
 import { BackupReminder } from '../components/Backup';
 import { ImportHoldings } from '../components/ImportHoldings';
 import { MarketFold } from '../components/MarketBar';
+import { MoveModal, canMove } from '../components/MoveModal';
 import { OnTarget } from '../components/OnTarget';
 import { PositionsTable } from '../components/PositionsTable';
 import { PriceEditModal } from '../components/PriceEditModal';
@@ -25,6 +26,7 @@ export function PortfolioPage() {
   const { data } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
+  const [moving, setMoving] = useState(false);
   const pricesFold = useRef<HTMLDetailsElement>(null);
   const prices = useMemo(() => priceMap(data.prices), [data.prices]);
   const valuations = useMemo(() => data.categories.map((c) => valueCategory(c, prices)), [data.categories, prices]);
@@ -46,6 +48,11 @@ export function PortfolioPage() {
       <div className="page-header">
         <h1>Portfolio</h1>
         <div className="row">
+          {canMove(data.categories) && (
+            <button type="button" className="secondary" aria-label="Move between categories" onClick={() => setMoving(true)}>
+              Move<span className="hide-sm">&nbsp;between categories</span>
+            </button>
+          )}
           {ownsShares && (
             <button type="button" className="secondary" onClick={() => setSelling(true)}>
               I sold shares
@@ -81,6 +88,7 @@ export function PortfolioPage() {
 
       {editing && <PriceEditModal ticker={editing} onClose={() => setEditing(null)} />}
       {selling && <SellModal onClose={() => setSelling(false)} />}
+      {moving && <MoveModal onClose={() => setMoving(false)} />}
     </>
   );
 }

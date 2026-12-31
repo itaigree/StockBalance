@@ -27,6 +27,10 @@ export interface InvestInputs {
   rateOverride: number | null;
   /** Stocks the user unticked for this purchase (optional: older drafts don't have it). */
   excluded?: string[];
+  /** The only stocks to buy, chosen by the user; null or missing: the app chooses. */
+  chosen?: string[] | null;
+  /** Stocks sold lately that the user buys anyway (optional: older drafts don't have it). */
+  buyBack?: string[];
   /** How each category's money is spread (optional: older drafts don't have it). */
   strategy?: BuyStrategy;
 }

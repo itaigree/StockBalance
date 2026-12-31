@@ -88,6 +88,11 @@ export function fmtAgo(iso: string, now: Date = new Date()): string {
   return `${days} day${days === 1 ? '' : 's'} ago`;
 }
 
+/** "A", "A and B", "A, B and C". */
+export function listWords(items: string[]): string {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
 /**
  * A ticker the app accepts when typed: letters, digits and . - = ^ (e.g. VOO, BRK.B, MXWO.L), up to
  * 20 characters like saved and imported data, so anything that was imported can still be saved.

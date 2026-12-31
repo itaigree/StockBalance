@@ -15,7 +15,9 @@ you invest so that every category stays balanced the way you want.
   **merges them into one order per stock**, so you place as few orders as possible. It also tells
   you how many shekels to convert to dollars. Choose *Fewest orders* (Settings → Purchase
   defaults, or Options on the Invest page) to fill the stock furthest below its target first, then
-  the next, instead of spreading the money over every stock below target.
+  the next, instead of spreading the money over every stock below target. Or press *Choose which
+  stocks to buy* under the orders and tick them yourself: all the money of each category is then
+  divided between its ticked stocks.
 - **Record.** After you buy, press *I made a purchase* and record what was actually bought. The
   shares go to the right categories, and any leftover money stays with its category for next time.
   The purchase shows on each category's page and in *All purchases and sales* on the Portfolio page,
@@ -23,6 +25,12 @@ you invest so that every category stays balanced the way you want.
 - **Correct or sell.** Press a stock's number of shares, on the Portfolio page or its category's page,
   to correct it: only the number changes, never the cash. If you sold shares in the broker app, press
   *I sold shares*: they leave the category, and the money goes to its cash for the next purchase.
+- **Move.** *Move between categories* moves shares and cash from one category to another. Nothing is
+  bought or sold.
+- **Wash sales.** A stock you sold is left out of your purchases for 30 days, unless you ask for it, and
+  the app warns when you record a sale within 30 days of buying the same stock. This is a US tax rule, and
+  it matters only for shares sold at a loss. The app doesn't know what your shares cost, so it warns about
+  every sale, and it sees only the same ticker and what is recorded in it.
 - **Category pages.** Each category has its own page: what it holds compared with its targets (in
   pie charts and a table) and every purchase made for it.
 - **Private.** Everything is stored only in your browser and is never uploaded. Only ticker symbols are

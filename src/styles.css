@@ -946,27 +946,27 @@ label {
   margin: 0 0 0.5rem;
 }
 /* The sale dialog: one line per category that owns the stock. */
-.stack > .sell-shares {
+.stack > .amount-lines {
   margin-top: 0.75rem;
 }
-.sell-line {
+.amount-line-row {
   display: grid;
   grid-template-columns: 1fr auto auto;
   align-items: center;
   gap: 0.35rem 0.6rem;
 }
-.sell-line + .sell-line {
+.amount-line-row + .amount-line-row {
   margin-top: 0.5rem;
 }
-.sell-owner {
+.amount-line-name {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.sell-error {
+.amount-line-error {
   grid-column: 1 / -1;
 }
 @media (pointer: coarse) {
-  .sell-line button {
+  .amount-line-row button {
     min-width: 44px;
     justify-content: center;
   }

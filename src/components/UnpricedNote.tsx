@@ -1,5 +1,5 @@
 import { useApp } from '../state/AppState';
-import { fmtShares } from '../lib/format';
+import { fmtIls, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
 import { TickerList } from './TickerList';
 
 type Unpriced = { ticker: string; shares: number }[];
@@ -14,6 +14,13 @@ export function counted(investedUsd: number, unpriced: { ticker: string }[]): Co
 /** A total as far as it is known: "$9,915", "At least $9,915" or "—" (`inline`: in the middle of a line). */
 export function countedTotal(all: Counted, total: string, inline = false): string {
   return all === 'all' ? total : all === 'none' ? '—' : `${inline ? 'at least' : 'At least'} ${total}`;
+}
+
+/** Stocks and cash as one amount in shekels; dollars and shekels can't be one figure without a rate ("$9,915 + ₪250"). */
+export function totalValue(investedUsd: number, cashIls: number, usdIls: number | null): string {
+  if (usdIls) return fmtIls(investedUsd * usdIls + cashIls, true);
+  const cash = isZeroMoney(cashIls) ? '' : ` ${cashIls < 0 ? '−' : '+'} ${fmtIls(Math.abs(cashIls), true)}`;
+  return `${fmtUsd(investedUsd, true)}${cash}`;
 }
 
 /** Under a total that isn't whole: which stocks have no price, what that leaves out, and a way to type the price. */

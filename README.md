@@ -28,7 +28,7 @@ you invest so that every category stays balanced the way you want.
 - **Move.** *Move shares or cash* moves them from one category to another. Nothing is bought or sold.
 - **Everything about a stock is one press away.** Press a stock, on the Portfolio page or its
   category's page, to see what you can do with it: buy, sell, move, correct the number of shares,
-  change its price or its target. Press a category's cash to correct it. Its *More…* button has the
+  change its price or its target, or stop buying it and keep the shares. Press a category's cash to correct it. Its *More…* button has the
   rest: merge, split and delete.
 - **Every change can be undone.** After each one the app says what it did, with *Undo* beside it.
 - **Wash sales.** A stock you sold is left out of your purchases for 30 days, unless you ask for it, and

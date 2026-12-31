@@ -4,7 +4,6 @@ import { mergeCategories, splitCategory } from '../engine';
 import { useApp } from '../state/AppState';
 import { CATEGORY_COLORS, newId } from '../lib/ids';
 import { fmtIls, fmtShares } from '../lib/format';
-import { clearDraft } from '../lib/investDraft';
 import { Modal } from './Modal';
 import { NumberField } from './NumberField';
 
@@ -65,7 +64,6 @@ export function MergeModal({
               const absorbId = keep!.id === category.id ? other!.id : category.id;
               const r = mergeCategories(data.categories, data.transactions, { keepId: keep!.id, absorbId, name });
               actions.change(`${category.name} and ${other!.name} were merged into ${name.trim()}.`, { type: 'setBooks', books: r });
-              clearDraft(); // a saved Invest plan may refer to the removed category
               onDone(keep!.id);
             }}
           >
@@ -223,7 +221,6 @@ export function SplitModal({ category: opened, onClose }: { category: Category; 
                   moveCashIls: cash ?? 0,
                 });
                 actions.change(`${trimmed} was split off from ${category.name}.`, { type: 'setBooks', books: { categories } });
-                clearDraft();
                 onClose();
               } catch (e) {
                 setSplitError(e instanceof Error ? e.message : String(e));

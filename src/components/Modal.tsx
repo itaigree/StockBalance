@@ -25,6 +25,9 @@ interface Props {
   keepOpen?: boolean;
 }
 
+/** Where each open dialog gives the focus back to, for a dialog that takes its place. */
+const returnsTo = new WeakMap<Element, HTMLElement | null>();
+
 /** Simple accessible modal dialog. Closes on Escape, Android's Back or backdrop click; Tab stays inside it. */
 export function Modal({ title, onClose, children, footer, wide, keepOpen = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
@@ -33,8 +36,13 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
   const keepOpenRef = useRef(keepOpen);
   keepOpenRef.current = keepOpen;
   // Where focus was when the dialog opened, read while rendering — before an autoFocus field inside
-  // the dialog takes it — so it can go back there on close.
-  const [previous] = useState(() => document.activeElement as HTMLElement | null);
+  // the dialog takes it — so it can go back there on close. A dialog opened from another one, in its
+  // place, goes back to where that one was opened from.
+  const [previous] = useState(() => {
+    const active = document.activeElement as HTMLElement | null;
+    const replaced = active?.closest('.modal');
+    return replaced ? (returnsTo.get(replaced) ?? null) : active;
+  });
   /** The field inside the dialog that took focus on opening (autoFocus), to keep it there. */
   const initialFocus = useRef<HTMLElement | null>(null);
   /** Whether the last press started on the backdrop itself (not on its scrollbar, not in the dialog). */
@@ -42,6 +50,7 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
 
   // Read before a dialog this one takes the place of gives focus back to the page (its cleanup below).
   useLayoutEffect(() => {
+    if (ref.current) returnsTo.set(ref.current, previous);
     if (ref.current?.contains(document.activeElement)) initialFocus.current = document.activeElement as HTMLElement;
   }, []);
 

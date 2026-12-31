@@ -95,7 +95,10 @@ function MarketControls({ folded = false }: { folded?: boolean }) {
             onSubmit={(e) => {
               e.preventDefault();
               if (fxDraft !== null && fxDraft > 0) {
-                actions.setManualFx(fxDraft);
+                actions.change(`The USD/ILS rate is now ${fmtRate(fxDraft)}${data.fx ? ` (it was ${fmtRate(data.fx.usdIls)})` : ''}.`, {
+                  type: 'setFx',
+                  fx: { usdIls: fxDraft, asOf: new Date().toISOString(), source: 'manual' },
+                });
                 setEditingFx(false);
               }
             }}

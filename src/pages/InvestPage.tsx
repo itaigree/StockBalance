@@ -44,7 +44,10 @@ export function InvestPage() {
   const restored = draft?.inputs;
   const [total, setTotal] = useState<number | null>(restored?.total ?? null);
   /** Amounts the user typed for this purchase (category id → ILS). */
-  const [overrides, setOverrides] = useState<Record<string, number | null>>(restored?.overrides ?? {});
+  const [overrides, setOverrides] = useState<Record<string, number | null>>(() =>
+    // Not those of a category deleted or merged since.
+    Object.fromEntries(Object.entries(restored?.overrides ?? {}).filter(([id]) => categories.some((c) => c.id === id))),
+  );
   /** The category that gets "all the rest": the total minus every other category's amount. */
   const [restId, setRestId] = useState<string | null>(restored?.restId ?? null);
   const [useCash, setUseCash] = useState(restored?.useCash ?? true);

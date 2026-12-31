@@ -4,7 +4,7 @@ import { priceMap, useApp } from '../state/AppState';
 import { categoryHref, navigateTo } from '../lib/router';
 import { focusPageTitle } from '../lib/focus';
 import { describeRule } from '../lib/rules';
-import { fmtIls, fmtUsd } from '../lib/format';
+import { fmtUsd } from '../lib/format';
 import { BuyModal } from '../components/BuyModal';
 import { CashButton } from '../components/CashButton';
 import { CashModal } from '../components/CashModal';
@@ -16,7 +16,7 @@ import { PriceEditModal } from '../components/PriceEditModal';
 import { RateForm } from '../components/RateForm';
 import { SellModal } from '../components/SellModal';
 import { StockDonuts } from '../components/StockDonuts';
-import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
+import { UnpricedNote, counted, countedTotal, totalValue } from '../components/UnpricedNote';
 
 /** One category in detail: its value, its mix of stocks now vs target, and its purchases. */
 export function CategoryPage({ categoryId }: { categoryId: string }) {
@@ -62,7 +62,7 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
       <section className="card summary" aria-label="Summary">
         <div className="muted small-text">Total value</div>
         <div className="big-number">
-          {countedTotal(all, rate ? fmtIls(valuation.investedUsd * rate + category.cashIls, true) : fmtUsd(valuation.investedUsd, true))}
+          {countedTotal(all, totalValue(valuation.investedUsd, category.cashIls, rate))}
         </div>
         <div className="category-totals">
           <span>

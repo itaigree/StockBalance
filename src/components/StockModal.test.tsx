@@ -22,6 +22,7 @@ describe('pressing a stock', () => {
       'Correct the number of shares',
       'Change the price',
       'Change the target',
+      'Stop buying it',
     ]);
   });
 
@@ -30,7 +31,13 @@ describe('pressing a stock', () => {
     delete data.categories[0].holdings.BND;
     const { user } = renderApp('portfolio', data);
     await user.click(screen.getByRole('button', { name: 'BND in Pension' }));
-    expect(actionsOf(screen.getByRole('dialog'))).toEqual(['I bought shares', 'Correct the number of shares', 'Change the price', 'Change the target']);
+    expect(actionsOf(screen.getByRole('dialog'))).toEqual([
+      'I bought shares',
+      'Correct the number of shares',
+      'Change the price',
+      'Change the target',
+      'Stop buying it',
+    ]);
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'AAPL in Investments' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('It has no target, so it is kept, but the app never buys more of it.');
@@ -76,19 +83,33 @@ describe('the notice of what was just done', () => {
     await waitFor(() => expect(category(savedData(), 'Kids').holdings.VOO).toBe(4));
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(category(savedData(), 'Kids').holdings.VOO).toBe(3.5));
-    expect(notice()).toHaveTextContent('Undone.');
-    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    expect(notice()).toHaveTextContent('Undone: Kids now has 4 VOO (it was 3.5).');
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    await waitFor(() => expect(category(savedData(), 'Kids').holdings.VOO).toBe(4));
+    expect(notice()).not.toHaveTextContent('Undone');
   });
 
-  it('keeps a price that arrived since, when the change is undone', async () => {
+  it('is about a price typed since, and takes back only that', async () => {
     const { user } = renderApp('portfolio', sample());
     await correctVoo(user);
     await user.click(screen.getByRole('button', { name: 'VOO in Kids' }));
     await user.click(screen.getByRole('button', { name: 'Change the price' }));
     const field = screen.getByLabelText('Price of VOO in USD');
     await user.clear(field);
-    await user.type(field, '600');
+    await user.type(field, '56');
     await user.click(screen.getByRole('button', { name: 'Save price' }));
+    expect(notice()).toHaveTextContent("VOO's price is now $56.00 (it was $560.00).");
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(savedData().prices.VOO).toEqual(sample().prices.VOO));
+    expect(category(savedData(), 'Kids').holdings.VOO).toBe(4);
+  });
+
+  it('stays when another copy of the app only saves a new price, and Undo keeps that price', async () => {
+    const { user } = renderApp('portfolio', sample());
+    await correctVoo(user);
+    const other = savedData();
+    other.prices.VOO.priceUsd = 600;
+    saveFromOtherCopy(other);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(category(savedData(), 'Kids').holdings.VOO).toBe(3.5));
     expect(savedData().prices.VOO.priceUsd).toBe(600);
@@ -125,6 +146,80 @@ describe('the notice of what was just done', () => {
   });
 });
 
+describe('the target of a stock', () => {
+  it('is changed right at its field, also in a group', async () => {
+    const data = sample();
+    data.categories[2].targets = [
+      { ticker: 'QQQ', percent: 50 },
+      { ticker: 'VOO', percent: 30 },
+      { ticker: 'GLD', percent: 15, group: 'Safe' },
+      { ticker: 'AAPL', percent: 5, group: 'Safe' },
+    ];
+    const { user } = renderApp('portfolio', data);
+    await user.click(screen.getByRole('button', { name: 'VOO in Investments' }));
+    await user.click(screen.getByRole('button', { name: 'Change the target' }));
+    expect(screen.getByLabelText('Target percent, row 2')).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    // Back where it was opened from, though another dialog took the first one's place.
+    expect(screen.getByRole('button', { name: 'VOO in Investments' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'AAPL in Investments' }));
+    await user.click(screen.getByRole('button', { name: 'Change the target' }));
+    expect(within(screen.getByRole('group', { name: 'Group Safe' })).getByLabelText('Share of the group, row 4')).toHaveFocus();
+  });
+
+  it('goes to the others when the stock is no longer bought, and its shares stay', async () => {
+    const { user } = renderApp('portfolio', sample());
+    await user.click(screen.getByRole('button', { name: 'GLD in Investments' }));
+    await user.click(screen.getByRole('button', { name: 'Stop buying it' }));
+    const dialog = screen.getByRole('dialog', { name: 'Stop buying GLD?' });
+    expect(dialog).toHaveTextContent('Investments keeps its 6 GLD');
+    expect(dialog).toHaveTextContent('Its target goes to the others: QQQ 62.50% and VOO 37.50%.');
+    await user.click(within(dialog).getByRole('button', { name: 'Stop buying GLD' }));
+    expect(notice()).toHaveTextContent('Investments no longer buys GLD, and keeps its 6 GLD.');
+    await waitFor(() => expect(category(savedData(), 'Investments').targets.map((t) => t.ticker)).toEqual(['QQQ', 'VOO']));
+    expect(category(savedData(), 'Investments').holdings.GLD).toBe(6);
+  });
+});
+
+describe('stopping to buy a stock of a group', () => {
+  it('says that the group keeps its target', async () => {
+    const data = sample();
+    data.categories[2].targets = [
+      { ticker: 'QQQ', percent: 80 },
+      { ticker: 'GLD', percent: 15, group: 'Safe' },
+      { ticker: 'AAPL', percent: 5, group: 'Safe' },
+    ];
+    const { user } = renderApp('portfolio', data);
+    await user.click(screen.getByRole('button', { name: 'GLD in Investments' }));
+    await user.click(screen.getByRole('button', { name: 'Stop buying it' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Safe keeps its target of 20%, for its other stocks.');
+    await user.click(screen.getByRole('button', { name: 'Stop buying GLD' }));
+    await waitFor(() =>
+      expect(category(savedData(), 'Investments').targets).toEqual([
+        { ticker: 'QQQ', percent: 80 },
+        { ticker: 'AAPL', percent: 20, group: 'Safe' },
+      ]),
+    );
+  });
+});
+
+describe('correcting the number of shares', () => {
+  it('leads to a purchase, a sale or a move when that is what happened', async () => {
+    const { user } = renderApp('portfolio', sample());
+    for (const [link, title] of [
+      ['Record the purchase', 'Record a purchase for Kids'],
+      ['Record the sale', 'Record a sale from Kids'],
+      ['Move them', 'Move between categories'],
+    ]) {
+      await user.click(screen.getByRole('button', { name: 'VOO in Kids' }));
+      await user.click(screen.getByRole('button', { name: 'Correct the number of shares' }));
+      await user.click(screen.getByRole('button', { name: link }));
+      expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+    }
+  });
+});
+
 describe('removing a stock the category owns, in the editor', () => {
   it('asks first, and can keep the shares and stop buying it', async () => {
     const { user } = renderApp('category/sample-kids', sample());
@@ -132,11 +227,28 @@ describe('removing a stock the category owns, in the editor', () => {
     await user.click(screen.getByRole('button', { name: 'Remove row 2' }));
     const ask = screen.getByRole('group', { name: 'Remove BND?' });
     expect(ask).toHaveTextContent('Kids owns 5 BND.');
-    await user.click(within(ask).getByRole('button', { name: 'Keep the shares, stop buying it' }));
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Remove row 2' })).toHaveFocus();
+    // Also when its ticker was typed away first.
+    await user.clear(screen.getByLabelText('Ticker, row 2'));
+    await user.click(screen.getByRole('button', { name: 'Remove row 2' }));
+    await user.click(screen.getByRole('button', { name: 'Keep the shares, stop buying it' }));
+    expect(screen.getByLabelText('Ticker, row 2')).toHaveValue('BND');
     await user.click(screen.getByRole('button', { name: 'Scale to 100%' }));
     await user.click(screen.getByRole('button', { name: 'Save category' }));
     await waitFor(() => expect(category(savedData(), 'Kids').targets).toEqual([{ ticker: 'VOO', percent: 100 }]));
     expect(category(savedData(), 'Kids').holdings).toEqual({ VOO: 3.5, BND: 5 });
+    expect(notice()).toHaveTextContent('Kids was saved: new targets.');
+  });
+
+  it('says which shares went with it when it is removed', async () => {
+    const { user } = renderApp('category/sample-kids', sample());
+    await user.click(screen.getByRole('button', { name: 'Edit category' }));
+    await user.click(screen.getByRole('button', { name: 'Remove row 2' }));
+    await user.click(screen.getByRole('button', { name: 'Remove it and its shares' }));
+    await user.click(screen.getByRole('button', { name: 'Scale to 100%' }));
+    await user.click(screen.getByRole('button', { name: 'Save category' }));
+    expect(notice()).toHaveTextContent('Kids was saved: new targets and 0 BND (it was 5).');
   });
 
   it('refuses to save a new stock with neither a target nor shares, instead of dropping it', async () => {

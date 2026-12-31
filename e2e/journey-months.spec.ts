@@ -351,19 +351,19 @@ interface ShownRow {
 }
 async function readPurchaseTable(table: Locator): Promise<{ tickers: string[]; rows: ShownRow[]; total: ShownRow }> {
   const heads = await table.locator('thead th').allTextContents();
-  const tickers = heads.slice(4, -3).map((h) => h.replace(' bought · price', '').trim());
+  const tickers = heads.slice(4, -2).map((h) => h.replace(' bought · price', '').trim());
   const read = async (tr: Locator): Promise<ShownRow> => {
     const cells = (await tr.locator('td').allTextContents()).map((s) => s.trim());
     const buys: ShownRow['buys'] = {};
     tickers.forEach((t, i) => (buys[t] = { shares: cells[4 + 2 * i], price: cells[5 + 2 * i] }));
     return {
-      date: cells[0],
+      date: cells[0].replace(/Undo$/, ''),
       moneyIls: cells[1],
       rate: cells[2],
       moneyUsd: cells[3],
       buys,
-      spentUsd: cells[cells.length - 3],
-      spentIls: cells[cells.length - 2],
+      spentUsd: cells[cells.length - 2],
+      spentIls: cells[cells.length - 1],
     };
   };
   const trs = table.locator('tbody tr');
@@ -796,8 +796,10 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     );
     await july.getByRole('button', { name: 'Undo' }).click();
     const dialog = page.getByRole('dialog', { name: 'Undo this purchase?' });
-    // Every category still owns what July gave it: nothing has to be cut to 0.
-    await expect(dialog.locator('.banner.warn')).toHaveCount(0);
+    // Every category still owns what July gave it: nothing has to be cut to 0. The money it left as cash
+    // was spent by the next purchase, though, and that is said.
+    await expect(dialog).not.toContainText('they will be set to 0');
+    await expect(dialog.locator('.banner.warn')).toContainText('was used since, so this cash will go below 0');
     await dialog.getByRole('button', { name: 'Undo purchase' }).click();
     await expect(dialog).toBeHidden();
     await expect(list.getByRole('article')).toHaveCount(2);

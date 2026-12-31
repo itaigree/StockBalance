@@ -315,7 +315,7 @@ async function checkAllPagesAgree(page: Page, data: StoredData, newMoney: Record
       const last = table.locator('tbody tr').last();
       await expect(last.locator('td').nth(1)).toHaveText(ils(put));
       await expect(last.locator('td').nth(2)).toHaveText(RATE.toFixed(4));
-      await expect(last.locator('td').nth(-2)).toHaveText(ils(spentIls));
+      await expect(last.locator('td').last()).toHaveText(ils(spentIls));
       // On a phone it is read as a list instead: the table would run off the screen.
       const list = table.locator('.purchase-list > li');
       await expect(list).toHaveCount(data.transactions.length);

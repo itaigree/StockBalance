@@ -102,9 +102,9 @@ export function ImportHoldings({
                 type="button"
                 disabled={!valid}
                 onClick={() => {
-                  actions.replaceData({
-                    ...data,
-                    categories: applyImport(data.categories, preview.portfolios, targets),
+                  actions.change('Holdings imported from the file.', {
+                    type: 'setBooks',
+                    books: { categories: applyImport(data.categories, preview.portfolios, targets) },
                   });
                   setPreview(null);
                   onDone?.('Holdings imported. Next, set each category’s target percentages on the Categories page.');

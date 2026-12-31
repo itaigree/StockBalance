@@ -114,7 +114,12 @@ describe('undoing', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     const dialog = screen.getByRole('dialog', { name: 'Undo this sale?' });
     expect(dialog).toHaveTextContent('₪2,072.00');
-    expect(within(dialog).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['Kids: -₪786.00']);
+    expect(within(dialog).getAllByRole('listitem').map((x) => x.textContent)).toEqual([
+      // What it did, in every category, and then whose cash was used since.
+      'Kids: 0.5 VOO',
+      'Pension: 0.5 VOO',
+      'Kids: -₪786.00',
+    ]);
   });
 
   it('warns when a category owns less than all the parts of one stock the purchase gave it', async () => {

@@ -141,7 +141,7 @@ export function PositionsTable({
           </tbody>
         </table>
       </div>
-      {opened && <StockModal categoryId={category.id} ticker={opened} onClose={() => setOpened(null)} />}
+      {opened && <StockModal key={opened} categoryId={category.id} ticker={opened} onClose={() => setOpened(null)} />}
     </>
   );
 }
@@ -181,10 +181,9 @@ function GroupRow({
   const diff = weight !== null && comparable ? weight - target : null;
   return (
     <tr className="group-row">
-      <td>
+      <td colSpan={2}>
         <strong>{name}</strong> <span className="badge">group</span>
       </td>
-      <td />
       <td className="hide-sm" />
       <td className="num hide-sm">{priced ? fmtUsd(value) : '—'}</td>
       <td className="bar-col hide-sm">

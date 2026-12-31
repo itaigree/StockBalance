@@ -60,8 +60,10 @@ the price services. The hosted copy also counts visits anonymously (Cloudflare W
   Portfolio), Invest, Categories, each category's own page (now vs target as donuts and a table, plus its purchases,
   with undo), Settings.
 - Nothing has to be remembered: what can be done is a labelled button where the person looks for it. Pressing a stock
-  opens everything that can be done with it; a category's More… opens the same list wherever the category is shown.
-- Every change to shares, cash or categories is said in a notice with Undo, until the next change. Purchases and sales
+  opens everything that can be done with it; a category's More… opens the same list on its own page and on the
+  Categories page.
+- Every change to shares, cash or categories, and a price typed over another, is said in a notice with Undo, until the
+  next change. Purchases and sales
   can also be undone later, from the history or the category's page.
 - Terms the app uses: category, target, stock group (several stocks sharing one target, split
   equally or by share), contribution rule (fixed amount, percent, the rest, none), carried-over cash,

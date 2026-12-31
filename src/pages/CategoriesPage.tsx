@@ -15,8 +15,9 @@ import './CategoriesPage.css';
 export function CategoriesPage() {
   const { data, actions } = useApp();
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
-  /** The category whose other actions are open. */
-  const [more, setMore] = useState<Category | null>(null);
+  /** The category whose other actions are open (it may go away in another window meanwhile). */
+  const [moreId, setMoreId] = useState<string | null>(null);
+  const more = data.categories.find((c) => c.id === moreId);
 
   return (
     <>
@@ -81,7 +82,7 @@ export function CategoriesPage() {
                     className="secondary small"
                     aria-label={`Move ${c.name} up`}
                     disabled={i === 0}
-                    onClick={() => actions.moveCategory(c.id, -1)}
+                    onClick={() => actions.change(`${c.name} was moved up.`, { type: 'moveCategory', id: c.id, delta: -1 })}
                   >
                     ↑
                   </button>
@@ -90,14 +91,14 @@ export function CategoriesPage() {
                     className="secondary small"
                     aria-label={`Move ${c.name} down`}
                     disabled={i === data.categories.length - 1}
-                    onClick={() => actions.moveCategory(c.id, 1)}
+                    onClick={() => actions.change(`${c.name} was moved down.`, { type: 'moveCategory', id: c.id, delta: 1 })}
                   >
                     ↓
                   </button>
                   <button type="button" className="secondary small" onClick={() => setEditing(c)}>
                     Edit
                   </button>
-                  <button type="button" className="secondary small" aria-haspopup="dialog" onClick={() => setMore(c)}>
+                  <button type="button" className="secondary small" aria-haspopup="dialog" onClick={() => setMoreId(c.id)}>
                     More…
                   </button>
                 </div>
@@ -110,7 +111,7 @@ export function CategoriesPage() {
       {data.categories.length > 0 && <SplitPreview />}
 
       {editing && <EditCategory category={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
-      {more && <CategoryMenu category={more} onClose={() => setMore(null)} />}
+      {more && <CategoryMenu key={more.id} category={more} onClose={() => setMoreId(null)} />}
     </>
   );
 }

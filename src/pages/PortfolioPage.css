@@ -47,11 +47,16 @@
   min-width: 90px;
 }
 
-/* The narrowest phones: all five columns fit, so "3.3 under" isn't cut. */
+/* Narrow phones: all the columns fit, so "3.3 under" isn't cut. */
+@media (max-width: 400px) {
+  .positions th,
+  .positions td {
+    padding-inline: 0.25rem;
+  }
+}
 @media (max-width: 345px) {
   .positions th,
   .positions td {
-    padding-inline: 0.2rem;
     font-size: 0.93rem;
   }
 }
@@ -73,6 +78,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.5rem;
+}
+/* A long name breaks, so the number of shares after it stays in sight. */
+.owner-chip.go {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 /* On a phone the owners go under their stock, or the table would run off the screen. */
 @media (max-width: 640px) {

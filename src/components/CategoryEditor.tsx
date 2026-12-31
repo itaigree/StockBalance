@@ -38,8 +38,10 @@ interface Row {
    * while the share shown is left as it is (so opening and saving keeps the targets as they were).
    */
   exact?: { shown: number; share: number };
-  /** Added in this editor as a stock of the category: leaving it with neither a target nor shares is an oversight. */
+  /** Added in this editor: leaving it with neither a target nor shares is an oversight, not a stock let go. */
   added?: boolean;
+  /** The stock and shares the category owned when the editor opened, whatever is typed in the row since. */
+  owned?: { ticker: string; shares: number };
 }
 
 /** A group of stocks sharing one target, e.g. "Corporates" 5% of the category over AMZN, TSLA… */
@@ -60,6 +62,8 @@ interface Group {
 interface Props {
   /** The category to edit, or null to create a new one. */
   category: Category | null;
+  /** The stock whose target is to be changed: the editor opens at its field. */
+  startAt?: string;
   existing: Category[];
   onSave: (category: Category) => void;
   onClose: () => void;
@@ -70,7 +74,8 @@ const emptyRow = (group?: string): Row => ({
   ticker: '',
   percent: null,
   shares: null,
-  ...(group ? { group } : { added: true }),
+  added: true,
+  ...(group ? { group } : {}),
 });
 
 /** `total` split in proportion to `parts`, rounded to 0.01 and adding up exactly (never below 0). */
@@ -151,11 +156,12 @@ function stateFrom(category: Category | null): { rows: Row[]; groups: Group[] } 
     .sort()) {
     rows.push({ key: newId(), ticker, percent: null, shares: category.holdings[ticker] });
   }
+  for (const r of rows) if ((r.shares ?? 0) > 0) r.owned = { ticker: r.ticker, shares: r.shares! };
   return { rows: rows.some((r) => !r.group) ? rows : [emptyRow(), ...rows], groups };
 }
 
 /** Create or edit a category: name, color, contribution rule, cash, and its stocks (target % and shares owned). */
-export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
+export function CategoryEditor({ category, startAt, existing, onSave, onClose }: Props) {
   const { data, actions } = useApp();
   /** The category as it was when the editor opened (the page may pass a newer one later). */
   const [opened] = useState(category);
@@ -176,7 +182,11 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
   const [rows, setRows] = useState<Row[]>(initial.rows);
   const [groups, setGroups] = useState<Group[]>(initial.groups);
   /** The group being edited in the group box, if any. */
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>(
+    () => (startAt && initial.rows.find((r) => r.ticker === startAt)?.group) || null,
+  );
+  /** Whether this row is the stock the editor was opened for, until its field had the focus once. */
+  const startsHere = (r: Row) => startAt !== undefined && r === initial.rows.find((x) => x.ticker === startAt);
   const [submitted, setSubmitted] = useState(false);
   /** Why saving was refused although every field is fine (the category changed somewhere else). */
   const [conflict, setConflict] = useState<string | null>(null);
@@ -203,6 +213,7 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
   const [moveChoice, setMoveChoice] = useState('');
   const moveSelect = useRef<HTMLSelectElement>(null);
   const boxAddStock = useRef<HTMLButtonElement>(null);
+  const addStock = useRef<HTMLButtonElement>(null);
   /**
    * Number fields whose text can't be read ("rowKey:percent", "rowKey:shares"), with that text. It is
    * kept while the field is hidden (the stocks list and a group box take turns), so it comes back.
@@ -484,7 +495,6 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
               {
                 ...withShare(x, null),
                 group: undefined,
-                added: undefined,
                 percent: others.length === 0 ? (g.percent ?? null) : part > 0 ? part : null,
               }
             : shares.has(x.key)
@@ -661,10 +671,15 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
 
   const show = (msg?: string) => (submitted && msg ? <span className="error-text">{msg}</span> : null);
 
-  /** Shares the category owns of this row's stock, as saved: they would go with the row. */
-  const ownedShares = (r: Row) => (opened && r.ticker === normalizeTicker(r.ticker) ? (opened.holdings[r.ticker] ?? 0) : 0);
+  /** Its shares would go with the row (unless they were already typed away: 0, or emptied). */
+  const takesShares = (r: Row) => !!r.owned && ((r.shares ?? 0) > 0 || `${r.key}:shares` in unreadable);
   /** The row whose × is being asked about, since the category owns shares of it. */
   const [askingRemove, setAskingRemove] = useState<string | null>(null);
+  /** The question goes away: the keyboard goes back to the row's ×. */
+  const answered = (r: Row) => {
+    document.getElementById(`remove-${r.key}`)?.focus();
+    setAskingRemove(null);
+  };
   const removeRow = (r: Row) =>
     setRows((rs) => {
       const rest = rs.filter((x) => x.key !== r.key);
@@ -720,6 +735,8 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
           onChange={(v) => updateRow(r.key, { percent: v })}
           suffix="%"
           aria-label={`Target percent, row ${i + 1}`}
+          autoFocus={startsHere(r)}
+          onFocus={startsHere(r) ? (e) => e.currentTarget.select() : undefined}
           onValidityChange={trackReadable(`${r.key}:percent`)}
           initialText={unreadable[`${r.key}:percent`]}
         />
@@ -727,7 +744,8 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
       <td className="num">{sharesInput(r, i)}</td>
       <td>
         <button type="button" className="icon-button" aria-label={`Remove row ${i + 1}`}
-          onClick={() => ((r.shares ?? 0) > 0 && ownedShares(r) > 0 ? setAskingRemove(r.key) : removeRow(r))}
+          id={`remove-${r.key}`}
+          onClick={() => (takesShares(r) ? setAskingRemove(r.key) : removeRow(r))}
         >
           ×
         </button>
@@ -736,9 +754,9 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
     {askingRemove === r.key && (
       <tr>
         <td colSpan={4}>
-          <div className="remove-ask" role="group" aria-label={`Remove ${r.ticker}?`}>
+          <div className="remove-ask" role="group" aria-label={`Remove ${r.owned!.ticker}?`}>
             <p>
-              {opened!.name} owns {fmtShares(r.shares ?? 0)} {r.ticker}. If you sold them, close this and press <strong>I sold shares</strong>{' '}
+              {opened!.name} owns {fmtShares(r.owned!.shares)} {r.owned!.ticker}. If you sold them, close this and press <strong>I sold shares</strong>{' '}
               instead, so the money is counted.
             </p>
             <div className="row">
@@ -749,8 +767,8 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
                   autoFocus
                   onClick={() => {
                     forgetPercentText([r.key]);
-                    updateRow(r.key, { percent: null });
-                    setAskingRemove(null);
+                    updateRow(r.key, { ticker: r.owned!.ticker, percent: null, shares: r.shares ?? r.owned!.shares });
+                    answered(r);
                   }}
                 >
                   Keep the shares, stop buying it
@@ -759,14 +777,16 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
               <button
                 type="button"
                 className="secondary small"
+                autoFocus={!((r.percent ?? 0) > 0)}
                 onClick={() => {
                   setAskingRemove(null);
                   removeRow(r);
+                  addStock.current?.focus();
                 }}
               >
                 Remove it and its shares
               </button>
-              <button type="button" className="secondary small" onClick={() => setAskingRemove(null)}>
+              <button type="button" className="secondary small" onClick={() => answered(r)}>
                 Cancel
               </button>
             </div>
@@ -860,6 +880,7 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
               onChange={(v) => updateGroup(g.key, { percent: v })}
               suffix="%"
               aria-label={`Group target percent, group ${gi + 1}`}
+              autoFocus={g.equal && members.some(startsHere)}
               onValidityChange={trackReadable(`${g.key}:target`)}
               initialText={unreadable[`${g.key}:target`]}
             />
@@ -918,6 +939,7 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
                           }}
                           suffix="%"
                           aria-label={`Share of the group, row ${i + 1}`}
+                          autoFocus={startsHere(r)}
                           onValidityChange={trackReadable(`${r.key}:percent`)}
                           initialText={unreadable[`${r.key}:percent`]}
                         />
@@ -1052,7 +1074,7 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Pension"
-              autoFocus
+              autoFocus={startAt === undefined}
             />
             {show(errors.name)}
           </label>
@@ -1104,7 +1126,7 @@ export function CategoryEditor({ category, existing, onSave, onClose }: Props) {
                 </table>
               </div>
               <div className="row">
-                <button type="button" className="secondary small" onClick={() => setRows((rs) => [...rs, emptyRow()])}>
+                <button type="button" className="secondary small" ref={addStock} onClick={() => setRows((rs) => [...rs, emptyRow()])}>
                   + Add stock
                 </button>
                 <button type="button" className="secondary small" onClick={addGroup}>

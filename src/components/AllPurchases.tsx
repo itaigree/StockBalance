@@ -33,7 +33,8 @@ export function AllPurchases() {
   return (
     <>
       <p className="muted">
-        {transactions.length} recorded, newest first. If one is wrong, undo it and record it again.
+        {transactions.length} recorded, newest first. If one is wrong, undo it and record it again. Moves and
+        corrections aren't listed: move the shares or cash back, or correct the number again.
       </p>
       <section className="card all-purchases">
         {transactions.map((tx) => {
@@ -206,19 +207,50 @@ function TransactionCard({ tx, byId, onUndo }: CardProps) {
 export function UndoModal({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
   const { data, actions } = useApp();
   const { categories } = data;
+  const sale = tx.kind === 'sale';
+  /** What it did in each category, since it is undone in all of them, also from the page of one. */
+  const parts = [...new Set(tx.allocations.map((a) => a.categoryId))].map((id) => {
+    const stocks = tx.allocations.filter((a) => a.categoryId === id).map((a) => `${fmtShares(a.shares)} ${a.ticker}`);
+    return `${categories.find((c) => c.id === id)?.name ?? '(deleted category)'}: ${stocks.join(', ')}`;
+  });
+  const what = parts.length > 0 && (
+    <>
+      <p>
+        <strong>{fmtDate(tx.date)}</strong>, {sale ? 'sold from' : 'bought for'} {parts.length === 1 ? 'one category' : `${parts.length} categories`}
+        {parts.length > 1 && '. It is undone in all of them'}:
+      </p>
+      <ul className="undo-parts">
+        {parts.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+    </>
+  );
+  // The money it left may have been used since.
+  const overspent = revertTransaction(categories, tx).filter(
+    (c, i) => c.cashIls < 0 && !isZeroMoney(c.cashIls) && c.cashIls < categories[i].cashIls,
+  );
+  const overspentNote = overspent.length > 0 && (
+    <div className="banner warn">
+      Some of {sale ? 'that money' : 'the money it left'} was used since, so this cash will go below 0:
+      <ul>
+        {overspent.map((c) => (
+          <li key={c.id}>
+            {c.name}: {fmtIls(c.cashIls)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
   const onConfirm = () => {
-    actions.change(`The ${tx.kind === 'sale' ? 'sale' : 'purchase'} of ${fmtDate(tx.date)} was removed.`, {
+    actions.change(`The ${sale ? 'sale' : 'purchase'} of ${fmtDate(tx.date)} was removed.`, {
       type: 'undoTransaction',
       id: tx.id,
     });
     onClose();
   };
   const missing = new Set(tx.allocations.map((a) => a.categoryId).filter((id) => !categories.some((c) => c.id === id))).size;
-  if (tx.kind === 'sale') {
-    // The money may have been invested since.
-    const overspent = revertTransaction(categories, tx).filter(
-      (c, i) => c.cashIls < 0 && !isZeroMoney(c.cashIls) && c.cashIls < categories[i].cashIls,
-    );
+  if (sale) {
     return (
       <Modal
         title="Undo this sale?"
@@ -234,22 +266,12 @@ export function UndoModal({ tx, onClose }: { tx: Transaction; onClose: () => voi
           </>
         }
       >
+        {what}
         <p>
           The shares go back to your categories, the {fmtIls(receivedIls(tx))} it added comes off their cash, and it is
           deleted from this list. Use this if you recorded something by mistake.
         </p>
-        {overspent.length > 0 && (
-          <div className="banner warn">
-            Some of that money was used since, so this cash will go below 0:
-            <ul>
-              {overspent.map((c) => (
-                <li key={c.id}>
-                  {c.name}: {fmtIls(c.cashIls)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {overspentNote}
         {missing > 0 && <p className="muted small-text">Categories that were deleted since are skipped.</p>}
       </Modal>
     );
@@ -286,10 +308,12 @@ export function UndoModal({ tx, onClose }: { tx: Transaction; onClose: () => voi
         </>
       }
     >
+      {what}
       <p>
         The shares it added will be removed from your categories, its cash changes reversed, and it will be deleted from
         the list of purchases. Use this if you recorded something by mistake.
       </p>
+      {overspentNote}
       {short.length > 0 && (
         <div className="banner warn">
           These categories now own fewer shares than the purchase gave them, so they will be set to 0:

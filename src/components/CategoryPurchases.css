@@ -4,8 +4,8 @@
 .category-totals-grid .big-number {
   margin: 0.1rem 0;
 }
-.purchases-table .date-cell {
-  white-space: nowrap;
+.purchases-table .date-cell > div {
+  max-width: 14rem;
 }
 @media (max-width: 640px) {
   .grid.category-totals-grid {

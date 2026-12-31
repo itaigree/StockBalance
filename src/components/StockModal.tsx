@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { valueCategory } from '../engine';
 import { priceMap, useApp } from '../state/AppState';
 import { fmtAgo, fmtOrderShares, fmtPercent, fmtUsd } from '../lib/format';
+import { targetsWithout } from '../lib/targetGroups';
 import { ActionList, type ActionItem } from './ActionList';
 import { BuyModal } from './BuyModal';
 import { EditCategory } from './EditCategory';
@@ -10,8 +11,9 @@ import { MoveModal } from './MoveModal';
 import { PriceEditModal } from './PriceEditModal';
 import { SellModal } from './SellModal';
 import { SharesModal } from './SharesModal';
+import { StopBuyingModal } from './StopBuyingModal';
 
-type Action = 'buy' | 'sell' | 'move' | 'shares' | 'price' | 'target';
+type Action = 'buy' | 'sell' | 'move' | 'shares' | 'price' | 'target' | 'stop';
 
 /** A category's stock, opened from its line in the table: how it stands, and everything that can be done with it. */
 export function StockModal({ categoryId, ticker, onClose }: { categoryId: string; ticker: string; onClose: () => void }) {
@@ -25,7 +27,8 @@ export function StockModal({ categoryId, ticker, onClose }: { categoryId: string
   if (action === 'move') return <MoveModal fromId={categoryId} ticker={ticker} onClose={onClose} />;
   if (action === 'shares') return <SharesModal categoryId={categoryId} ticker={ticker} onClose={onClose} />;
   if (action === 'price') return <PriceEditModal ticker={ticker} onClose={onClose} />;
-  if (action === 'target') return <EditCategory category={category} onClose={onClose} />;
+  if (action === 'target') return <EditCategory category={category} startAt={ticker} onClose={onClose} />;
+  if (action === 'stop') return <StopBuyingModal category={category} ticker={ticker} onClose={onClose} />;
 
   const valuation = valueCategory(category, priceMap(data.prices));
   const p = valuation.positions.find((x) => x.ticker === ticker);
@@ -57,6 +60,15 @@ export function StockModal({ categoryId, ticker, onClose }: { categoryId: string
       hint: target > 0 ? `${fmtPercent(target)} of ${category.name} now` : `So that ${category.name} buys more of it`,
       onClick: () => setAction('target'),
     },
+    ...(target > 0 && targetsWithout(category, ticker).length > 0
+      ? [
+          {
+            label: 'Stop buying it',
+            hint: have > 0 ? 'The shares stay; the other targets take its part' : 'The other targets take its part',
+            onClick: () => setAction('stop'),
+          },
+        ]
+      : []),
   ];
 
   return (

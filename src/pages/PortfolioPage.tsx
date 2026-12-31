@@ -24,7 +24,7 @@ import { RestoreBackup } from '../components/RestoreBackup';
 import { Chevron } from '../components/PlanResultView';
 import { SellModal } from '../components/SellModal';
 import { StockModal } from '../components/StockModal';
-import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
+import { UnpricedNote, counted, countedTotal, totalValue } from '../components/UnpricedNote';
 import './PortfolioPage.css';
 
 export function PortfolioPage() {
@@ -93,7 +93,7 @@ export function PortfolioPage() {
 
       <MarketFold ref={pricesFold} />
 
-      <BrokerView categories={data.categories} prices={prices} onEditPrice={setEditing} />
+      <BrokerView categories={data.categories} prices={prices} onEditPrice={setEditing} onBuy={() => setDoing('buy')} />
 
       {editing && <PriceEditModal ticker={editing} onClose={() => setEditing(null)} />}
       {doing === 'buy' && <BuyModal onClose={() => setDoing(null)} />}
@@ -122,10 +122,7 @@ function Summary({
   const all = counted(investedUsd, unpriced);
   /** While a price is missing, what prices need is said here; otherwise in the Prices section. */
   const setupHere = missingPrices(data).length > 0;
-  // Dollars and shekels can't be one figure without a rate.
-  const total = rate
-    ? fmtIls(investedUsd * rate + cashIls, true)
-    : `${fmtUsd(investedUsd, true)}${hasCash ? ` ${cashIls < 0 ? '−' : '+'} ${fmtIls(Math.abs(cashIls), true)}` : ''}`;
+  const total = totalValue(investedUsd, cashIls, rate);
 
   return (
     <section className="card summary" aria-label="Summary">
@@ -326,10 +323,12 @@ function BrokerView({
   categories,
   prices,
   onEditPrice,
+  onBuy,
 }: {
   categories: Category[];
   prices: Record<string, number>;
   onEditPrice: (ticker: string) => void;
+  onBuy: () => void;
 }) {
   /** The category's stock pressed, to correct it. */
   const [opened, setOpened] = useState<{ categoryId: string; ticker: string } | null>(null);
@@ -354,7 +353,12 @@ function BrokerView({
         <Chevron />
       </summary>
       <p className="muted small-text">
-        These totals should match your broker statement. If one doesn't, press the category whose number is wrong.
+        These totals should match your broker statement. If one doesn't, press the category whose number is wrong. If a
+        stock is missing here,{' '}
+        <button type="button" className="link-button" onClick={onBuy}>
+          record its purchase
+        </button>{' '}
+        or add it to a category with <em>Edit category</em> on that category's page.
       </p>
       {rows.length === 0 ? (
         <p className="muted">You don't own any shares yet.</p>
@@ -423,7 +427,7 @@ function BrokerView({
           </table>
         </div>
       )}
-      {opened && <StockModal categoryId={opened.categoryId} ticker={opened.ticker} onClose={() => setOpened(null)} />}
+      {opened && <StockModal key={`${opened.categoryId} ${opened.ticker}`} categoryId={opened.categoryId} ticker={opened.ticker} onClose={() => setOpened(null)} />}
     </details>
   );
 }

@@ -23,7 +23,15 @@ export function PriceEditModal({
 
   const save = () => {
     if (!valid) return;
-    actions.setManualPrice(ticker, price);
+    // A first price is seen where it was missing; one typed over another is said, and can be undone.
+    if (quote && quote.priceUsd !== price) {
+      actions.change(`${ticker}'s price is now ${fmtUsd(price)} (it was ${fmtUsd(quote.priceUsd)}).`, {
+        type: 'setManualPrice',
+        ticker,
+        priceUsd: price,
+        asOf: new Date().toISOString(),
+      });
+    } else actions.setManualPrice(ticker, price);
     onSaved();
   };
 

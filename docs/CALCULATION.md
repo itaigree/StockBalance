@@ -470,8 +470,14 @@ purchases and sales. All of them, of every category, are on the history page (`#
 
 ## Undo
 
-Every change made from a dialog (a purchase, a sale, a move, a correction, the cash, a category saved,
-merged, split or deleted, and undoing a purchase or sale) is said in a notice with *Undo*. It puts the
-categories, the purchases and the sales back exactly as they were just before, and leaves prices and
-settings alone. It is offered only while they are still as that change left them: once anything else
-changed them, here or in another window, the notice goes away.
+Every change to shares, cash, categories, purchases or sales, and a price or rate typed over another, is
+said in a notice with *Undo* (and then *Redo*). It puts back exactly what that change touched: the
+categories, the purchases and the sales as they were just before, or that one price, or the rate. The
+rest stays as it is. It is offered only while what it touched is still as the change left it: once
+anything else changed that, here or in another window, the notice goes away.
+
+## Stopping to buy a stock (`targetsWithout`)
+
+*Stop buying it* on a stock takes its target away and keeps its shares. The other targets take its part, so
+they still add up to 100%: in a group, the group keeps its target and the other stocks share it in the
+proportions they had; otherwise every other target (a group as one) grows in proportion, rounded to 0.01%.

@@ -9,10 +9,10 @@ import './CategoryPurchases.css';
 export function CategoryPurchases({ category, transactions }: { category: Category; transactions: Transaction[] }) {
   const s = categoryPurchaseSummary(category, transactions);
   const [undoing, setUndoing] = useState<Transaction | null>(null);
-  const undoButton = (txId: string, what: string) => (
+  const undoButton = (txId: string, what: string, inTable = false) => (
     <button
       type="button"
-      className="secondary small"
+      className={inTable ? 'link-button' : 'secondary small'}
       aria-label={`Undo the ${what}`}
       onClick={() => setUndoing(transactions.find((t) => t.id === txId) ?? null)}
     >
@@ -38,43 +38,74 @@ interface ListProps {
   category: Category;
   summary: CategoryPurchaseSummary;
   /** The button that undoes a purchase or sale, named for what it is ("purchase of 23 Dec 2026"). */
-  undoButton: (txId: string, what: string) => React.ReactNode;
+  undoButton: (txId: string, what: string, inTable?: boolean) => React.ReactNode;
+}
+
+/** The first cell of a line: the date, its note and Undo, so Undo is in sight however wide the table is. */
+function DateCell({ date, note, undo }: { date: string; note?: string; undo: React.ReactNode }) {
+  return (
+    <td className="date-cell">
+      <span className="nowrap">{fmtDate(date)}</span>
+      {note && <div className="muted small-text">{note}</div>}
+      <div className="small-text">{undo}</div>
+    </td>
+  );
+}
+
+/** A line of the list a phone shows in place of the table, which would run off its screen. */
+function ListLine({ date, note, undo, children }: { date: string; note?: string; undo: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <li>
+      <div className="purchase-head">
+        <strong>{fmtDate(date)}</strong>
+        {undo}
+      </div>
+      {children}
+      {note && <div className="muted small-text">{note}</div>}
+    </li>
+  );
+}
+
+/** "3 VOO at $575.30", one line for each stock. */
+function Sold({ sold }: { sold: CategoryPurchaseSummary['sales'][number]['sold'] }) {
+  return sold.map((x) => (
+    <div key={x.ticker}>
+      {fmtShares(x.shares)} <span className="ticker">{x.ticker}</span>{' '}
+      <span className="muted small-text">at {fmtUsd(x.priceUsd)}</span>
+    </div>
+  ));
 }
 
 function Sales({ category, summary: s, undoButton }: ListProps) {
   return (
     <section className="card" aria-label={`${category.name} sales`}>
-      <div className="table-wrap">
+      <ul className="purchase-list">
+        {[...s.sales].reverse().map((r) => (
+          <ListLine key={r.txId} date={r.date} note={r.note} undo={undoButton(r.txId, `sale of ${fmtDate(r.date)}`)}>
+            <Sold sold={r.sold} />
+            <div className="muted small-text">{fmtIls(r.receivedIls)} added to cash</div>
+          </ListLine>
+        ))}
+      </ul>
+      <div className="table-wrap hide-sm">
         <table className="purchases-table">
           <thead>
             <tr>
               <th>Date</th>
               <th>Sold</th>
-              <th className="num hide-sm">Sold for ($)</th>
+              <th className="num">Sold for ($)</th>
               <th className="num">Added to cash (₪)</th>
-              <th>
-                <span className="visually-hidden">Undo</span>
-              </th>
             </tr>
           </thead>
           <tbody>
             {s.sales.map((r) => (
               <tr key={r.txId}>
-                <td className="date-cell">
-                  {fmtDate(r.date)}
-                  {r.note && <div className="muted small-text">{r.note}</div>}
-                </td>
+                <DateCell date={r.date} note={r.note} undo={undoButton(r.txId, `sale of ${fmtDate(r.date)}`, true)} />
                 <td>
-                  {r.sold.map((x) => (
-                    <div key={x.ticker}>
-                      {fmtShares(x.shares)} <span className="ticker">{x.ticker}</span>{' '}
-                      <span className="muted small-text">at {fmtUsd(x.priceUsd)}</span>
-                    </div>
-                  ))}
+                  <Sold sold={r.sold} />
                 </td>
-                <td className="num hide-sm">{fmtUsd(r.soldUsd)}</td>
+                <td className="num">{fmtUsd(r.soldUsd)}</td>
                 <td className="num">{fmtIls(r.receivedIls)}</td>
-                <td className="num">{undoButton(r.txId, `sale of ${fmtDate(r.date)}`)}</td>
               </tr>
             ))}
           </tbody>
@@ -82,9 +113,8 @@ function Sales({ category, summary: s, undoButton }: ListProps) {
             <tr>
               <td>Total</td>
               <td />
-              <td className="num hide-sm">{fmtUsd(s.sales.reduce((sum, r) => sum + r.soldUsd, 0))}</td>
+              <td className="num">{fmtUsd(s.sales.reduce((sum, r) => sum + r.soldUsd, 0))}</td>
               <td className="num">{fmtIls(s.totals.receivedIls)}</td>
-              <td />
             </tr>
           </tfoot>
         </table>
@@ -137,11 +167,7 @@ function Purchases({ category, summary: s, undoButton }: ListProps) {
         {/* On a phone the table would run far off the screen: the same, as a list, newest first. */}
         <ul className="purchase-list">
           {[...s.rows].reverse().map((r) => (
-            <li key={r.txId}>
-              <div className="purchase-head">
-                <strong>{fmtDate(r.date)}</strong>
-                {undoButton(r.txId, `purchase of ${fmtDate(r.date)}`)}
-              </div>
+            <ListLine key={r.txId} date={r.date} note={r.note} undo={undoButton(r.txId, `purchase of ${fmtDate(r.date)}`)}>
               {s.tickers
                 .filter((tk) => r.buys[tk])
                 .map((tk) => (
@@ -153,8 +179,7 @@ function Purchases({ category, summary: s, undoButton }: ListProps) {
               <div className="muted small-text">
                 {fmtIls(r.newMoneyIls)} new money · {r.spentIls === 0 ? 'nothing bought' : `${fmtIls(r.spentIls)} spent`}
               </div>
-              {r.note && <div className="muted small-text">{r.note}</div>}
-            </li>
+            </ListLine>
           ))}
         </ul>
         <div className="table-wrap hide-sm">
@@ -172,18 +197,12 @@ function Purchases({ category, summary: s, undoButton }: ListProps) {
                 ))}
                 <th className="num">Bought ($)</th>
                 <th className="num">Bought (₪)</th>
-                <th>
-                  <span className="visually-hidden">Undo</span>
-                </th>
               </tr>
             </thead>
             <tbody>
               {s.rows.map((r) => (
                 <tr key={r.txId}>
-                  <td className="date-cell">
-                    {fmtDate(r.date)}
-                    {r.note && <div className="muted small-text">{r.note}</div>}
-                  </td>
+                  <DateCell date={r.date} note={r.note} undo={undoButton(r.txId, `purchase of ${fmtDate(r.date)}`, true)} />
                   <td className="num">{fmtIls(r.newMoneyIls)}</td>
                   <td className="num">{fmtRate(r.usdIls)}</td>
                   <td className="num">{fmtUsd(r.newMoneyUsd)}</td>
@@ -200,7 +219,6 @@ function Purchases({ category, summary: s, undoButton }: ListProps) {
                   })}
                   <td className="num">{fmtUsd(r.spentUsd)}</td>
                   <td className="num">{fmtIls(r.spentIls)}</td>
-                  <td className="num">{undoButton(r.txId, `purchase of ${fmtDate(r.date)}`)}</td>
                 </tr>
               ))}
             </tbody>
@@ -220,7 +238,6 @@ function Purchases({ category, summary: s, undoButton }: ListProps) {
                 ])}
                 <td className="num">{fmtUsd(t.spentUsd)}</td>
                 <td className="num">{fmtIls(t.spentIls)}</td>
-                <td />
               </tr>
             </tfoot>
           </table>

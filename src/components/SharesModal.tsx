@@ -72,6 +72,7 @@ export function SharesModal({ categoryId, ticker, onClose }: { categoryId: strin
             onChange={(v) => setTyped({ shares: v })}
             aria-label={`Shares of ${ticker} owned by ${category.name}`}
             autoFocus
+            onFocus={(e) => e.currentTarget.select()}
           />
           <span className="hint">
             This only corrects the number. {category.name}'s cash stays {fmtIls(category.cashIls)}.

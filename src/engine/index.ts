@@ -5,4 +5,11 @@ export { planPurchase, roundWeights } from './plan';
 export { transactionFromPlan, transactionFromSale, applyTransaction, revertTransaction } from './ledger';
 export { mergedTargets, targetSum, targetsAddUp } from './targets';
 export { categoryPurchaseSummary, type CategoryPurchaseRow, type CategoryPurchaseSummary, type CategorySaleRow } from './summary';
-export { mergeCategories, splitCategory, type MergeOptions, type SplitOptions } from './categoryOps';
+export {
+  mergeCategories,
+  moveBetweenCategories,
+  splitCategory,
+  type MergeOptions,
+  type MoveOptions,
+  type SplitOptions,
+} from './categoryOps';

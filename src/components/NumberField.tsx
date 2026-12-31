@@ -103,3 +103,22 @@ export function NumberField({
     </span>
   );
 }
+
+/**
+ * Which of a form's fields hold text that can't be read as a number, by a name the form gives each:
+ * pass `trackReadable(name)` as the field's `onValidityChange`.
+ */
+export function useUnreadable() {
+  const [unreadable, setUnreadable] = useState<Set<string>>(new Set());
+  const trackReadable = (id: string) => (valid: boolean) =>
+    setUnreadable((s) => {
+      if (valid !== s.has(id)) return s;
+      const next = new Set(s);
+      if (valid) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  /** For when the fields are replaced by others: a field that goes away doesn't report anything. */
+  const forgetUnreadable = () => setUnreadable(new Set());
+  return { unreadable, trackReadable, forgetUnreadable };
+}

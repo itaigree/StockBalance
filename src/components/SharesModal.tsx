@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useApp } from '../state/AppState';
 import { fmtIls, fmtOrderShares } from '../lib/format';
 import { Modal } from './Modal';
+import { MoveModal } from './MoveModal';
 import { NumberField } from './NumberField';
 import { SellModal } from './SellModal';
 
 /**
  * Corrects how many shares of a stock a category owns: only the number changes, never its cash. Shares
- * that were sold are recorded as a sale instead, so the money goes to the category's cash.
+ * that were sold are recorded as a sale instead, so the money goes to the category's cash, and shares
+ * that belong to another category are moved there.
  */
 export function SharesModal({ categoryId, ticker, onClose }: { categoryId: string; ticker: string; onClose: () => void }) {
   const { data, actions } = useApp();
@@ -16,10 +18,11 @@ export function SharesModal({ categoryId, ticker, onClose }: { categoryId: strin
   const [opened] = useState(have);
   /** What was typed; until then the field follows what the category owns. */
   const [typed, setTyped] = useState<{ shares: number | null } | null>(null);
-  const [selling, setSelling] = useState(false);
+  const [instead, setInstead] = useState<'sell' | 'move' | null>(null);
 
   if (!category) return null;
-  if (selling) return <SellModal categoryId={categoryId} ticker={ticker} onClose={onClose} />;
+  if (instead === 'move') return <MoveModal fromId={categoryId} ticker={ticker} onClose={onClose} />;
+  if (instead === 'sell') return <SellModal categoryId={categoryId} ticker={ticker} onClose={onClose} />;
 
   const shares = typed ? typed.shares : have;
   const valid = shares !== null && shares >= 0;
@@ -77,10 +80,20 @@ export function SharesModal({ categoryId, ticker, onClose }: { categoryId: strin
         {have > 0 && (
           <p>
             Sold some?{' '}
-            <button type="button" className="link-button" onClick={() => setSelling(true)}>
+            <button type="button" className="link-button" onClick={() => setInstead('sell')}>
               Record the sale
             </button>{' '}
             instead, so the money is added to the cash.
+            {data.categories.length > 1 && (
+              <>
+                {' '}
+                Do some belong to another category?{' '}
+                <button type="button" className="link-button" onClick={() => setInstead('move')}>
+                  Move them
+                </button>
+                .
+              </>
+            )}
           </p>
         )}
       </form>

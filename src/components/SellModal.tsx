@@ -4,8 +4,9 @@ import { transactionFromSale } from '../engine';
 import { useApp } from '../state/AppState';
 import { newId } from '../lib/ids';
 import { dateFieldIso, fmtIls, fmtOrderShares, fmtRate, fmtUsd, todayLocal } from '../lib/format';
+import { AmountLine } from './AmountLine';
 import { Modal } from './Modal';
-import { NumberField, UNREADABLE } from './NumberField';
+import { NumberField, UNREADABLE, useUnreadable } from './NumberField';
 
 interface Props {
   /** Sell from this category only; otherwise from any category that owns the stock. */
@@ -37,15 +38,7 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
   const [date, setDate] = useState(startDate);
   const [note, setNote] = useState('');
   /** Fields whose text can't be read as a number ("shares:<category id>", "received"): not taken as empty. */
-  const [unreadable, setUnreadable] = useState<Set<string>>(new Set());
-  const trackReadable = (id: string) => (valid: boolean) =>
-    setUnreadable((s) => {
-      if (valid !== s.has(id)) return s;
-      const next = new Set(s);
-      if (valid) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const { unreadable, trackReadable, forgetUnreadable } = useUnreadable();
 
   const owners = sellers.filter((c) => (c.holdings[ticker] ?? 0) > 0);
   const chooseStock = (t: string) => {
@@ -54,7 +47,7 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
     setStartPrice(marketPrice(t));
     setPrice(marketPrice(t));
     setReceived(null);
-    setUnreadable(new Set());
+    forgetUnreadable();
   };
 
   const fee = data.settings.fxFeePercent;
@@ -159,37 +152,29 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
           </select>
         </label>
 
-        <fieldset className="plain-fieldset sell-shares">
+        <fieldset className="plain-fieldset amount-lines">
           <legend>Shares sold</legend>
           {owners.map((c, i) => {
             const have = c.holdings[ticker];
-            const error = sharesError(c.id, have);
             return (
-              <div key={`${c.id} ${ticker}`} className="sell-line">
-                <span className="sell-owner">
-                  <span className="dot" style={{ background: c.color }} />
-                  {c.name}
-                  <span className="muted small-text"> has {fmtOrderShares(have)}</span>
-                </span>
-                <NumberField
-                  className="narrow"
-                  value={shares[c.id] ?? null}
-                  placeholder="0"
-                  aria-label={`Shares of ${ticker} sold from ${c.name}`}
-                  autoFocus={i === 0 && initialTicker !== undefined}
-                  onChange={(v) => setShares((s) => ({ ...s, [c.id]: v }))}
-                  onValidityChange={trackReadable(`shares:${c.id}`)}
-                />
-                <button
-                  type="button"
-                  className="secondary small"
-                  aria-label={`All ${fmtOrderShares(have)} shares of ${c.name}`}
-                  onClick={() => setShares((s) => ({ ...s, [c.id]: have }))}
-                >
-                  All
-                </button>
-                {error && <span className="error-text sell-error">{error}</span>}
-              </div>
+              <AmountLine
+                key={`${c.id} ${ticker}`}
+                name={
+                  <>
+                    <span className="dot" style={{ background: c.color }} />
+                    {c.name}
+                  </>
+                }
+                has={fmtOrderShares(have)}
+                value={shares[c.id] ?? null}
+                label={`Shares of ${ticker} sold from ${c.name}`}
+                allLabel={`All ${fmtOrderShares(have)} shares of ${c.name}`}
+                autoFocus={i === 0 && initialTicker !== undefined}
+                error={sharesError(c.id, have)}
+                onChange={(v) => setShares((s) => ({ ...s, [c.id]: v }))}
+                onAll={() => setShares((s) => ({ ...s, [c.id]: have }))}
+                onValidityChange={trackReadable(`shares:${c.id}`)}
+              />
             );
           })}
         </fieldset>

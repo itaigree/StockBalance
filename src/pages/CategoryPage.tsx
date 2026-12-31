@@ -6,6 +6,7 @@ import { describeRule } from '../lib/rules';
 import { fmtIls, fmtUsd, isZeroMoney } from '../lib/format';
 import { CategoryEditor } from '../components/CategoryEditor';
 import { CategoryPurchases } from '../components/CategoryPurchases';
+import { MoveModal, canMove } from '../components/MoveModal';
 import { PositionsTable } from '../components/PositionsTable';
 import { PriceEditModal } from '../components/PriceEditModal';
 import { SellModal } from '../components/SellModal';
@@ -18,6 +19,7 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
   const [editing, setEditing] = useState(false);
   const [editingPrice, setEditingPrice] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
+  const [moving, setMoving] = useState(false);
   const prices = useMemo(() => priceMap(data.prices), [data.prices]);
   const category = data.categories.find((c) => c.id === categoryId);
 
@@ -52,6 +54,11 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
           <p className="muted">{describeRule(category.contribution)}</p>
         </div>
         <div className="row">
+          {canMove(data.categories, category.id) && (
+            <button type="button" className="secondary" onClick={() => setMoving(true)}>
+              Move to another category
+            </button>
+          )}
           {Object.values(category.holdings).some((n) => n > 0) && (
             <button type="button" className="secondary" onClick={() => setSelling(true)}>
               I sold shares
@@ -128,6 +135,7 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
       )}
       {editingPrice && <PriceEditModal ticker={editingPrice} onClose={() => setEditingPrice(null)} />}
       {selling && <SellModal categoryId={category.id} onClose={() => setSelling(false)} />}
+      {moving && <MoveModal fromId={category.id} onClose={() => setMoving(false)} />}
     </>
   );
 }

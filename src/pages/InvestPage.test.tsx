@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { planPurchase } from '../engine';
+import { applyTransaction, planPurchase, transactionFromSale } from '../engine';
 import { priceMap } from '../state/AppState';
 import { renderApp, sample, saveFromOtherCopy, savedData } from '../test-utils';
 
@@ -963,6 +963,22 @@ describe('InvestPage', () => {
       renderApp('invest', undone);
       expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
       expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('');
+    });
+
+    it('keeps the amount typed after a sale, and plans again with its money', async () => {
+      const first = renderApp('invest', sample());
+      await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+      first.unmount();
+      const data = sample();
+      const sale = transactionFromSale(
+        data.categories,
+        { ticker: 'AAPL', shares: { 'sample-investments': 5 }, priceUsd: 230, usdIls: 3.7, fxFeePercent: 0, date: '2026-10-24T10:00:00.000Z' },
+        'sale',
+      );
+      renderApp('invest', { ...data, categories: applyTransaction(data.categories, sale), transactions: [sale] });
+      expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('10,000');
+      expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+      expect(screen.getByText(/₪4,255\.00/)).toBeInTheDocument();
     });
   });
 

@@ -18,8 +18,11 @@ you invest so that every category stays balanced the way you want.
   the next, instead of spreading the money over every stock below target.
 - **Record.** After you buy, press *I made a purchase* and record what was actually bought. The
   shares go to the right categories, and any leftover money stays with its category for next time.
-  The purchase shows on each category's page and in *All purchases* on the Portfolio page, where it
-  can be undone.
+  The purchase shows on each category's page and in *All purchases and sales* on the Portfolio page,
+  where it can be undone.
+- **Correct or sell.** Press a stock's number of shares, on the Portfolio page or its category's page,
+  to correct it: only the number changes, never the cash. If you sold shares in the broker app, press
+  *I sold shares*: they leave the category, and the money goes to its cash for the next purchase.
 - **Category pages.** Each category has its own page: what it holds compared with its targets (in
   pie charts and a table) and every purchase made for it.
 - **Private.** Everything is stored only in your browser and is never uploaded. Only ticker symbols are
@@ -27,7 +30,7 @@ you invest so that every category stays balanced the way you want.
   [Visit count](#visit-count)). The app reminds you to make a backup. On a phone, *Back up now*
   opens the share sheet, so you can keep the file in Drive, iCloud or an email to yourself.
 
-The app only suggests purchases. It never suggests selling.
+The app only suggests purchases. It never suggests selling; it records the sales you decided on.
 
 ## Running it
 

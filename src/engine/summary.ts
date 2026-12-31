@@ -19,11 +19,26 @@ export interface CategoryPurchaseRow {
   spentIls: number;
 }
 
+/** What one recorded sale meant for one category. */
+export interface CategorySaleRow {
+  txId: string;
+  /** ISO timestamp of the sale. */
+  date: string;
+  note?: string;
+  /** What the category sold (one stock per sale). */
+  sold: { ticker: string; shares: number; priceUsd: number }[];
+  soldUsd: number;
+  /** What reached the category's cash. */
+  receivedIls: number;
+}
+
 export interface CategoryPurchaseSummary {
   /** Columns: the category's target tickers first, then any other ticker it bought. */
   tickers: string[];
   /** Oldest first. */
   rows: CategoryPurchaseRow[];
+  /** Oldest first. */
+  sales: CategorySaleRow[];
   totals: {
     newMoneyIls: number;
     newMoneyUsd: number;
@@ -32,19 +47,38 @@ export interface CategoryPurchaseSummary {
     avgPriceUsd: Record<string, number>;
     spentUsd: number;
     spentIls: number;
-    /** New money not spent on these purchases (ILS / USD). */
+    /** What its sales brought in (ILS). */
+    receivedIls: number;
+    /** New money and money from sales that wasn't spent on these purchases (ILS / USD). */
     leftoverIls: number;
     leftoverUsd: number;
   };
 }
 
-/** A category's purchase history in spreadsheet form: one row per recorded purchase, plus totals. */
+/** A category's history in spreadsheet form: one row per recorded purchase and per sale, plus totals. */
 export function categoryPurchaseSummary(category: Category, transactions: Transaction[]): CategoryPurchaseSummary {
   const rows: CategoryPurchaseRow[] = [];
+  const sales: CategorySaleRow[] = [];
+  /** What the sales brought in, in the dollars it buys (like `newMoneyUsd`). */
+  let receivedUsd = 0;
   for (const tx of transactions) {
     const allocations = tx.allocations.filter((a) => a.categoryId === category.id);
     const cash = tx.cash.find((c) => c.categoryId === category.id);
     if (allocations.length === 0 && !cash) continue;
+
+    if (tx.kind === 'sale') {
+      const receivedIls = 0 - (cash?.spentIls ?? 0);
+      receivedUsd += receivedIls / (tx.usdIls * (1 + tx.fxFeePercent / 100));
+      sales.push({
+        txId: tx.id,
+        date: tx.date,
+        ...(tx.note ? { note: tx.note } : {}),
+        sold: allocations.map((a) => ({ ticker: a.ticker, shares: a.shares, priceUsd: a.priceUsd ?? tx.orders.find((o) => o.ticker === a.ticker)?.priceUsd ?? 0 })),
+        soldUsd: allocations.reduce((s, a) => s + a.costUsd, 0),
+        receivedIls,
+      });
+      continue;
+    }
 
     const buys: CategoryPurchaseRow['buys'] = {};
     for (const a of allocations) {
@@ -79,6 +113,7 @@ export function categoryPurchaseSummary(category: Category, transactions: Transa
   }
   // Stable sort: purchases on the same day stay in the order they were recorded.
   rows.sort((a, b) => a.date.localeCompare(b.date));
+  sales.sort((a, b) => a.date.localeCompare(b.date));
 
   const bought = new Set(rows.flatMap((r) => Object.keys(r.buys)));
   const targetTickers = category.targets.map((t) => t.ticker);
@@ -97,10 +132,12 @@ export function categoryPurchaseSummary(category: Category, transactions: Transa
   const newMoneyUsd = sum((r) => r.newMoneyUsd);
   const spentUsd = sum((r) => r.spentUsd);
   const spentIls = sum((r) => r.spentIls);
+  const receivedIls = sales.reduce((s, r) => s + r.receivedIls, 0);
 
   return {
     tickers,
     rows,
+    sales,
     totals: {
       newMoneyIls,
       newMoneyUsd,
@@ -108,8 +145,9 @@ export function categoryPurchaseSummary(category: Category, transactions: Transa
       avgPriceUsd,
       spentUsd,
       spentIls,
-      leftoverIls: newMoneyIls - spentIls,
-      leftoverUsd: newMoneyUsd - spentUsd,
+      receivedIls,
+      leftoverIls: newMoneyIls + receivedIls - spentIls,
+      leftoverUsd: newMoneyUsd + receivedUsd - spentUsd,
     },
   };
 }

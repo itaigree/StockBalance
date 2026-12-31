@@ -79,6 +79,7 @@ const settings = z.object({
 
 const transaction = z.object({
   id: z.string().min(1, 'the id is empty'),
+  kind: z.literal('sale').optional(),
   date: z.string(),
   usdIls: z.number().positive(),
   fxFeePercent: z.number().nonnegative(),
@@ -168,8 +169,8 @@ export function parseAppData(raw: unknown): ParseResult {
       fx: fx.success ? fx.data : null,
       settings: d.settings,
       transactions: d.transactions.map((t) => {
-        const { note, ...rest } = t;
-        return note !== undefined ? { ...rest, note } : rest;
+        const { note, kind, ...rest } = t;
+        return { ...rest, ...(kind ? { kind } : {}), ...(note !== undefined ? { note } : {}) };
       }),
     },
   };

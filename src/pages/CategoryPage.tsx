@@ -8,6 +8,7 @@ import { CategoryEditor } from '../components/CategoryEditor';
 import { CategoryPurchases } from '../components/CategoryPurchases';
 import { PositionsTable } from '../components/PositionsTable';
 import { PriceEditModal } from '../components/PriceEditModal';
+import { SellModal } from '../components/SellModal';
 import { StockDonuts } from '../components/StockDonuts';
 import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
 
@@ -16,6 +17,7 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
   const { data, actions } = useApp();
   const [editing, setEditing] = useState(false);
   const [editingPrice, setEditingPrice] = useState<string | null>(null);
+  const [selling, setSelling] = useState(false);
   const prices = useMemo(() => priceMap(data.prices), [data.prices]);
   const category = data.categories.find((c) => c.id === categoryId);
 
@@ -49,9 +51,16 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
           </h1>
           <p className="muted">{describeRule(category.contribution)}</p>
         </div>
-        <button type="button" className="secondary" onClick={() => setEditing(true)}>
-          Edit category
-        </button>
+        <div className="row">
+          {Object.values(category.holdings).some((n) => n > 0) && (
+            <button type="button" className="secondary" onClick={() => setSelling(true)}>
+              I sold shares
+            </button>
+          )}
+          <button type="button" className="secondary" onClick={() => setEditing(true)}>
+            Edit category
+          </button>
+        </div>
       </div>
 
       <section className="card summary" aria-label="Summary">
@@ -99,10 +108,11 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
         )}
       </section>
 
-      <h2 className="section-title">Purchases</h2>
       <CategoryPurchases category={category} transactions={data.transactions} />
       {data.transactions.length > 0 && (
-        <p className="muted small-text">To undo a purchase, open "All purchases" at the bottom of the Portfolio page.</p>
+        <p className="muted small-text">
+          To undo a purchase or a sale, open "All purchases and sales" at the bottom of the Portfolio page.
+        </p>
       )}
 
       {editing && (
@@ -117,6 +127,7 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
         />
       )}
       {editingPrice && <PriceEditModal ticker={editingPrice} onClose={() => setEditingPrice(null)} />}
+      {selling && <SellModal categoryId={category.id} onClose={() => setSelling(false)} />}
     </>
   );
 }

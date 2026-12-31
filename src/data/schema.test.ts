@@ -117,6 +117,14 @@ describe('parseAppData', () => {
     expect(bad([{ ...minimalCategory, contribution: { kind: 'fixed', amountIls: -1 } }]).ok).toBe(false);
   });
 
+  it('keeps sales apart from purchases, and refuses a kind it does not know', () => {
+    const tx = { id: 'a', date: 'd', usdIls: 3.7, fxFeePercent: 0, orders: [], allocations: [], cash: [] };
+    const sale = { ...tx, id: 'b', kind: 'sale', cash: [{ categoryId: 'c1', newMoneyIls: 0, spentIls: -5 }], note: 'n' };
+    const r = parseAppData({ version: 1, transactions: [tx, sale] });
+    expect(r.ok && r.data.transactions).toEqual([tx, sale]);
+    expect(parseAppData({ version: 1, transactions: [{ ...tx, kind: 'gift' }] }).ok).toBe(false);
+  });
+
   it('rejects things that are not StockBalance data', () => {
     expect(parseAppData(null).ok).toBe(false);
     expect(parseAppData([]).ok).toBe(false);

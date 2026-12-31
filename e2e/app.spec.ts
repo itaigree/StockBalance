@@ -89,6 +89,48 @@ test('invest, record, check holdings and the category page, undo', async ({ page
   expect(reverted.categories.find((c: { id: string }) => c.id === 'sample-kids').cashIls).toBeCloseTo(250, 6);
 });
 
+test('phone: correct a number of shares, then record a sale, also after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const noSidewaysScroll = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  const kids = async () =>
+    (await page.evaluate(() => JSON.parse(localStorage.getItem('stockbalance:data')!))).categories.find(
+      (c: { id: string }) => c.id === 'sample-kids',
+    );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load sample data' }).click();
+  await expect(page.getByText('3.6512')).toBeAttached();
+
+  // Only the number changes.
+  const card = page.getByRole('region', { name: 'Kids' });
+  await card.getByRole('button', { name: '3.5', exact: true }).click();
+  await page.getByLabel('Shares of VOO owned by Kids').fill('6');
+  await noSidewaysScroll();
+  await page.getByRole('button', { name: 'Save shares' }).click();
+  await expect(card.getByRole('button', { name: '6', exact: true })).toBeVisible();
+  expect(await kids()).toMatchObject({ holdings: { VOO: 6, BND: 5 }, cashIls: 250 });
+
+  // A sale adds its money to the cash: 2 × $575.30 × 3.6512.
+  await page.getByRole('button', { name: 'I sold shares' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Record a sale' });
+  await dialog.getByLabel('Stock').selectOption('VOO');
+  await dialog.getByLabel('Shares of VOO sold from Kids').fill('2');
+  await expect(dialog.getByText("₪4,201.07 will be added to Kids's cash")).toBeVisible();
+  await noSidewaysScroll();
+  expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
+  await dialog.getByRole('button', { name: 'Record sale' }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(card.getByRole('button', { name: '4', exact: true })).toBeVisible();
+  expect(await kids()).toMatchObject({ holdings: { VOO: 4, BND: 5 }, cashIls: 4451.07 });
+
+  await page.getByText('All purchases and sales').click();
+  await expect(page.getByRole('article', { name: /^Sale on/ })).toContainText('$1,150.60 · ₪4,201.07 added to cash');
+  await noSidewaysScroll();
+  await page.getByRole('link', { name: 'Kids' }).click();
+  await expect(page.getByRole('region', { name: 'Kids sales' })).toContainText('2 VOO at $575.30');
+  await noSidewaysScroll();
+});
+
 test('data survives a reload, and backups download and restore', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Load sample data' }).click();

@@ -14,10 +14,12 @@
    few transactions as possible). It shows how much ILS to convert to USD.
 3. **Record the purchase.** After placing the orders, the user records what was actually bought
    (shares, price, FX rate). Shares are attributed to categories, cash leftovers stay with their
-   category, and the purchase is kept (shown per category, and in a list of all purchases where it
-   can be undone).
+   category, and the purchase is kept (shown per category, and in a list of all purchases and sales
+   where it can be undone).
+4. **Record a sale.** Shares the user sold in the broker app leave their categories, and the money goes
+   to those categories' cash.
 
-Buy-only: the app never suggests selling.
+Buy-only: the app never suggests selling. It only records a sale the user decided on.
 
 ## Units and conversions
 
@@ -207,6 +209,33 @@ and an added stock's price that can't be read isn't replaced by the market price
 purchase is the newest. Undoing warns about each stock a category now owns less of than the purchase
 gave it, adding up all the parts the purchase gave that category.
 
+## Correcting the number of shares
+
+Pressing a stock's number of shares in a category's table opens a dialog that sets what the category
+owns of it. Nothing else changes: not the category's cash, and nothing is added to the list of purchases
+and sales. 0 removes the stock from the holdings (it stays in the table while it has a target). The
+category editor's *Shares owned* does the same for several stocks at once.
+
+## Recording a sale (`transactionFromSale`)
+
+*I sold shares* on the Portfolio page sells from any category that owns the stock; on a category's page
+(or from the dialog above) only from that category. A sale is one stock, one price and one rate, with
+the shares each category sold, at most what it owns. What it brings in is
+`shares × price × usdIls × (1 − fxFeePercent / 100)`, with the fee from Settings, or the amount the
+user types as received, e.g. after tax. It is split between the categories in proportion to their
+shares sold, in whole agorot that add up exactly, and added to their `cashIls`, so the next purchase
+includes it.
+
+A sale is kept with the purchases, as a transaction with `kind: 'sale'`: its shares are positive and
+leave the categories, and its `spentIls` is below 0 (money received), so the cash rule
+`cashIls += newMoneyIls − spentIls` is the same for both. Undoing it gives the shares back and takes the
+money off the cash, with a warning when that leaves a category's cash below 0. On a category's page
+sales have their own table; *Left over* counts their money, while *Money put in*, *Spent on stocks* and
+*Shares bought* are of purchases only.
+
+A sale doesn't start the Invest page over, as a purchase does: the amounts typed there stay, and the
+plan is made again for the categories as they are after the sale.
+
 ## Persistence
 
 Everything is stored in the browser's `localStorage` (key `stockbalance:data`) as `AppData`
@@ -376,9 +405,9 @@ is) or "I bought something different": shares and prices of the recommended orde
 
 ## Pages
 
-Portfolio (all categories, the broker view and all purchases with undo), Invest, Categories (the
+Portfolio (all categories, the broker view and all purchases and sales with undo), Invest, Categories (the
 list and their setup) and Settings. Each category also has its own page (`#/category/<id>`): its
 value and cash, its stocks now vs target as two donuts (now and target, same color per stock, at
 most six slices with the smallest folded into "Other") with a legend and the full table, and its
-purchases. There is no separate history page: purchases show per category, and the full list is on
+purchases and sales. There is no separate history page: they show per category, and the full list is on
 the Portfolio page.

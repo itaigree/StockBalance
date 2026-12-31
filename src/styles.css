@@ -945,6 +945,32 @@ label {
 .exact-hint {
   margin: 0 0 0.5rem;
 }
+/* The sale dialog: one line per category that owns the stock. */
+.stack > .sell-shares {
+  margin-top: 0.75rem;
+}
+.sell-line {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+.sell-line + .sell-line {
+  margin-top: 0.5rem;
+}
+.sell-owner {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sell-error {
+  grid-column: 1 / -1;
+}
+@media (pointer: coarse) {
+  .sell-line button {
+    min-width: 44px;
+    justify-content: center;
+  }
+}
 .footer-reason {
   margin-right: auto;
   align-self: center;

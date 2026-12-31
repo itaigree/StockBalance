@@ -11,6 +11,7 @@ import {
   loadDraft,
   planStillFits,
   purchasesKey,
+  purchasesOf,
   saveDraft,
   savePlaced,
   startingOptions,
@@ -35,7 +36,8 @@ export function InvestPage() {
   const { categories, settings } = data;
 
   // A plan saved earlier (e.g. before placing the orders and reloading) is restored as it was.
-  const latestTxId = data.transactions.at(-1)?.id ?? null;
+  const purchases = purchasesOf(data.transactions);
+  const latestTxId = purchases.at(-1)?.id ?? null;
   const [draft] = useState(() => usableDraft(loadDraft(), data.transactions));
   const restored = draft?.inputs;
   const [total, setTotal] = useState<number | null>(restored?.total ?? null);
@@ -85,7 +87,7 @@ export function InvestPage() {
 
   // A purchase recorded or undone elsewhere (e.g. in another tab, also an older one) while this page
   // is open: start over, so the same money isn't planned — and recorded — twice.
-  const txKey = data.transactions.map((t) => t.id).join('\u0000');
+  const txKey = purchases.map((t) => t.id).join('\u0000');
   const seenTxKey = useRef(txKey);
   useEffect(() => {
     if (seenTxKey.current === txKey) return;

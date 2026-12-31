@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import type { Category, Transaction } from '../types';
+import { revertTransaction } from '../engine';
 import { useApp } from '../state/AppState';
 import { fmtDate, fmtIls, fmtRate, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
 import { Modal } from './Modal';
 import './AllPurchases.css';
 
-/** The local day of a purchase, whatever its hour (0 if the date can't be read). */
+/** The local day of a purchase or sale, whatever its hour (0 if the date can't be read). */
 const dayOf = (tx: Transaction) => new Date(tx.date).setHours(0, 0, 0, 0) || 0;
 
-/** Every recorded purchase, newest first (on the same day: the last one recorded first), each with its orders, per-category details and Undo. */
+/** What a sale added to the categories' cash (ILS). */
+const receivedIls = (tx: Transaction) => 0 - tx.cash.reduce((s, c) => s + c.spentIls, 0);
+
+/** Every recorded purchase and sale, newest first (on the same day: the last one recorded first), each with its orders, per-category details and Undo. */
 export function AllPurchases() {
   const { data, actions } = useApp();
   const [undoing, setUndoing] = useState<Transaction | null>(null);
@@ -18,7 +22,7 @@ export function AllPurchases() {
   return (
     <details className="card all-purchases">
       <summary>
-        <h2>All purchases</h2>
+        <h2>All purchases and sales</h2>
         <span className="muted small-text">
           {transactions.length === 0
             ? 'None recorded yet'
@@ -26,9 +30,12 @@ export function AllPurchases() {
         </span>
       </summary>
       {transactions.length === 0 ? (
-        <p className="muted">After you buy, record the purchase on the Invest page and it will show up here.</p>
+        <p className="muted">After you buy, record the purchase on the Invest page and it will show up here. So will sales you record on this page.</p>
       ) : (
-        transactions.map((tx) => <TransactionCard key={tx.id} tx={tx} byId={byId} onUndo={() => setUndoing(tx)} />)
+        transactions.map((tx) => {
+          const Card = tx.kind === 'sale' ? SaleCard : TransactionCard;
+          return <Card key={tx.id} tx={tx} byId={byId} onUndo={() => setUndoing(tx)} />;
+        })
       )}
 
       {undoing && (
@@ -46,7 +53,90 @@ export function AllPurchases() {
   );
 }
 
-function TransactionCard({ tx, byId, onUndo }: { tx: Transaction; byId: Map<string, Category>; onUndo: () => void }) {
+interface CardProps {
+  tx: Transaction;
+  byId: Map<string, Category>;
+  onUndo: () => void;
+}
+
+/** A category's dot and name in the per-category details. */
+function CategoryName({ category }: { category: Category | undefined }) {
+  if (!category) return <span className="muted">(deleted category)</span>;
+  return (
+    <>
+      <span className="dot" style={{ background: category.color }} />
+      {category.name}
+    </>
+  );
+}
+
+/** The orders of a purchase or sale: "4 × VOO @ $560.00". */
+function OrderList({ tx }: { tx: Transaction }) {
+  return (
+    <ul className="tx-orders">
+      {tx.orders.map((o, i) => (
+        <li key={`${o.ticker}-${i}`}>
+          {fmtShares(o.shares)} × <span className="ticker">{o.ticker}</span> @ {fmtUsd(o.priceUsd)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SaleCard({ tx, byId, onUndo }: CardProps) {
+  const totalUsd = tx.orders.reduce((s, o) => s + o.shares * o.priceUsd, 0);
+  return (
+    <article className="tx-card" aria-label={`Sale on ${fmtDate(tx.date)}`}>
+      <div className="card-header">
+        <div>
+          <h2>
+            {fmtDate(tx.date)} <span className="badge">sale</span>
+          </h2>
+          <div className="muted small-text">
+            {fmtUsd(totalUsd)} · {fmtIls(receivedIls(tx))} added to cash
+          </div>
+        </div>
+        <button type="button" className="secondary small" onClick={onUndo}>
+          Undo
+        </button>
+      </div>
+      <OrderList tx={tx} />
+      {tx.note && <p className="tx-note">{tx.note}</p>}
+      <details>
+        <summary>By category</summary>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Sold</th>
+                <th className="num">Added to cash</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...new Set(tx.allocations.map((a) => a.categoryId))].map((id) => (
+                <tr key={id}>
+                  <td>
+                    <CategoryName category={byId.get(id)} />
+                  </td>
+                  <td>
+                    {tx.allocations
+                      .filter((a) => a.categoryId === id)
+                      .map((a) => `${fmtShares(a.shares)} ${a.ticker}`)
+                      .join(', ')}
+                  </td>
+                  <td className="num">{fmtIls(0 - (tx.cash.find((c) => c.categoryId === id)?.spentIls ?? 0))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </article>
+  );
+}
+
+function TransactionCard({ tx, byId, onUndo }: CardProps) {
   const totalUsd = tx.orders.reduce((s, o) => s + o.shares * o.priceUsd, 0);
   const totalIls = totalUsd * tx.usdIls * (1 + tx.fxFeePercent / 100);
   const categoryIds = [...new Set([...tx.cash.map((c) => c.categoryId), ...tx.allocations.map((a) => a.categoryId)])];
@@ -72,13 +162,7 @@ function TransactionCard({ tx, byId, onUndo }: { tx: Transaction; byId: Map<stri
         </button>
       </div>
       {tx.orders.length === 0 && <p className="muted">Nothing was bought; the money was added to the categories' cash.</p>}
-      <ul className="tx-orders">
-        {tx.orders.map((o, i) => (
-          <li key={`${o.ticker}-${i}`}>
-            {fmtShares(o.shares)} × <span className="ticker">{o.ticker}</span> @ {fmtUsd(o.priceUsd)}
-          </li>
-        ))}
-      </ul>
+      <OrderList tx={tx} />
       {tx.note && <p className="tx-note">{tx.note}</p>}
       <details>
         <summary>By category</summary>
@@ -95,21 +179,13 @@ function TransactionCard({ tx, byId, onUndo }: { tx: Transaction; byId: Map<stri
             </thead>
             <tbody>
               {categoryIds.map((id) => {
-                const cat = byId.get(id);
                 const cash = tx.cash.find((c) => c.categoryId === id);
                 const allocations = tx.allocations.filter((a) => a.categoryId === id);
                 const change = (cash?.newMoneyIls ?? 0) - (cash?.spentIls ?? 0);
                 return (
                   <tr key={id}>
                     <td>
-                      {cat ? (
-                        <>
-                          <span className="dot" style={{ background: cat.color }} />
-                          {cat.name}
-                        </>
-                      ) : (
-                        <span className="muted">(deleted category)</span>
-                      )}
+                      <CategoryName category={byId.get(id)} />
                     </td>
                     <td>
                       {allocations.length > 0
@@ -144,6 +220,48 @@ export function UndoModal({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const missing = new Set(tx.allocations.map((a) => a.categoryId).filter((id) => !categories.some((c) => c.id === id))).size;
+  if (tx.kind === 'sale') {
+    // The money may have been invested since.
+    const overspent = revertTransaction(categories, tx).filter(
+      (c, i) => c.cashIls < 0 && !isZeroMoney(c.cashIls) && c.cashIls < categories[i].cashIls,
+    );
+    return (
+      <Modal
+        title="Undo this sale?"
+        onClose={onClose}
+        footer={
+          <>
+            <button type="button" className="secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="button" className="danger" onClick={onConfirm}>
+              Undo sale
+            </button>
+          </>
+        }
+      >
+        <p>
+          The shares go back to your categories, the {fmtIls(receivedIls(tx))} it added comes off their cash, and it is
+          deleted from this list. Use this if you recorded something by mistake.
+        </p>
+        {overspent.length > 0 && (
+          <div className="banner warn">
+            Some of that money was used since, so this cash will go below 0:
+            <ul>
+              {overspent.map((c) => (
+                <li key={c.id}>
+                  {c.name}: {fmtIls(c.cashIls)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {missing > 0 && <p className="muted small-text">Categories that were deleted since are skipped.</p>}
+      </Modal>
+    );
+  }
+
   // Holdings that were changed by hand since the purchase may hold fewer shares than it added (all
   // its parts together: a category can get a stock from a planned order and as an added stock).
   const added = new Map<string, { categoryId: string; ticker: string; shares: number }>();
@@ -159,7 +277,6 @@ export function UndoModal({
     const have = c.holdings[a.ticker] ?? 0;
     return have + 1e-9 < a.shares ? [`${c.name}: ${a.ticker} (has ${fmtShares(have)}, the purchase added ${fmtShares(a.shares)})`] : [];
   });
-  const missing = new Set(tx.allocations.map((a) => a.categoryId).filter((id) => !categories.some((c) => c.id === id))).size;
 
   return (
     <Modal

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { focusPageTitle } from '../lib/focus';
 
 /** Chrome's way to hear Android's Back button (and Escape) while something is open; missing in other browsers. */
@@ -40,12 +40,16 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
   /** Whether the last press started on the backdrop itself (not on its scrollbar, not in the dialog). */
   const pressedOutside = useRef(false);
 
+  // Read before a dialog this one takes the place of gives focus back to the page (its cleanup below).
+  useLayoutEffect(() => {
+    if (ref.current?.contains(document.activeElement)) initialFocus.current = document.activeElement as HTMLElement;
+  }, []);
+
   // Runs once per opening: parents often pass a new onClose on every render, and re-running this
   // would steal focus from inputs inside the dialog.
   useEffect(() => {
-    if (ref.current?.contains(document.activeElement)) initialFocus.current = document.activeElement as HTMLElement;
     // In development React runs this twice, and the first cleanup has given focus back to `previous`.
-    else (initialFocus.current ?? ref.current)?.focus();
+    if (!ref.current?.contains(document.activeElement)) (initialFocus.current ?? ref.current)?.focus();
     // Back closes the dialog (or does nothing while it is kept open) instead of leaving the page with it.
     let watcher: CloseWatcher | null = null;
     const watch = () => {

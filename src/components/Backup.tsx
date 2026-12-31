@@ -92,7 +92,7 @@ export function BackupReminder() {
     reason === 'never'
       ? "Your data is saved only in this browser: if the browser's data is cleared or you change phones, it's gone. Keep a backup copy somewhere safe."
       : reason === 'purchases'
-        ? `Your purchases changed since your last backup (${ago}).`
+        ? `Your ${data.transactions.some((t) => t.kind === 'sale') ? 'purchases or sales' : 'purchases'} changed since your last backup (${ago}).`
         : `Your last backup was ${ago}, and things have changed since.`;
 
   return (

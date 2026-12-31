@@ -79,7 +79,7 @@ export function RestoreDialog({
       {intro && <p>{intro}</p>}
       <p>
         The file has {backup.categories.length} categor{backup.categories.length === 1 ? 'y' : 'ies'} and{' '}
-        {backup.transactions.length} recorded purchase{backup.transactions.length === 1 ? '' : 's'}.
+        {backup.transactions.length} recorded {backup.transactions.some((t) => t.kind === 'sale') ? 'purchases and sales' : `purchase${backup.transactions.length === 1 ? '' : 's'}`}.
       </p>
       <p>It will replace everything currently in the app.</p>
     </Modal>

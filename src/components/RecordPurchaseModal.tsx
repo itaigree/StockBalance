@@ -3,7 +3,7 @@ import type { Id } from '../types';
 import { transactionFromPlan, type PlanResult } from '../engine';
 import { useApp } from '../state/AppState';
 import { newId } from '../lib/ids';
-import { fmtIls, fmtOrderShares, fmtRate, fmtUsd, isTicker, normalizeTicker } from '../lib/format';
+import { dateFieldIso, fmtIls, fmtOrderShares, fmtRate, fmtUsd, isTicker, normalizeTicker, todayLocal } from '../lib/format';
 import { Modal } from './Modal';
 import { placedShares } from './PlanResultView';
 import { NumberField } from './NumberField';
@@ -29,13 +29,6 @@ interface ExtraRow {
   shares: number | null;
   price: number | null;
   categoryId: string;
-}
-
-
-function todayLocal(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /** Record the purchase: exactly as recommended, or with what was actually bought instead. */
@@ -114,8 +107,8 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
   const anyBought = exact ? plan.orders.length > 0 : rows.some((r) => (r.shares ?? 0) > 0) || extras.length > 0;
   const rateValid = exact || (rate !== null && rate > 0);
   const feeValid = exact || (fee !== null && fee >= 0 && fee <= 100);
-  const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(date);
-  const valid = rowsValid && extrasValid && anyBought && rateValid && feeValid && dateValid;
+  const isoDate = dateFieldIso(date);
+  const valid = rowsValid && extrasValid && anyBought && rateValid && feeValid && isoDate !== null;
 
   const usedRate = exact ? usdIls : (rate ?? 0);
   const usedFee = exact ? fxFeePercent : (fee ?? 0);
@@ -159,7 +152,6 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
       setError('A category of this plan was deleted or merged meanwhile. Close this and plan again.');
       return;
     }
-    const [y, m, d] = date.split('-').map(Number);
     const orders = exact
       ? plan.orders.map((o, i) => ({ ticker: o.ticker, shares: o.shares, priceUsd: rows[i].price! }))
       : [
@@ -169,7 +161,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
     try {
       const tx = transactionFromPlan(
         plan,
-        { orders, usdIls: usedRate, fxFeePercent: usedFee, date: new Date(y, m - 1, d, 12).toISOString(), newMoneyIls, note },
+        { orders, usdIls: usedRate, fxFeePercent: usedFee, date: isoDate, newMoneyIls, note },
         newId(),
       );
       actions.recordTransaction(tx);

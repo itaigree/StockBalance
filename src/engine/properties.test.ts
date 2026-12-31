@@ -64,6 +64,33 @@ const buysOf = (plan: PlanResult) =>
 const RUNS = { numRuns: 400 };
 
 describe('planPurchase invariants', () => {
+  it('with stocks the user chose, spends each category’s money on them until no share fits', () => {
+    fc.assert(
+      fc.property(inputArb, fc.subarray(TICKERS, { minLength: 1 }), (input, chosen) => {
+        const options = {
+          wholeShares: input.options.wholeShares,
+          minOrderUsd: 0,
+          maxTickers: null,
+          excludeTickers: TICKERS.filter((t) => !chosen.includes(t)),
+          spendAll: true,
+        };
+        const plan = planPurchase({ ...input, options });
+        const rate = input.usdIls * (1 + input.fxFeePercent / 100);
+        for (const o of plan.orders) expect(chosen).toContain(o.ticker);
+        for (const c of plan.categories) expect(c.leftoverIls).toBeGreaterThanOrEqual(-1e-6);
+        for (const t of chosen) {
+          const left = plan.categories
+            .filter((c) => input.categories.some((x) => x.id === c.categoryId && x.targets.some((y) => y.ticker === t && y.percent > 0)))
+            .reduce((s, c) => s + c.leftoverIls / rate, 0);
+          // Whole shares: not enough for one more. Parts of shares: each order is rounded down to 1e-6 of a share.
+          const rounding = chosen.reduce((s, x) => s + 1e-6 * input.prices[x], 0);
+          expect(left).toBeLessThan((input.options.wholeShares ? input.prices[t] : rounding) + 1e-6);
+        }
+      }),
+      RUNS,
+    );
+  });
+
   it('never overspends, never sells, and keeps orders consistent with the categories', () => {
     fc.assert(
       fc.property(inputArb, (input) => {

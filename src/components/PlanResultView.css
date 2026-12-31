@@ -254,6 +254,9 @@
   font-size: 0.93rem;
   color: var(--muted);
 }
+.choose-line {
+  margin: 0.75rem 0 0;
+}
 .placed-warning {
   color: var(--warn);
 }

@@ -49,8 +49,8 @@ export function PortfolioPage() {
         <h1>Portfolio</h1>
         <div className="row">
           {canMove(data.categories) && (
-            <button type="button" className="secondary" onClick={() => setMoving(true)}>
-              Move between categories
+            <button type="button" className="secondary" aria-label="Move between categories" onClick={() => setMoving(true)}>
+              Move<span className="hide-sm">&nbsp;between categories</span>
             </button>
           )}
           {ownsShares && (

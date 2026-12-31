@@ -16,7 +16,7 @@ describe('moving between categories', () => {
     await user.selectOptions(within(dialog).getByLabelText('To'), 'Investments');
     await user.type(within(dialog).getByLabelText('Shares of VOO to move'), '1.5');
     await user.click(within(dialog).getByRole('button', { name: 'All ₪250.00 of cash' }));
-    expect(dialog).toHaveTextContent('1.5 VOO, ₪250.00 of cash will move from Kids to Investments.');
+    expect(dialog).toHaveTextContent('1.5 VOO and ₪250.00 cash will move from Kids to Investments.');
     await user.click(move);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(category(savedData(), 'Kids')).toMatchObject({ holdings: { VOO: 2, BND: 5 }, cashIls: 0 }));

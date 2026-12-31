@@ -3,7 +3,7 @@ import { NumberField } from './NumberField';
 
 interface Props {
   name: ReactNode;
-  /** How much there is, as shown after the name. */
+  /** How much there is, said after the name. */
   has: string;
   value: number | null;
   prefix?: string;
@@ -24,7 +24,7 @@ export function AmountLine({ name, has, value, prefix, label, allLabel, autoFocu
     <div className="amount-line-row">
       <span className="amount-line-name">
         {name}
-        <span className="muted small-text"> has {has}</span>
+        <span className="muted small-text"> {has}</span>
       </span>
       <NumberField
         className="narrow"

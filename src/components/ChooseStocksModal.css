@@ -1,0 +1,31 @@
+/* One stock a line: the tick, the stock with whose it is, and what would be bought. The whole line is pressed. */
+.choose-stock {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.45rem 0;
+  cursor: pointer;
+}
+.choose-stock + .choose-stock {
+  border-top: 1px solid var(--border);
+}
+.choose-name {
+  min-width: 0;
+}
+.choose-owners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.choose-owners .dot {
+  margin-right: 0.35rem;
+}
+.choose-order {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}

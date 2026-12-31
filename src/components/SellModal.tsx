@@ -165,7 +165,7 @@ export function SellModal({ categoryId, ticker: initialTicker, onClose }: Props)
                     {c.name}
                   </>
                 }
-                has={fmtOrderShares(have)}
+                has={`has ${fmtOrderShares(have)}`}
                 value={shares[c.id] ?? null}
                 label={`Shares of ${ticker} sold from ${c.name}`}
                 allLabel={`All ${fmtOrderShares(have)} shares of ${c.name}`}

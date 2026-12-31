@@ -3,7 +3,7 @@ import type { Id } from '../types';
 import { transactionFromPlan, type PlanResult } from '../engine';
 import { useApp } from '../state/AppState';
 import { newId } from '../lib/ids';
-import { dateFieldIso, fmtIls, fmtOrderShares, fmtRate, fmtUsd, isTicker, normalizeTicker, todayLocal } from '../lib/format';
+import { dateFieldIso, fmtIls, fmtOrderShares, fmtRate, fmtUsd, isTicker, listWords, normalizeTicker, todayLocal } from '../lib/format';
 import { Modal } from './Modal';
 import { placedShares } from './PlanResultView';
 import { NumberField } from './NumberField';
@@ -220,20 +220,20 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
           <div className="banner info">
             {start.gone.length > 0 && (
               <p>
-                You ticked {listTickers(start.gone)} as placed, but {start.gone.length === 1 ? "it isn't" : "they aren't"} in the
+                You ticked {listWords(start.gone)} as placed, but {start.gone.length === 1 ? "it isn't" : "they aren't"} in the
                 plan any more. If you bought {start.gone.length === 1 ? 'it' : 'them'}, add {start.gone.length === 1 ? 'it' : 'them'}{' '}
                 below.
               </p>
             )}
             {start.changed.length > 0 && (
               <p>
-                You ticked {listTickers(start.changed)} as placed before the plan changed, so{' '}
+                You ticked {listWords(start.changed)} as placed before the plan changed, so{' '}
                 {start.changed.length === 1 ? "that's" : "those are"} filled in below.
               </p>
             )}
             {start.unticked.length > 0 && (
               <p>
-                {listTickers(start.unticked)} {start.unticked.length === 1 ? "isn't" : "aren't"} ticked as placed, so{' '}
+                {listWords(start.unticked)} {start.unticked.length === 1 ? "isn't" : "aren't"} ticked as placed, so{' '}
                 {start.unticked.length === 1 ? 'it starts' : 'they start'} at 0 shares below. Change that if you bought{' '}
                 {start.unticked.length === 1 ? 'it' : 'them'}.
               </p>
@@ -471,9 +471,4 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
       </form>
     </Modal>
   );
-}
-
-/** "A", "A and B", "A, B and C". */
-function listTickers(items: string[]): string {
-  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BuyStrategy, Category } from '../types';
-import { planPurchase, splitContribution, transactionFromPlan, type PlanOptions } from '../engine';
+import { mergedTargets, planPurchase, splitContribution, transactionFromPlan, type PlanResult } from '../engine';
 import { priceMap, useApp } from '../state/AppState';
 import { navigateTo } from '../lib/router';
 import { fmtAgo, fmtDateTime, fmtIls, fmtOrderShares, fmtRate, fmtUsd, isZeroMoney } from '../lib/format';
@@ -25,6 +25,7 @@ import { MarketBar } from '../components/MarketBar';
 import { RateForm } from '../components/RateForm';
 import { NumberField, UNREADABLE } from '../components/NumberField';
 import { CategoryDetails, Chevron, ReceiptOrders } from '../components/PlanResultView';
+import { ChooseStocksModal } from '../components/ChooseStocksModal';
 import { RecordPurchaseModal } from '../components/RecordPurchaseModal';
 import { BuyStrategyChoice } from '../components/BuyStrategyChoice';
 import { UndoModal } from '../components/AllPurchases';
@@ -65,6 +66,9 @@ export function InvestPage() {
   const [rateOverride, setRateOverride] = useState<number | null>(restored?.rateOverride ?? null);
   /** Stocks unticked in the orders list: skipped this time, their money goes to the other stocks. */
   const [excluded, setExcluded] = useState<string[]>(restored?.excluded ?? []);
+  /** The only stocks to buy, chosen by the user (null: the app chooses). Each category's money is divided between them. */
+  const [chosen, setChosen] = useState<string[] | null>(restored?.chosen ?? null);
+  const [choosing, setChoosing] = useState(false);
   const [strategy, setStrategy] = useState<BuyStrategy>(opened.strategy);
   /** Orders marked as placed in the broker (`orderKey`); kept with the saved plan, not an input. */
   const [placed, setPlaced] = useState<string[]>(draft?.placed ?? []);
@@ -118,7 +122,7 @@ export function InvestPage() {
     setUnreadable((s) =>
       [...s].some((id) => id.startsWith('amount:')) ? new Set([...s].filter((id) => !id.startsWith('amount:'))) : s,
     );
-  /** A new round: no amounts, nothing skipped or placed, and the options and the rate as they are by default. */
+  /** A new round: no amounts, nothing skipped, chosen or placed, and the options and the rate as they are by default. */
   const startOver = () => {
     setRecording(null);
     setFrozen(null);
@@ -126,6 +130,8 @@ export function InvestPage() {
     setOverrides({});
     setRestId(null);
     setExcluded([]);
+    setChosen(null);
+    setChoosing(false);
     setPlaced([]);
     setRateOverride(null);
     setWholeShares(settingsOptions.wholeShares);
@@ -150,6 +156,7 @@ export function InvestPage() {
     feePercent,
     rateOverride,
     excluded,
+    chosen,
     strategy,
   };
   // Any change to the inputs or the categories means planning again.
@@ -205,13 +212,6 @@ export function InvestPage() {
   const unreadableOption = unreadableShown.some((id) => ['minOrder', 'maxTickers', 'rate', 'fee'].includes(id));
   const unreadableAmount = unreadableShown.some((id) => id === 'total' || id.startsWith('amount:'));
 
-  const options: PlanOptions = {
-    wholeShares,
-    minOrderUsd: minOrder ?? 0,
-    maxTickers: maxTickers === null ? null : maxTickers,
-    excludeTickers: excluded,
-    strategy,
-  };
   // Empty means none: no minimum, no limit, no fee.
   const optionsValid =
     !unreadableOption &&
@@ -236,10 +236,31 @@ export function InvestPage() {
         .filter((t) => !(t in prices)),
     ),
   ].sort();
-  const livePlan =
-    started && usdIls !== null && usdIls > 0 && optionsValid && amountsValid && missingPrices.length === 0
-      ? planPurchase({ categories, prices, usdIls, fxFeePercent: feePercent ?? 0, budgetsIls: budgets, options })
+  const funded = categories.filter((c) => budgets[c.id] > 0);
+  /** The stocks there is money for this round. */
+  const buyable = [...new Set(funded.flatMap((c) => mergedTargets(c).map((t) => t.ticker)))];
+  /** Stocks not to buy when these are skipped and only those are chosen (null: the app chooses). */
+  const leaveOut = (skipped: string[], only: string[] | null) =>
+    [...new Set([...skipped, ...(only ? buyable.filter((t) => !only.includes(t)) : [])])].sort();
+  const planWith = (skipped: string[], only: string[] | null): PlanResult | null =>
+    usdIls !== null && usdIls > 0 && optionsValid && amountsValid && missingPrices.length === 0
+      ? planPurchase({
+          categories,
+          prices,
+          usdIls,
+          fxFeePercent: feePercent ?? 0,
+          budgetsIls: budgets,
+          options: {
+            wholeShares,
+            excludeTickers: leaveOut(skipped, only),
+            // How few and how large the orders are is for when the app chooses the stocks.
+            ...(only
+              ? { minOrderUsd: 0, maxTickers: null, spendAll: true }
+              : { minOrderUsd: minOrder ?? 0, maxTickers, strategy }),
+          },
+        })
       : null;
+  const livePlan = started ? planWith(excluded, chosen) : null;
   // No plan (not even the restored one) while a number can't be read.
   const shown: SavedPlan | null =
     unreadableShown.length > 0 || mismatch
@@ -617,18 +638,11 @@ export function InvestPage() {
             onUnskip={(t) => setExcluded((xs) => xs.filter((x) => x !== t))}
             placed={placed}
             onTogglePlaced={(k) => setPlaced((ps) => (ps.includes(k) ? ps.filter((p) => p !== k) : [...ps, k]))}
-            previewSkipped={(skipped) =>
-              usdIls !== null && usdIls > 0 && optionsValid && amountsValid && !mismatch && missingPrices.length === 0
-                ? planPurchase({
-                    categories,
-                    prices,
-                    usdIls,
-                    fxFeePercent: feePercent ?? 0,
-                    budgetsIls: budgets,
-                    options: { ...options, excludeTickers: [...skipped].sort() },
-                  })
-                : null
-            }
+            previewSkipped={(skipped) => (mismatch ? null : planWith(skipped, chosen))}
+            leftOut={leaveOut(excluded, chosen)}
+            chosen={chosen !== null}
+            onChoose={buyable.length > 0 ? () => setChoosing(true) : undefined}
+            onLetAppChoose={() => setChosen(null)}
           />
         )}
       </div>
@@ -656,6 +670,12 @@ export function InvestPage() {
           <span className="fold-summary">{changedOptions.length > 0 ? `This round: ${changedOptions.join(' · ')}` : 'As in Settings'}</span>
           <Chevron />
         </summary>
+        {chosen && (
+          <p className="muted">
+            You chose what to buy this round, so the way to spend the money, the minimum order and the number of stocks
+            below aren't used.
+          </p>
+        )}
         <BuyStrategyChoice name="strategy" value={strategy} onChange={setStrategy} />
         <div className="options-grid">
           <label className="checkbox options-whole">
@@ -740,7 +760,24 @@ export function InvestPage() {
         )}
       </details>
 
-      {plan && shown && <CategoryDetails plan={plan} categories={categories} wholeShares={wholeShares} excluded={excluded} />}
+      {plan && shown && <CategoryDetails plan={plan} categories={categories} wholeShares={wholeShares} excluded={leaveOut(excluded, chosen)} />}
+
+      {choosing && plan && (
+        <ChooseStocksModal
+          stocks={buyable}
+          categories={funded}
+          current={plan}
+          planFor={(only) => (mismatch ? null : planWith([], only))}
+          wholeShares={wholeShares}
+          placed={placed}
+          onChoose={(only) => {
+            setChosen(only);
+            setExcluded([]);
+            setChoosing(false);
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
 
       {recording && (
         <RecordPurchaseModal

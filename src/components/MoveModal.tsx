@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Category } from '../types';
 import { moveBetweenCategories } from '../engine';
 import { useApp } from '../state/AppState';
-import { fmtIls, fmtOrderShares, isZeroMoney } from '../lib/format';
+import { fmtIls, fmtOrderShares, isZeroMoney, listWords } from '../lib/format';
 import { AmountLine } from './AmountLine';
 import { Modal } from './Modal';
 import { UNREADABLE, useUnreadable } from './NumberField';
@@ -48,7 +48,7 @@ export function MoveModal({ fromId: startFrom, ticker, onClose }: Props) {
   const sharesError = (t: string, have: number) => problem(t, shares[t], have, fmtOrderShares(have));
   const cashError = problem('cash:', cash, maxCash, fmtIls(maxCash));
   const moving = held.flatMap(([t]) => (shares[t] ? [`${fmtOrderShares(shares[t])} ${t}`] : []));
-  if (cash) moving.push(`${fmtIls(cash)} of cash`);
+  if (cash) moving.push(`${fmtIls(cash)} cash`);
 
   const blockedBecause =
     !from || !to
@@ -141,7 +141,7 @@ export function MoveModal({ fromId: startFrom, ticker, onClose }: Props) {
               <AmountLine
                 key={`${from.id} ${t}`}
                 name={<span className="ticker">{t}</span>}
-                has={fmtOrderShares(have)}
+                has={have === 1 ? '1 share' : `${fmtOrderShares(have)} shares`}
                 value={shares[t] ?? null}
                 label={`Shares of ${t} to move`}
                 allLabel={`All ${fmtOrderShares(have)} shares of ${t}`}
@@ -174,7 +174,7 @@ export function MoveModal({ fromId: startFrom, ticker, onClose }: Props) {
 
         {!blockedBecause && (
           <div className="banner info" role="status">
-            <strong>{moving.join(', ')}</strong> will move from {from?.name} to {to?.name}.
+            <strong>{listWords(moving)}</strong> will move from {from?.name} to {to?.name}.
           </div>
         )}
       </form>

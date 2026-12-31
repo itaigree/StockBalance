@@ -52,6 +52,11 @@ export interface PlanOptions {
    * fewer different stocks are bought. See docs/CALCULATION.md, "Fewest orders".
    */
   strategy?: BuyStrategy;
+  /**
+   * With whole shares: keep buying while what is left is enough for one more share, also when that
+   * takes a stock past its target. For stocks the user chose: all the money is for them.
+   */
+  spendAll?: boolean;
 }
 
 export interface PlanInput {

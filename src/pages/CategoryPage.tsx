@@ -55,8 +55,8 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
         </div>
         <div className="row">
           {canMove(data.categories, category.id) && (
-            <button type="button" className="secondary" onClick={() => setMoving(true)}>
-              Move to another category
+            <button type="button" className="secondary" aria-label="Move to another category" onClick={() => setMoving(true)}>
+              Move<span className="hide-sm">&nbsp;to another category</span>
             </button>
           )}
           {Object.values(category.holdings).some((n) => n > 0) && (

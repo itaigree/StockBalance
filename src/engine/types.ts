@@ -123,3 +123,18 @@ export interface ExecutedPurchase {
   newMoneyIls: Record<Id, number>;
   note?: string;
 }
+
+/** What was sold: one stock, by one or more categories, in one broker order. */
+export interface ExecutedSale {
+  ticker: string;
+  /** Shares each category sold (0 = none). */
+  shares: Record<Id, number>;
+  priceUsd: number;
+  usdIls: number;
+  fxFeePercent: number;
+  /** What was really received (ILS), after fees and tax. Without it: worked out from the price, the rate and the fee. */
+  receivedIls?: number;
+  /** ISO timestamp. */
+  date: string;
+  note?: string;
+}

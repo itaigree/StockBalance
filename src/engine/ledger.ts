@@ -1,7 +1,7 @@
 import type { Category, Transaction, TransactionAllocation, TransactionCategoryCash } from '../types';
 import { normalizeTicker } from '../lib/format';
 import { apportion } from './apportion';
-import type { ExecutedPurchase, PlanResult } from './types';
+import type { ExecutedPurchase, ExecutedSale, PlanResult } from './types';
 
 const SHARE_DECIMALS = 6;
 
@@ -76,7 +76,56 @@ export function transactionFromPlan(plan: PlanResult, executed: ExecutedPurchase
   };
 }
 
-/** Add a transaction's shares and cash effect to the categories (returns new objects; input untouched). */
+/**
+ * Build a transaction from shares that were sold. What was received goes to the cash of the
+ * categories that sold, in proportion to their shares. See docs/CALCULATION.md, "Recording a sale".
+ */
+export function transactionFromSale(categories: Category[], sale: ExecutedSale, id: string): Transaction {
+  const ticker = normalizeTicker(sale.ticker);
+  if (!ticker) throw new Error('Choose the stock that was sold.');
+  if (!(Number.isFinite(sale.priceUsd) && sale.priceUsd > 0)) throw new Error(`${ticker}: the price must be more than 0.`);
+  if (!(Number.isFinite(sale.usdIls) && sale.usdIls > 0)) throw new Error('The exchange rate must be more than 0.');
+  if (!(Number.isFinite(sale.fxFeePercent) && sale.fxFeePercent >= 0 && sale.fxFeePercent <= 100)) {
+    throw new Error('The conversion fee must be between 0 and 100.');
+  }
+  if (sale.receivedIls !== undefined && !(Number.isFinite(sale.receivedIls) && sale.receivedIls >= 0)) {
+    throw new Error('The money received must be 0 or more.');
+  }
+
+  const sold: { categoryId: string; shares: number }[] = [];
+  for (const [categoryId, shares] of Object.entries(sale.shares)) {
+    if (!(Number.isFinite(shares) && shares >= 0)) throw new Error(`${ticker}: the number of shares must be 0 or more.`);
+    if (shares === 0) continue;
+    const category = categories.find((c) => c.id === categoryId);
+    if (!category) throw new Error('A category of this sale no longer exists.');
+    const have = category.holdings[ticker] ?? 0;
+    if (shares > have + 1e-9) throw new Error(`${category.name} has only ${have} ${ticker}.`);
+    sold.push({ categoryId, shares });
+  }
+  if (sold.length === 0) throw new Error('Enter how many shares were sold.');
+
+  const total = roundTo(
+    sold.reduce((s, x) => s + x.shares, 0),
+    9,
+  );
+  const receivedIls = sale.receivedIls ?? total * sale.priceUsd * sale.usdIls * (1 - sale.fxFeePercent / 100);
+  // In whole agorot that add up to what was received.
+  const parts = apportion(receivedIls, sold.map((x) => x.shares), 2);
+  const note = sale.note?.trim();
+  return {
+    id,
+    kind: 'sale',
+    date: sale.date,
+    usdIls: sale.usdIls,
+    fxFeePercent: sale.fxFeePercent,
+    orders: [{ ticker, shares: total, priceUsd: sale.priceUsd }],
+    allocations: sold.map((x) => ({ ...x, ticker, costUsd: x.shares * sale.priceUsd, priceUsd: sale.priceUsd })),
+    cash: sold.flatMap((x, i) => (parts[i] > 0 ? [{ categoryId: x.categoryId, newMoneyIls: 0, spentIls: -parts[i] }] : [])),
+    ...(note ? { note } : {}),
+  };
+}
+
+/** Add a transaction's shares (a sale takes them away) and cash effect to the categories (returns new objects; input untouched). */
 export function applyTransaction(categories: Category[], tx: Transaction): Category[] {
   return update(categories, tx, 1);
 }
@@ -87,6 +136,7 @@ export function revertTransaction(categories: Category[], tx: Transaction): Cate
 }
 
 function update(categories: Category[], tx: Transaction, sign: 1 | -1): Category[] {
+  const shareSign = tx.kind === 'sale' ? -sign : sign;
   return categories.map((c) => {
     const allocations = tx.allocations.filter((a) => a.categoryId === c.id);
     const cash = tx.cash.filter((x) => x.categoryId === c.id);
@@ -94,7 +144,7 @@ function update(categories: Category[], tx: Transaction, sign: 1 | -1): Category
 
     const holdings = { ...c.holdings };
     for (const a of allocations) {
-      const next = roundTo((holdings[a.ticker] ?? 0) + sign * a.shares, 9);
+      const next = roundTo((holdings[a.ticker] ?? 0) + shareSign * a.shares, 9);
       // Shares can't go negative (e.g. the holding was edited by hand after the purchase).
       if (next <= 0) delete holdings[a.ticker];
       else holdings[a.ticker] = next;

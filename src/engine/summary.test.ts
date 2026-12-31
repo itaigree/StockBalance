@@ -90,6 +90,29 @@ describe('categoryPurchaseSummary', () => {
     expect(categoryPurchaseSummary(eitan, sameDay).rows.map((r) => r.txId)).toEqual(['t1', 'a-later']);
   });
 
+  it('lists sales apart from purchases, and counts their money as left over', () => {
+    const sale: Transaction = {
+      id: 'sale',
+      kind: 'sale',
+      date: '2025-07-01T12:00:00.000Z',
+      usdIls: 3.5,
+      fxFeePercent: 0,
+      orders: [{ ticker: 'VTI', shares: 2, priceUsd: 300 }],
+      allocations: [{ categoryId: 'eitan', ticker: 'VTI', shares: 2, costUsd: 600, priceUsd: 300 }],
+      cash: [{ categoryId: 'eitan', newMoneyIls: 0, spentIls: -2000 }],
+    };
+    const before = categoryPurchaseSummary(eitan, txs);
+    const s = categoryPurchaseSummary(eitan, [...txs, sale]);
+    expect(s.rows).toEqual(before.rows);
+    expect(s.sales).toEqual([
+      { txId: 'sale', date: sale.date, sold: [{ ticker: 'VTI', shares: 2, priceUsd: 300 }], soldUsd: 600, receivedIls: 2000 },
+    ]);
+    expect(s.totals.shares).toEqual(before.totals.shares);
+    expect(s.totals.spentIls).toBe(before.totals.spentIls);
+    expect(s.totals.leftoverIls).toBeCloseTo(before.totals.leftoverIls + 2000, 9);
+    expect(s.totals.leftoverUsd).toBeCloseTo(before.totals.leftoverUsd + 2000 / 3.5, 9);
+  });
+
   it('counts the conversion fee in the dollar amounts, so nothing is left over when the cash is 0', () => {
     // ₪1,010 at 1 ILS/USD with a 1% fee buys exactly $1,000 of stock.
     const tx: Transaction = {

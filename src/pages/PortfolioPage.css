@@ -70,6 +70,20 @@
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
+/* A number of shares is pressed to correct it: on a touch screen the tap area grows over the cell's padding. */
+@media (pointer: coarse) {
+  .shares-cell .price-button {
+    position: relative;
+  }
+  .shares-cell .price-button::after {
+    content: '';
+    position: absolute;
+    inset: 50% -10px auto;
+    min-width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
 .warn-button {
   background: var(--warn-soft);
   color: var(--warn);

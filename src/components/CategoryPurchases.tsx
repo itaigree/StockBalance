@@ -1,11 +1,74 @@
 import type { Category, Transaction } from '../types';
-import { categoryPurchaseSummary } from '../engine';
+import { categoryPurchaseSummary, type CategoryPurchaseSummary } from '../engine';
 import { fmtDate, fmtIls, fmtRate, fmtShares, fmtUsd } from '../lib/format';
 import './CategoryPurchases.css';
 
-/** One category's purchases as a table (one row per purchase) with totals, like a hand-kept spreadsheet. */
+/** One category's purchases and its sales, if any, as tables. */
 export function CategoryPurchases({ category, transactions }: { category: Category; transactions: Transaction[] }) {
   const s = categoryPurchaseSummary(category, transactions);
+  return (
+    <>
+      <h2 className="section-title">Purchases</h2>
+      <Purchases category={category} summary={s} />
+      {s.sales.length > 0 && (
+        <>
+          <h2 className="section-title">Sales</h2>
+          <Sales category={category} summary={s} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Sales({ category, summary: s }: { category: Category; summary: CategoryPurchaseSummary }) {
+  return (
+    <section className="card" aria-label={`${category.name} sales`}>
+      <div className="table-wrap">
+        <table className="purchases-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Sold</th>
+              <th className="num hide-sm">Sold for ($)</th>
+              <th className="num">Added to cash (₪)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.sales.map((r) => (
+              <tr key={r.txId}>
+                <td className="date-cell">
+                  {fmtDate(r.date)}
+                  {r.note && <div className="muted small-text">{r.note}</div>}
+                </td>
+                <td>
+                  {r.sold.map((x) => (
+                    <div key={x.ticker}>
+                      {fmtShares(x.shares)} <span className="ticker">{x.ticker}</span>{' '}
+                      <span className="muted small-text">at {fmtUsd(x.priceUsd)}</span>
+                    </div>
+                  ))}
+                </td>
+                <td className="num hide-sm">{fmtUsd(r.soldUsd)}</td>
+                <td className="num">{fmtIls(r.receivedIls)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>Total</td>
+              <td />
+              <td className="num hide-sm">{fmtUsd(s.sales.reduce((sum, r) => sum + r.soldUsd, 0))}</td>
+              <td className="num">{fmtIls(s.totals.receivedIls)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** The purchases as a table (one row per purchase) with totals, like a hand-kept spreadsheet. */
+function Purchases({ category, summary: s }: { category: Category; summary: CategoryPurchaseSummary }) {
   const t = s.totals;
 
   if (s.rows.length === 0) {
@@ -45,6 +108,7 @@ export function CategoryPurchases({ category, transactions }: { category: Catego
             <div className="muted small-text">Left over</div>
             <div className="big-number">{fmtIls(t.leftoverIls, true)}</div>
             <div className="muted small-text">≈ {fmtUsd(t.leftoverUsd)}</div>
+            {s.sales.length > 0 && <div className="muted small-text">With {fmtIls(t.receivedIls)} from sales</div>}
             {Math.abs(category.cashIls - t.leftoverIls) >= 0.5 && (
               <div className="muted small-text">Cash now: {fmtIls(category.cashIls)} (includes money from before)</div>
             )}

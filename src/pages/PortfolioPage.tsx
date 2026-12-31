@@ -17,12 +17,14 @@ import { PriceEditModal } from '../components/PriceEditModal';
 import { PriceSetup } from '../components/PriceSetup';
 import { RateForm } from '../components/RateForm';
 import { RestoreBackup } from '../components/RestoreBackup';
+import { SellModal } from '../components/SellModal';
 import { UnpricedNote, counted, countedTotal } from '../components/UnpricedNote';
 import './PortfolioPage.css';
 
 export function PortfolioPage() {
   const { data } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
+  const [selling, setSelling] = useState(false);
   const pricesFold = useRef<HTMLDetailsElement>(null);
   const prices = useMemo(() => priceMap(data.prices), [data.prices]);
   const valuations = useMemo(() => data.categories.map((c) => valueCategory(c, prices)), [data.categories, prices]);
@@ -30,6 +32,7 @@ export function PortfolioPage() {
   // A fresh start; with past purchases (all categories deleted), the page still lists them.
   if (data.categories.length === 0 && data.transactions.length === 0) return <Welcome />;
 
+  const ownsShares = data.categories.some((c) => Object.values(c.holdings).some((n) => n > 0));
   const showPrices = () => {
     const fold = pricesFold.current;
     if (!fold) return;
@@ -42,9 +45,16 @@ export function PortfolioPage() {
     <>
       <div className="page-header">
         <h1>Portfolio</h1>
-        <button type="button" onClick={() => navigateTo('invest')}>
-          Invest money
-        </button>
+        <div className="row">
+          {ownsShares && (
+            <button type="button" className="secondary" onClick={() => setSelling(true)}>
+              I sold shares
+            </button>
+          )}
+          <button type="button" onClick={() => navigateTo('invest')}>
+            Invest money
+          </button>
+        </div>
       </div>
 
       <Summary valuations={valuations} onEditPrice={setEditing} onShowPrices={showPrices} />
@@ -70,6 +80,7 @@ export function PortfolioPage() {
       <AllPurchases />
 
       {editing && <PriceEditModal ticker={editing} onClose={() => setEditing(null)} />}
+      {selling && <SellModal onClose={() => setSelling(false)} />}
     </>
   );
 }
@@ -323,7 +334,10 @@ function BrokerView({
         <h2>Broker view</h2>
         <span className="muted small-text">Total shares of each stock across all categories</span>
       </summary>
-      <p className="muted small-text">Compare these totals with your broker statement — they should match.</p>
+      <p className="muted small-text">
+        Compare these totals with your broker statement — they should match. If one doesn't, press the stock's number of
+        shares in its category above to correct it.
+      </p>
       {rows.length === 0 ? (
         <p className="muted">You don't own any shares yet.</p>
       ) : (

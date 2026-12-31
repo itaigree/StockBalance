@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, ContributionRule } from '../types';
 import { apportion } from './apportion';
-import { applyTransaction, revertTransaction, transactionFromPlan } from './ledger';
+import { mergeCategories } from './categoryOps';
+import { applyTransaction, revertTransaction, transactionFromPlan, transactionFromSale } from './ledger';
 import { planPurchase, roundWeights } from './plan';
 import { splitContribution } from './split';
 import type { PlanInput, PlanOptions } from './types';
@@ -578,6 +579,56 @@ describe('ledger', () => {
     const tx = transactionFromPlan(plan, executed, 'tx1');
     const edited = applyTransaction(categories, tx).map((c) => ({ ...c, holdings: {} }));
     expect(revertTransaction(edited, tx).every((c) => Object.keys(c.holdings).length === 0)).toBe(true);
+  });
+});
+
+describe('transactionFromSale', () => {
+  const categories = [
+    cat('pension', { VOO: 100 }, { VOO: 2 }, { cashIls: 100 }),
+    cat('kids', { VOO: 50, BND: 50 }, { VOO: 0.7, BND: 3 }, { cashIls: 0 }),
+  ];
+  const sale = { ticker: 'voo', shares: { pension: 1.3, kids: 0.7 }, priceUsd: 500, usdIls: 3.7, fxFeePercent: 1, date: 'd' };
+
+  it('takes the shares away and adds the money, less the fee, to the cash; undoing puts both back', () => {
+    const tx = transactionFromSale(categories, sale, 's1');
+    expect(tx).toMatchObject({ id: 's1', kind: 'sale', orders: [{ ticker: 'VOO', shares: 2, priceUsd: 500 }] });
+    // 2 × $500 × 3.7 × 0.99
+    expect(tx.cash).toEqual([
+      { categoryId: 'pension', newMoneyIls: 0, spentIls: -2380.95 },
+      { categoryId: 'kids', newMoneyIls: 0, spentIls: -1282.05 },
+    ]);
+    const after = applyTransaction(categories, tx);
+    expect(after.map((c) => c.holdings)).toEqual([{ VOO: 0.7 }, { BND: 3 }]);
+    expect(after.map((c) => c.cashIls)).toEqual([2480.95, 1282.05]);
+    expect(categories[0].holdings.VOO).toBe(2); // input untouched
+    const undone = revertTransaction(after, tx);
+    expect(undone.map((c) => [c.holdings, c.cashIls])).toEqual(categories.map((c) => [c.holdings, c.cashIls]));
+  });
+
+  it('splits what was really received to the agora', () => {
+    const three = ['a', 'b', 'c'].map((id) => cat(id, { X: 100 }, { X: 1 }));
+    const tx = transactionFromSale(three, { ...sale, ticker: 'X', shares: { a: 1, b: 1, c: 1 }, receivedIls: 100 }, 's');
+    expect(tx.cash.map((c) => c.spentIls)).toEqual([-33.34, -33.33, -33.33]);
+    expect(transactionFromSale(three, { ...sale, ticker: 'X', shares: { a: 1 }, receivedIls: 0 }, 's').cash).toEqual([]);
+  });
+
+  it('rejects more than is owned and invalid numbers', () => {
+    const sell = (patch: Partial<typeof sale> & { receivedIls?: number }) => () => transactionFromSale(categories, { ...sale, ...patch }, 'x');
+    expect(sell({ shares: { pension: 0, kids: 0.8 } })).toThrow('kids has only 0.7 VOO.');
+    expect(sell({ shares: { pension: 0, kids: 0 } })).toThrow(/how many shares/);
+    expect(sell({ shares: { pension: -1, kids: 0 } })).toThrow(/0 or more/);
+    expect(sell({ priceUsd: 0 })).toThrow(/price/);
+    expect(sell({ usdIls: 0 })).toThrow(/exchange rate/);
+    expect(sell({ receivedIls: -1 })).toThrow(/received/);
+  });
+
+  it('stays a sale when its categories are merged, and can still be undone', () => {
+    const tx = transactionFromSale(categories, sale, 's1');
+    const r = mergeCategories(applyTransaction(categories, tx), [tx], { keepId: 'pension', absorbId: 'kids' });
+    expect(r.transactions[0]).toMatchObject({ kind: 'sale', cash: [{ categoryId: 'pension', newMoneyIls: 0, spentIls: -3663 }] });
+    const [undone] = revertTransaction(r.categories, r.transactions[0]);
+    expect(undone.holdings).toEqual({ VOO: 2.7, BND: 3 });
+    expect(undone.cashIls).toBe(100);
   });
 });
 

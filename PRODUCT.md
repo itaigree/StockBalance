@@ -56,12 +56,13 @@ the price services. The hosted copy also counts visits anonymously (Cloudflare W
 
 ## Capabilities and Constraints
 
-- Pages: Portfolio (all categories, the broker view, All purchases with undo), Invest, Categories,
+- Pages: Portfolio (all categories, the broker view, All purchases and sales with undo), Invest, Categories,
   each category's own page (now vs target as donuts and a table, plus its purchases), Settings.
 - Terms the app uses: category, target, stock group (several stocks sharing one target, split
   equally or by share), contribution rule (fixed amount, percent, the rest, none), carried-over cash,
-  Fewest orders, whole shares, minimum order, max different stocks, I made a purchase, All purchases.
-- Buy only: the app never suggests selling. It applies the user's own targets and rules; it does not
+  Fewest orders, whole shares, minimum order, max different stocks, I made a purchase, I sold shares, All purchases and sales.
+- Buy only: the app never suggests selling. A sale the user decided on is recorded (I sold shares), and
+  its money goes to the category's cash. Correcting a number of shares never moves cash. The app applies the user's own targets and rules; it does not
   pick stocks or give financial advice.
 - Money is exact: split amounts are rounded to 0.01 ₪ so they add up to the total, and every page
   must agree with what was bought, also after a reload.
@@ -96,7 +97,7 @@ the price services. The hosted copy also counts visits anonymously (Cloudflare W
 2. Numbers that add up. Amounts, shares and cash must match across every page; one disagreement
    costs the user's trust in all of them.
 3. As few orders as possible. Merging the categories into one order per stock is why the app exists.
-4. The user's rules, not advice. The app calculates from the targets the user set, never sells, and
+4. The user's rules, not advice. The app calculates from the targets the user set, never suggests selling, and
    never recommends a stock.
 5. Private by design, so backups are the user's job. Nothing about the portfolio leaves the browser
    except ticker symbols, which is why the app keeps reminding people to back up.

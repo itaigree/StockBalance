@@ -31,14 +31,14 @@ function withPurchase(): { before: AppData; after: AppData } {
   return { before, after: { ...before, categories: applyTransaction(before.categories, tx), transactions: [tx] } };
 }
 
-/** Render the Portfolio page and open its "All purchases" card. */
+/** Render the Portfolio page and open its "All purchases and sales" card. */
 async function openPurchases(data: AppData) {
   const r = renderApp('portfolio', data);
-  await r.user.click(screen.getByText('All purchases'));
+  await r.user.click(screen.getByText('All purchases and sales'));
   return r;
 }
 
-describe('All purchases (Portfolio page)', () => {
+describe('All purchases and sales (Portfolio page)', () => {
   it('shows when there are none yet', async () => {
     await openPurchases(sample());
     expect(screen.getByText('None recorded yet')).toBeInTheDocument();
@@ -97,6 +97,29 @@ describe('a category’s purchases (its own page)', () => {
 });
 
 describe('UndoModal', () => {
+  it('warns when the money of a sale was used since', () => {
+    const [pension, kids] = sample().categories;
+    const tx: AppData['transactions'][number] = {
+      id: 's',
+      kind: 'sale',
+      date: '2026-10-29T10:00:00.000Z',
+      usdIls: 3.7,
+      fxFeePercent: 0,
+      orders: [{ ticker: 'VOO', shares: 1, priceUsd: 560 }],
+      allocations: [
+        { categoryId: 'sample-kids', ticker: 'VOO', shares: 0.5, costUsd: 280, priceUsd: 560 },
+        { categoryId: 'sample-pension', ticker: 'VOO', shares: 0.5, costUsd: 280, priceUsd: 560 },
+      ],
+      cash: [
+        { categoryId: 'sample-kids', newMoneyIls: 0, spentIls: -1036 },
+        { categoryId: 'sample-pension', newMoneyIls: 0, spentIls: -1036 },
+      ],
+    };
+    render(<UndoModal tx={tx} categories={[{ ...pension, cashIls: 1036 }, kids]} onClose={() => {}} onConfirm={() => {}} />);
+    expect(screen.getByRole('dialog', { name: 'Undo this sale?' })).toHaveTextContent('₪2,072.00');
+    expect(screen.getAllByRole('listitem').map((x) => x.textContent)).toEqual(['Kids: -₪786.00']);
+  });
+
   it('warns when a category owns less than all the parts of one stock the purchase gave it', () => {
     const data = sample();
     const kids = { ...data.categories[1], holdings: { VOO: 1.1159, BND: 5 } };

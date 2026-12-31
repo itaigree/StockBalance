@@ -101,7 +101,7 @@ export interface Settings {
   buyStrategy: BuyStrategy;
 }
 
-/** One executed broker order (all categories combined). */
+/** One executed broker order, a buy or (in a sale) a sell (all categories combined). */
 export interface TransactionOrder {
   ticker: string;
   shares: number;
@@ -113,6 +113,7 @@ export interface TransactionAllocation {
   categoryId: Id;
   ticker: string;
   shares: number;
+  /** What the shares cost; in a sale, what they were sold for. */
   costUsd: number;
   /** Price per share of the order this part comes from (missing in purchases recorded before it was kept). */
   priceUsd?: number;
@@ -123,12 +124,17 @@ export interface TransactionCategoryCash {
   categoryId: Id;
   /** New money given to the category in this purchase (ILS). */
   newMoneyIls: number;
-  /** What the category's buys cost, converted to ILS including the conversion fee. */
+  /**
+   * What the category's buys cost, converted to ILS including the conversion fee. In a sale it is
+   * below 0: what the category received.
+   */
   spentIls: number;
 }
 
 export interface Transaction {
   id: Id;
+  /** A sale: its shares left the categories. Missing for a purchase. */
+  kind?: 'sale';
   /** ISO timestamp. */
   date: string;
   usdIls: number;
@@ -146,6 +152,6 @@ export interface AppData {
   prices: Record<string, PriceQuote>;
   fx: FxQuote | null;
   settings: Settings;
-  /** Purchase history, oldest first. */
+  /** Purchases and sales, oldest first. */
   transactions: Transaction[];
 }

@@ -62,6 +62,20 @@ export function fmtDate(iso: string): string {
   return d.toLocaleDateString(DATE_LOCALE, { dateStyle: 'medium' });
 }
 
+/** Today for a date field: "2026-12-23". */
+export function todayLocal(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Noon (local) of a date field's day as an ISO timestamp, or null when it isn't a full date. */
+export function dateFieldIso(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(y, m - 1, d, 12).toISOString();
+}
+
 /** "just now", "5 min ago", "3 h ago", "2 days ago". */
 export function fmtAgo(iso: string, now: Date = new Date()): string {
   const t = new Date(iso).getTime();

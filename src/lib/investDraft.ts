@@ -1,4 +1,4 @@
-import type { BuyStrategy, Category } from '../types';
+import type { BuyStrategy, Category, Transaction } from '../types';
 import { fingerprint } from './fingerprint';
 import type { PlanResult } from '../engine';
 
@@ -46,21 +46,31 @@ export interface SavedPlan {
   purchasesKey?: string;
 }
 
+type Recorded = Pick<Transaction, 'id' | 'kind'>;
+
+/**
+ * The purchases among what was recorded. A sale doesn't spend the money being planned: it changes the
+ * categories, so the plan is made again for the same amounts instead of starting over.
+ */
+export function purchasesOf<T extends Recorded>(transactions: T[]): T[] {
+  return transactions.filter((t) => t.kind !== 'sale');
+}
+
 /**
  * The saved draft if it still applies: no purchase was recorded or undone since it was made (else
  * its money may already be spent). Drafts from older versions don't know, and are kept.
  */
-export function usableDraft(draft: InvestDraft | null, transactions: { id: string }[]): InvestDraft | null {
+export function usableDraft(draft: InvestDraft | null, transactions: Recorded[]): InvestDraft | null {
   if (!draft) return null;
   const { purchasesKey: key, lastTxId } = draft.saved;
   // Any purchase recorded or undone since, also an older one; drafts that only know the newest compare that.
   if (key !== undefined) return key === purchasesKey(transactions) ? draft : null;
-  return lastTxId === undefined || lastTxId === (transactions.at(-1)?.id ?? null) ? draft : null;
+  return lastTxId === undefined || lastTxId === (purchasesOf(transactions).at(-1)?.id ?? null) ? draft : null;
 }
 
 /** A fingerprint of which purchases there are. */
-export function purchasesKey(transactions: { id: string }[]): string {
-  return fingerprint(JSON.stringify(transactions.map((t) => t.id)));
+export function purchasesKey(transactions: Recorded[]): string {
+  return fingerprint(JSON.stringify(purchasesOf(transactions).map((t) => t.id)));
 }
 
 /** Whether a saved plan can be shown and recorded as it was: its categories haven't changed since. */

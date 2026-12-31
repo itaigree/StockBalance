@@ -1,16 +1,18 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import type { Category } from '../types';
 import { unpricedHoldings, type CategoryValuation } from '../engine';
 import { useApp } from '../state/AppState';
 import { isShort } from '../lib/onTarget';
 import { groupOf } from '../lib/targetGroups';
 import { fmtAgo, fmtPercent, fmtShares, fmtUsd, fmtVsTarget } from '../lib/format';
+import { SharesModal } from './SharesModal';
 import { TickerList } from './TickerList';
 import { WeightBar } from './WeightBar';
 
 /**
  * A category's stocks: shares, price, value and weight now vs target, with a summary row per group.
- * While a stock it owns has no price nobody's weight is known, so none is shown.
+ * While a stock it owns has no price nobody's weight is known, so none is shown. A number of shares is
+ * corrected, or sold from, by pressing it.
  */
 export function PositionsTable({
   category,
@@ -22,6 +24,7 @@ export function PositionsTable({
   onEditPrice: (ticker: string) => void;
 }) {
   const { data } = useApp();
+  const [editingShares, setEditingShares] = useState<string | null>(null);
   const unpriced = unpricedHoldings([valuation]).map((h) => h.ticker);
   const known = unpriced.length === 0;
   // Before anything is bought there is nothing to compare.
@@ -83,7 +86,16 @@ export function PositionsTable({
                         {p.priceUsd !== null ? fmtUsd(p.priceUsd) : 'enter price'}
                       </button>
                     </td>
-                    <td className="num">{fmtShares(p.shares)}</td>
+                    <td className="num shares-cell">
+                      <button
+                        type="button"
+                        className="price-button"
+                        title="Correct the number of shares, or record a sale"
+                        onClick={() => setEditingShares(p.ticker)}
+                      >
+                        {fmtShares(p.shares)}
+                      </button>
+                    </td>
                     <td className="num hide-sm">
                       {p.priceUsd !== null ? (
                         <button
@@ -119,13 +131,14 @@ export function PositionsTable({
           </tbody>
         </table>
       </div>
+      {editingShares && <SharesModal categoryId={category.id} ticker={editingShares} onClose={() => setEditingShares(null)} />}
     </>
   );
 }
 
 /**
  * How far a stock is from its target. Amber when it is short, which is where new money goes; plain when
- * it is over, since the app never sells. Red is for what is wrong, and this isn't.
+ * it is over, since the app never suggests selling. Red is for what is wrong, and this isn't.
  */
 function VsTarget({ diff }: { diff: number | null }) {
   return <td className={`num vs-target${diff !== null && isShort(diff) ? ' warn-text' : ''}`}>{diff !== null ? fmtVsTarget(diff) : '—'}</td>;

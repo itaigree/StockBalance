@@ -19,7 +19,7 @@ describe('PortfolioPage', () => {
     data.transactions = [{ id: 't', date: '2026-10-01T12:00:00.000Z', usdIls: 3.7, fxFeePercent: 0, orders: [], allocations: [], cash: [] }];
     renderApp('portfolio', data);
     expect(screen.queryByRole('heading', { name: 'Welcome to StockBalance' })).not.toBeInTheDocument();
-    expect(screen.getByText('All purchases')).toBeInTheDocument();
+    expect(screen.getByText('All purchases and sales')).toBeInTheDocument();
     expect(screen.getByText(/There are no categories now/)).toBeInTheDocument();
   });
 

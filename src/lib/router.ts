@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { goTo } from './dialogHistory';
 
 export type Page = 'portfolio' | 'invest' | 'categories' | 'settings';
 
@@ -48,6 +49,6 @@ export function categoryHref(categoryId: string): string {
 
 /** Go to another page (for buttons deep in the tree). */
 export function navigateTo(page: Page | 'history'): void {
-  window.location.hash = `#/${page}`;
+  goTo(`#/${page}`);
   window.scrollTo?.(0, 0);
 }

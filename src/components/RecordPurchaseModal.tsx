@@ -25,6 +25,9 @@ interface Props {
   placed?: string[];
 }
 
+/** Marks the added stocks filled in from ticks. */
+const GONE = 'gone:';
+
 /** Record the purchase: exactly as recommended, or with what was actually bought instead. */
 export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, onClose, onRecorded, placed = [] }: Props) {
   const { data, actions } = useApp();
@@ -33,34 +36,49 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
   const [start] = useState(() => {
     const ticked = placedShares(placed);
     const inPlan = (t: string) => plan.orders.some((o) => o.ticker === t);
-    const any = plan.orders.some((o) => ticked.has(o.ticker));
+    const any = ticked.size > 0;
     const shares = plan.orders.map((o) => (any ? (ticked.get(o.ticker) ?? 0) : o.shares));
     return {
       shares,
       unticked: plan.orders.filter((o) => any && !ticked.has(o.ticker)).map((o) => o.ticker),
       changed: plan.orders.flatMap((o, i) => (shares[i] > 0 && shares[i] !== o.shares ? [`${fmtOrderShares(shares[i])} ${o.ticker}`] : [])),
-      /** Ticked, and no longer in the plan. */
+      /** Ticked, and no longer in the plan: filled in as added stocks. */
       gone: [...ticked].filter(([t]) => !inPlan(t)).map(([t, n]) => `${fmtOrderShares(n)} ${t}`),
+      extras: [...ticked]
+        .filter(([t]) => !inPlan(t))
+        .map(([t, n]): ExtraRow => {
+          const owners = data.categories.filter((c) => c.targets.some((x) => x.ticker === t));
+          // Which category it was for isn't known when several have it: the person says.
+          return { key: `${GONE}${t}`, ticker: t, shares: n, price: null, categoryId: owners.length === 1 ? owners[0].id : '' };
+        }),
     };
   });
-  const startMode = start.unticked.length + start.changed.length + start.gone.length > 0 ? 'different' : 'exact';
+  const startMode = plan.orders.length === 0 || start.unticked.length + start.changed.length + start.gone.length > 0 ? 'different' : 'exact';
   /** What was typed before the app was reloaded, or before the purchase was undone. */
   const [typed] = useState(() => loadRecordForm(plan));
-  const [mode, setMode] = useState<'exact' | 'different'>(typed?.mode ?? startMode);
+  // The ticks are newer than that form once they changed: the shares come from them, and only the prices, the
+  // rate, the date and the stocks added by hand are kept.
+  const sameTicks = typed !== null && [...typed.placed].sort().join() === [...placed].sort().join();
+  const [startExtras] = useState<ExtraRow[]>(() =>
+    typed && !sameTicks ? [...start.extras, ...typed.extras.filter((x) => !x.key.startsWith(GONE))] : (typed?.extras ?? start.extras),
+  );
+  const [mode, setMode] = useState<'exact' | 'different'>(
+    typed && sameTicks ? typed.mode : startExtras.length > 0 ? 'different' : startMode,
+  );
   const [rows, setRows] = useState(() =>
     plan.orders.map((o, i) => ({
       ticker: o.ticker,
       planned: o.shares,
-      shares: (typed?.rows[i] ? typed.rows[i].shares : start.shares[i]) as number | null,
+      shares: (sameTicks && typed?.rows[i] ? typed.rows[i].shares : start.shares[i]) as number | null,
       price: (typed?.rows[i] ? typed.rows[i].price : o.priceUsd) as number | null,
     })),
   );
-  const [extras, setExtras] = useState<ExtraRow[]>(typed?.extras ?? []);
+  const [extras, setExtras] = useState<ExtraRow[]>(startExtras);
   /** Added stocks whose ticker field was left (or that were filled in): only then show their problems. */
-  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const [touched, setTouched] = useState<Set<string>>(() => new Set(start.extras.map((x) => x.key)));
   const touch = (key: string) => setTouched((s) => (s.has(key) ? s : new Set(s).add(key)));
-  const [rate, setRate] = useState<number | null>(typed ? typed.rate : usdIls);
-  const [fee, setFee] = useState<number | null>(typed ? typed.fee : fxFeePercent);
+  const [rate, setRate] = useState<number | null>(typed?.rate !== undefined ? typed.rate : usdIls);
+  const [fee, setFee] = useState<number | null>(typed?.fee !== undefined ? typed.fee : fxFeePercent);
   const [initialDate] = useState(todayLocal);
   const [date, setDate] = useState(typed?.date ?? initialDate);
   const [note, setNote] = useState(typed?.note ?? '');
@@ -115,14 +133,23 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
   const totalIls = usedRate > 0 && usedFee >= 0 ? totalUsd * usedRate * (1 + usedFee / 100) : null;
   /** Anything typed that closing the dialog would throw away. */
   const edited =
-    extras.length > 0 ||
+    JSON.stringify(extras) !== JSON.stringify(start.extras) ||
     note !== '' ||
     date !== initialDate ||
     rate !== usdIls ||
     fee !== fxFeePercent ||
     rows.some((r, i) => r.shares !== start.shares[i] || r.price !== plan.orders[i]?.priceUsd);
   // Kept while it is typed: a phone may reload the app on the way to the broker's and back.
-  const form: RecordForm = { mode, rows: rows.map(({ ticker, shares, price }) => ({ ticker, shares, price })), extras, rate, fee, date, note };
+  const form: RecordForm = {
+    mode,
+    rows: rows.map(({ ticker, shares, price }) => ({ ticker, shares, price })),
+    extras,
+    ...(rate !== usdIls && { rate }),
+    ...(fee !== fxFeePercent && { fee }),
+    ...(date !== initialDate && { date }),
+    note,
+    placed,
+  };
   const formKey = JSON.stringify(form);
   useEffect(() => {
     if (edited) saveRecordForm(plan, form, true);
@@ -217,6 +244,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
           record();
         }}
       >
+        {plan.orders.length > 0 && (
         <fieldset className="plain-fieldset record-mode">
           <legend className="visually-hidden">What did you buy?</legend>
           <label className="checkbox">
@@ -228,14 +256,15 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
             I bought something different
           </label>
         </fieldset>
+        )}
 
         {!exact && startMode === 'different' && (
           <div className="banner info">
             {start.gone.length > 0 && (
               <p>
                 You ticked {listWords(start.gone)} as placed, but {start.gone.length === 1 ? "it isn't" : "they aren't"} in the
-                plan any more. If you bought {start.gone.length === 1 ? 'it' : 'them'}, add {start.gone.length === 1 ? 'it' : 'them'}{' '}
-                below.
+                plan any more. {start.gone.length === 1 ? 'It is' : 'They are'} added below: check the category and the price, or
+                remove {start.gone.length === 1 ? 'it' : 'them'} if you didn't buy {start.gone.length === 1 ? 'it' : 'them'}.
               </p>
             )}
             {start.changed.length > 0 && (
@@ -386,6 +415,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                               aria-label={`Category for added stock ${i + 1}`}
                               onChange={(e) => updateExtra(x.key, { categoryId: e.target.value })}
                             >
+                              {x.categoryId === '' && <option value="">Choose…</option>}
                               {data.categories.map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.name}

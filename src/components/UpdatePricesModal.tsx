@@ -7,21 +7,26 @@ import { NumberField } from './NumberField';
 /** A price this old is given a new date when the person leaves it as it is: they looked, and it still holds. */
 const OLD_MS = 86_400_000;
 
-/** Types the prices of several stocks at once, e.g. from the broker app, before the orders are worked out. */
-export function UpdatePricesModal({ tickers, onClose, onSave }: { tickers: string[]; onClose: () => void; onSave: () => void }) {
+/**
+ * Types the prices of several stocks at once, e.g. from the broker app. `onSave` is told whether a number changed:
+ * also when none did, the person said that these are the prices to work with.
+ */
+export function UpdatePricesModal({ tickers, onClose, onSave }: { tickers: string[]; onClose: () => void; onSave: (changed: boolean) => void }) {
   const { data, actions } = useApp();
-  const [start] = useState(() => Object.fromEntries(tickers.map((t) => [t, data.prices[t]?.priceUsd ?? null])));
-  const [typed, setTyped] = useState<Record<string, number | null>>(start);
-  const wrong = tickers.filter((t) => !((typed[t] ?? 0) > 0));
-  const edited = tickers.some((t) => typed[t] !== start[t]);
+  /** Only what was typed: the other fields follow prices that arrive while this is open. */
+  const [typed, setTyped] = useState<Record<string, number | null>>({});
+  const now = (t: string) => data.prices[t]?.priceUsd ?? null;
+  const priceOf = (t: string) => (t in typed ? typed[t] : now(t));
+  const wrong = tickers.filter((t) => !((priceOf(t) ?? 0) > 0));
+  const edited = tickers.some((t) => priceOf(t) !== now(t));
 
   const save = () => {
     if (wrong.length > 0) return;
     const old = (t: string) => !data.prices[t] || Date.now() - new Date(data.prices[t].asOf).getTime() > OLD_MS;
-    const prices = Object.fromEntries(tickers.filter((t) => typed[t] !== start[t] || old(t)).map((t) => [t, typed[t]!]));
+    const prices = Object.fromEntries(tickers.filter((t) => priceOf(t) !== now(t) || old(t)).map((t) => [t, priceOf(t)!]));
     const names = Object.keys(prices);
+    onSave(edited);
     if (names.length > 0) {
-      onSave();
       actions.change(`New prices for ${names.length > 4 ? `${names.length} stocks` : listWords(names)}.`, {
         type: 'setManualPrices',
         prices,
@@ -73,7 +78,7 @@ export function UpdatePricesModal({ tickers, onClose, onSave }: { tickers: strin
                 className="narrow"
                 prefix="$"
                 decimals={2}
-                value={typed[t]}
+                value={priceOf(t)}
                 aria-label={`Price of ${t} in USD`}
                 aria-invalid={wrong.includes(t) || undefined}
                 autoFocus={i === 0}

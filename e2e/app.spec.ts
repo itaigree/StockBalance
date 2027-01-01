@@ -370,3 +370,41 @@ test('phone: Back closes an open dialog, asks when something was typed, and then
   await page.evaluate(() => history.back());
   await expect(page).toHaveURL(/#\/invest$/);
 });
+
+test('phone: the confirmation is in sight after recording from further down, and no Back press does nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load sample data' }).click();
+  await page.getByRole('link', { name: 'Invest', exact: true }).click();
+  await page.getByLabel('Amount to invest in ILS').fill('10000');
+  const dialog = page.getByRole('dialog');
+  await page.evaluate(() => scrollBy(0, 400));
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(200);
+  await page.getByRole('button', { name: 'I made a purchase' }).click();
+  await dialog.getByRole('button', { name: 'Record purchase' }).click();
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(400);
+  await expect(page.getByRole('heading', { name: 'Purchase recorded' })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => [scrollY, history.scrollRestoration])).toEqual([0, 'auto']);
+
+  // To another page from inside a dialog, and back: one press.
+  await page.getByLabel('Amount to invest in ILS').fill('10000');
+  await page.getByRole('link', { name: 'Portfolio' }).click();
+  await page.getByRole('button', { name: 'I bought shares' }).click();
+  await dialog.getByRole('button', { name: 'record them there' }).click();
+  await expect(page).toHaveURL(/#\/invest$/);
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/#\/portfolio$/);
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/#\/invest$/);
+
+  // A reload with an untouched dialog open closes it, and leaves nothing behind.
+  await page.getByRole('button', { name: 'I made a purchase' }).click();
+  await expect(dialog).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Amount to invest in ILS')).toHaveValue('10,000');
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(300);
+  await page.evaluate(() => history.back());
+  await expect(page).not.toHaveURL(/#\/invest$/);
+});

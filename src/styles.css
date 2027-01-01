@@ -1096,14 +1096,26 @@ main:has(+ .notice) {
     width: 100%;
   }
   .record-table .number-field input[type='text'],
+  .modal .record-table .number-field.narrow input[type='text'],
   .record-table select,
   .record-table .ticker-input {
     width: 100%;
   }
-  .record-planned tr {
+  .record-table .number-field .affix {
+    padding-inline: 0.4rem;
+  }
+  /* The two fields share the whole line, so a long number of shares fits; what is only read is on one line each. */
+  .record-planned tbody tr {
+    grid-template-columns: 1fr 1fr;
     grid-template-areas:
-      'ticker ticker planned'
-      'shares price cost';
+      'ticker planned'
+      'shares price'
+      'cost cost';
+  }
+  .record-planned .rt-planned[data-label]::before,
+  .record-planned .rt-cost[data-label]::before {
+    display: inline;
+    margin-right: 0.4rem;
   }
   .record-planned .rt-ticker {
     grid-area: ticker;
@@ -1111,6 +1123,8 @@ main:has(+ .notice) {
   }
   .record-planned .rt-planned {
     grid-area: planned;
+    /* Into the room beside the ticker, which is short. */
+    margin-left: -2.5rem;
     text-align: right;
   }
   .record-planned .rt-shares {

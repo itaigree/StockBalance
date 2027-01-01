@@ -84,7 +84,7 @@ export function ChooseStocksModal({ stocks, categories, current, planFor, wholeS
                     {categories
                       .filter((c) => mergedTargets(c).some((x) => x.ticker === t))
                       .map((c) => (
-                        <span key={c.id} className="nowrap">
+                        <span key={c.id} className="choose-owner">
                           <span className="dot" style={{ background: c.color }} />
                           {c.name}
                         </span>

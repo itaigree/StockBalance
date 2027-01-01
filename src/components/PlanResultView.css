@@ -475,6 +475,10 @@
   color: var(--muted);
 }
 .receipt-grand-sub li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.receipt-grand-sub li .num {
   white-space: nowrap;
 }
 .receipt-grand-sub.bad-text {

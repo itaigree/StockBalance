@@ -112,7 +112,7 @@ describe('InvestPage', () => {
     saveFromOtherCopy(changed);
     expect(orderRows()).toEqual(before);
     expect(screen.getByText(/Prices changed after these orders were worked out/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: "Use today's prices" }));
+    await user.click(screen.getByRole('button', { name: 'Use the newer prices' }));
     expect(screen.queryByText(/Prices changed after these orders/)).not.toBeInTheDocument();
     expect(orderRows()).not.toEqual(before);
   });
@@ -150,7 +150,7 @@ describe('InvestPage', () => {
       Object.entries(changed.prices).map(([t, p]) => [t, { ...p, priceUsd: Math.round(p.priceUsd * 80) / 100 }]),
     );
     saveFromOtherCopy(changed);
-    await first.user.click(screen.getByRole('button', { name: "Use today's prices" }));
+    await first.user.click(screen.getByRole('button', { name: 'Use the newer prices' }));
     const recalculated = orderRows();
     first.unmount();
     renderApp('invest', savedData());
@@ -484,7 +484,7 @@ describe('InvestPage', () => {
     for (const row of planned) expect(within(dialog).getByText(row.split(' ')[0])).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await user.click(screen.getByRole('button', { name: "Use today's prices" }));
+    await user.click(screen.getByRole('button', { name: 'Use the newer prices' }));
     expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
   });
 
@@ -558,8 +558,8 @@ describe('InvestPage', () => {
     expect(summary()).toBe('This round: at most 20 different stocks');
     // The plan that may be being placed stays as it was, until it is made again. It says whose options it has.
     expect(orderRows()).toEqual(planned);
-    expect(screen.getByText(/with the prices and options from then\./)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: "Use today's prices and options" }));
+    expect(screen.getByText(/with the options from then\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use the options in Settings' }));
     expect(orderRows()).not.toEqual(planned);
     const saved = () => JSON.parse(window.localStorage.getItem('stockbalance:invest-draft')!);
     await waitFor(() => expect(saved().saved.fxFeePercent).toBe(0.5));
@@ -1057,7 +1057,7 @@ describe('InvestPage', () => {
         await user.click(screen.getByRole('button', { name: /^Skip [^…]*$/ }));
       }
       expect(orderRows()).toEqual([]);
-      expect(screen.getAllByText(/its money stays as cash/).length).toBeGreaterThan(0);
+      expect(screen.getByText(/Nothing is bought with these stocks skipped/)).toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: /^Buy again: / }).length).toBeGreaterThan(0);
       await user.click(screen.getByRole('button', { name: 'Keep the money as cash for next time' }));
       await waitFor(() => expect(savedData().categories[0].cashIls).toBe(data.categories[0].cashIls + 10000));

@@ -57,6 +57,10 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
   const askingNow = asking && keepOpen;
+  // What was typed is gone again: there is nothing to ask, now or when typing goes on.
+  useEffect(() => {
+    if (!keepOpen) setAsking(false);
+  }, [keepOpen]);
   useEffect(() => {
     if (askingNow) keepButton.current?.focus();
   }, [askingNow]);

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { leaveOldDialog } from './lib/dialogHistory';
 import { PAGES, useRoute } from './lib/router';
 import { allTickers, useApp } from './state/AppState';
 import { priceSource } from './data/prices';
@@ -15,6 +16,8 @@ export function App() {
   const { data, actions, market, loadError, saveError } = useApp();
   const tab = route.page === 'category' ? 'categories' : route.page === 'history' ? 'portfolio' : route.page;
   const where = route.page === 'category' ? `category/${route.categoryId}` : route.page;
+
+  useEffect(leaveOldDialog, []);
 
   // Start each page at the top.
   useEffect(() => {

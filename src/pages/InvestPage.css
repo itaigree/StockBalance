@@ -224,6 +224,9 @@
   body:has(.record-bar) .notice {
     bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
+  body:has(.record-bar) main:has(+ .notice) {
+    padding-bottom: 11rem;
+  }
 }
 
 /* ---------- After recording ---------- */

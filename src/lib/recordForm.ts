@@ -21,10 +21,13 @@ export interface RecordForm {
   /** Shares and prices of the planned orders, by stock. */
   rows: { ticker: string; shares: number | null; price: number | null }[];
   extras: ExtraRow[];
-  rate: number | null;
-  fee: number | null;
-  date: string;
+  /** The rate, the fee and the date only when they were changed here: otherwise they follow the plan and the day. */
+  rate?: number | null;
+  fee?: number | null;
+  date?: string;
   note: string;
+  /** The orders ticked as placed then. Once the ticks change, they say what was bought, not this form. */
+  placed: string[];
 }
 
 /** The plan the form is for: with other orders, what was typed no longer fits. */
@@ -40,7 +43,9 @@ interface Saved {
 function load(plan: PlanResult): Saved | null {
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Saved | null;
-    return saved?.plan === planKey(plan) && Array.isArray(saved.form?.rows) && Array.isArray(saved.form.extras) ? saved : null;
+    return saved?.plan === planKey(plan) && Array.isArray(saved.form?.rows) && Array.isArray(saved.form.extras) && Array.isArray(saved.form.placed)
+      ? saved
+      : null;
   } catch {
     return null;
   }

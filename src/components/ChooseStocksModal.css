@@ -24,6 +24,10 @@
 .choose-owners .dot {
   margin-right: 0.35rem;
 }
+.choose-owner {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .choose-sold {
   display: block;
 }

@@ -82,6 +82,8 @@ interface OrdersProps {
   firstTime: boolean;
   /** Categories that overspent more than their new money, with what is still missing (below 0). */
   stillOverspent: { name: string; ils: number }[];
+  /** Only whole shares can be bought: money can be too little for one. */
+  wholeShares: boolean;
 }
 
 /**
@@ -113,6 +115,7 @@ export function ReceiptOrders({
   oldPrices,
   firstTime,
   stillOverspent,
+  wholeShares,
 }: OrdersProps) {
   /** What the copy confirmation says; `value` when copying failed, to select by hand. */
   const [copied, setCopied] = useState<{ text: string; value?: string } | null>(null);
@@ -197,6 +200,8 @@ export function ReceiptOrders({
   const allPlaced = plan.orders.length > 0 && placedCount === plan.orders.length;
   /** Placed before the plan changed, and not bought by it any more. */
   const gone = [...placedShares(placed)].filter(([t]) => !plan.orders.some((o) => o.ticker === t));
+  /** Nothing to list: no order, and no stock that was left out or placed. */
+  const simple = plan.orders.length === 0 && excluded.length === 0 && held.length === 0 && gone.length === 0;
   const leftovers = plan.categories.filter((c) => !isZeroMoney(c.leftoverIls));
   const gotNothing = (chosen ?? []).filter((t) => !plan.orders.some((o) => o.ticker === t));
   // What the user chose isn't a warning, and with no orders at all it is said once, below.
@@ -204,6 +209,34 @@ export function ReceiptOrders({
     ...plan.warnings,
     ...(plan.orders.length > 0 ? (plan.cashNotes ?? []).filter((n) => !(chosen && n.why === 'leftOut')).map((n) => n.text) : []),
   ];
+  /** Why there is no order, for this plan: not enough for a share is only one of the reasons. */
+  const coversDebt = isZeroMoney(plan.totals.budgetIls);
+  const whyNothing = coversDebt
+    ? 'All of this money covers what was overspent before, so there is nothing to buy.'
+    : chosen
+      ? "The stocks you chose can't be bought this time: the categories they belong to don't have enough for a share."
+      : wholeShares && plan.warnings.length === 0
+        ? "It isn't enough for a share this time."
+        : 'Nothing is bought with these amounts this time.';
+  /** And what happens with the money then. */
+  const whatNow =
+    gone.length > 0
+      ? 'Record what you already placed.'
+      : coversDebt
+        ? ''
+        : onKeepCash
+          ? 'Keep the money as cash in its categories, and it is added to what you invest next time.'
+          : `The ${fmtIls(plan.totals.budgetIls)} stays as cash, so there is nothing to record.`;
+  const keepCash = onKeepCash && (
+    <button type="button" onClick={onKeepCash}>
+      {coversDebt ? 'Record the money without buying' : 'Keep the money as cash for next time'}
+    </button>
+  );
+  const overspentLines = stillOverspent.map((c) => (
+    <div key={c.name} className="receipt-grand-sub bad-text">
+      {c.name} overspent before by more than it gets now: {fmtIls(-c.ils)} is still missing.
+    </div>
+  ));
   const choice = chosen ? (
     <p className="choose-line">
       You chose what to buy this round.{' '}
@@ -243,18 +276,13 @@ export function ReceiptOrders({
         </div>
       )}
 
-      {plan.orders.length === 0 && excluded.length === 0 && held.length === 0 ? (
+      {simple ? (
         <div className="receipt-section">
           <p className="receipt-empty">
-            {onKeepCash
-              ? "It isn't enough for a share this time. Keep it as cash in its categories, and it is added to what you invest next time."
-              : `It isn't enough for a share this time. The ${fmtIls(plan.totals.budgetIls)} stays as cash, so there is nothing to record.`}
+            {whyNothing} {whatNow}
           </p>
-          {onKeepCash && (
-            <button type="button" onClick={onKeepCash}>
-              Keep the money as cash for next time
-            </button>
-          )}
+          {overspentLines}
+          {keepCash}
           {choice}
         </div>
       ) : (
@@ -479,7 +507,7 @@ export function ReceiptOrders({
               {excluded.map((t) => (
                 <LeftOutRow key={t} ticker={t}>
                   <span className="muted">
-                    Skipped this round; its money {plan.orders.length > 0 ? 'went to the other stocks' : 'stays as cash'}.
+                    Skipped this round.
                   </span>{' '}
                   <button type="button" className="link-button" aria-label={`Buy again: ${t}`} onClick={() => onUnskip(t)}>
                     Buy again
@@ -516,8 +544,11 @@ export function ReceiptOrders({
           </table>
           {plan.orders.length === 0 && (
             <p className="receipt-empty">
-              Nothing is bought with these stocks {excluded.length > 0 ? 'skipped' : 'left out'}. Buy one{' '}
-              {excluded.length > 0 ? 'again' : 'anyway'}, or keep the money as cash for next time.
+              {gone.length > 0
+                ? `${whyNothing} ${whatNow}`
+                : `Nothing is bought with these stocks ${excluded.length > 0 ? 'skipped' : 'left out'}. Buy one ${
+                    excluded.length > 0 ? 'again' : 'anyway'
+                  }, or keep the money as cash for next time.`}
             </p>
           )}
           <BoughtBackNote sold={new Map(plan.orders.flatMap((o) => (sold.has(o.ticker) ? [[o.ticker, sold.get(o.ticker)!]] : [])))} />
@@ -525,7 +556,7 @@ export function ReceiptOrders({
         </section>
       )}
 
-      {(plan.orders.length > 0 || excluded.length > 0 || held.length > 0) && (
+      {!simple && (
         <div className="receipt-grand">
           <div className="receipt-grand-line">
             <span>Stays as cash</span>
@@ -540,17 +571,9 @@ export function ReceiptOrders({
               ))}
             </ul>
           )}
-          {stillOverspent.map((c) => (
-            <div key={c.name} className="receipt-grand-sub bad-text">
-              {c.name} overspent before by more than it gets now: {fmtIls(c.ils)} is still missing.
-            </div>
-          ))}
+          {overspentLines}
           {/* Every stock was skipped: there is no purchase to record, only cash. */}
-          {plan.orders.length === 0 && onKeepCash && (
-            <button type="button" onClick={onKeepCash}>
-              Keep the money as cash for next time
-            </button>
-          )}
+          {plan.orders.length === 0 && keepCash}
         </div>
       )}
       <div className="copy-note" aria-live="polite">

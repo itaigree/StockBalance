@@ -46,6 +46,8 @@ export interface SavedPlan {
   fxFeePercent: number;
   /** When the oldest price behind the plan was fetched or typed (missing in older drafts). */
   pricesAsOf?: string;
+  /** A fingerprint of the prices behind the plan (missing in older drafts). */
+  pricesKey?: string;
   /** `categoriesKey` of the categories the plan was made for (missing in older drafts). */
   categoriesKey?: string;
   /** Id of the newest purchase when the plan was made (missing in older drafts). */
@@ -113,6 +115,19 @@ export function startingOptions(draft: Pick<InvestDraft, 'inputs' | 'settings'> 
   return { ...settings, ...kept };
 }
 
+const OPTIONS = ['wholeShares', 'minOrder', 'maxTickers', 'feePercent', 'strategy'] as const;
+const ENTERED = ['total', 'overrides', 'restId', 'useCash', 'rateOverride', 'excluded', 'chosen', 'buyBack'] as const;
+
+/**
+ * Whether two saved copies are of the same round: the person entered the same. An option that only follows
+ * Settings isn't something they entered, so Settings changed in between don't make it another round.
+ */
+export function sameRound(a: Pick<InvestDraft, 'inputs' | 'settings'>, b: Pick<InvestDraft, 'inputs' | 'settings'>): boolean {
+  const equal = (k: keyof InvestInputs) => JSON.stringify(a.inputs[k] ?? null) === JSON.stringify(b.inputs[k] ?? null);
+  const follows = (x: typeof a, k: (typeof OPTIONS)[number]) => x.settings !== undefined && x.inputs[k] === x.settings[k];
+  return ENTERED.every(equal) && OPTIONS.every((k) => equal(k) || (follows(a, k) && follows(b, k)));
+}
+
 export interface InvestDraft {
   inputs: InvestInputs;
   /** The options as they were in Settings when it was saved (missing in older drafts). */
@@ -137,6 +152,11 @@ export interface TypedRound {
 }
 
 export function loadTyped(transactions: Recorded[], storage: Storage | null = safeStorage()): TypedRound | null {
+  const t = readTyped(storage);
+  return t?.purchasesKey === purchasesKey(transactions) ? t : null;
+}
+
+function readTyped(storage: Storage | null): TypedRound | null {
   try {
     const t = JSON.parse(storage?.getItem(TYPED_KEY) ?? 'null') as TypedRound | null;
     const looksValid =
@@ -147,7 +167,7 @@ export function loadTyped(transactions: Recorded[], storage: Storage | null = sa
       typeof t.inputs.overrides === 'object' &&
       typeof t.settings === 'object' &&
       Array.isArray(t.placed);
-    return looksValid && t.purchasesKey === purchasesKey(transactions) ? t : null;
+    return looksValid ? t : null;
   } catch {
     return null;
   }
@@ -190,10 +210,15 @@ function write(key: string, value: string | null, storage: Storage | null): void
   }
 }
 
-/** Remember which orders are placed, in the draft that is already saved (if any). */
+/**
+ * Remember which orders are placed, in what is already saved: also while something else on the page can't be
+ * saved (a number that can't be read), since these are facts about the broker.
+ */
 export function savePlaced(placed: string[], storage: Storage | null = safeStorage()): void {
   const draft = loadDraft(storage);
   if (draft) saveDraft({ ...draft, placed }, storage);
+  const typed = readTyped(storage);
+  if (typed) saveTyped({ ...typed, placed }, storage);
 }
 
 /**

@@ -247,7 +247,7 @@ since. Undoing that undo and redoing it brings them back too; a purchase undone 
 An empty fee means no fee; a negative amount (the total or a category's), minimum order or fee
 stops planning with a message, and so does a number that can't be read ("0,5", "1000..") in the
 amount, a category's amount (unless it gets "the rest") or an option: it isn't read as empty, it
-stays as typed when the field is left (until "Undo my changes" or starting over), no plan is offered
+stays as typed when the field is left (until "Back to the usual split" or starting over), no plan is offered
 (not even a restored one), the other categories' amounts stay as they were, and the saved plan is kept while it
 is being corrected; emptying the total of the saved plan forgets it. An amount of 0 plans with the cash carried over from
 earlier purchases (only an empty amount means "not started"; the page suggests 0 only when some

@@ -32,6 +32,7 @@ import {
 import { boughtByCategory, notPlaced, placedAt, placedBeyond, placedShares, placedState, togglePlaced, type Tick } from '../lib/placed';
 import { clearRecordForm, loadRecordForm, saveRecordForm, takeAskToRecord, wasRecording, type RecordForm } from '../lib/recordForm';
 import { useClock } from '../lib/useClock';
+import { useSettled } from '../lib/useSettled';
 import { soldNear } from '../lib/washSale';
 import { MarketBar } from '../components/MarketBar';
 import { CategoryLine, Mismatch, MissingNumbers } from '../components/MoneyIn';
@@ -658,6 +659,20 @@ export function InvestPage() {
     afterRecording(isZeroMoney(shown.plan.totals.budgetIls) ? 'debt' : 'cash', tx.id);
   };
 
+  const settledTotal = useSettled(total, 500);
+  /** What the plan says, read out once the typing has paused. */
+  const said = useSettled(planInWords(plan, placed, prices, shown), 800);
+  /** What is below the amounts keeps its height while an amount is typed, so the page doesn't jump at every digit. */
+  const below = useRef<HTMLDivElement>(null);
+  const heightTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(heightTimer.current), []);
+  const holdHeight = () => {
+    const el = below.current;
+    if (!el) return;
+    el.style.minHeight = `${el.offsetHeight}px`;
+    clearTimeout(heightTimer.current);
+    heightTimer.current = setTimeout(() => (el.style.minHeight = ''), 700);
+  };
   // (also when this plan buys nothing, while orders of an earlier one were placed)
   const canRecord = !!shown && shown.plan.errors.length === 0 && (shown.plan.orders.length > 0 || placed.length > 0);
   // Opened once, when the page is: asked for on the Portfolio page, or something was typed in it before a reload.
@@ -706,13 +721,6 @@ export function InvestPage() {
   /** What was placed and isn't part of these orders: that money is spent too. */
   const beyond = plan ? placedBeyond(plan.orders, placed, prices) : [];
   const beyondIls = beyond.reduce((sum, b) => sum + b.costUsd, 0) * (shown?.usdIls ?? 0) * (1 + (shown?.fxFeePercent ?? 0) / 100);
-  const staysIls = (plan?.totals.leftoverIls ?? 0) - beyondIls;
-  /** For screen readers: orders of an earlier plan that were placed and no longer match, and what is left with them. */
-  const alreadyPlaced =
-    [...placedShares(placed)]
-      .filter(([t, n]) => plan && plan.orders.find((o) => o.ticker === t)?.shares !== n)
-      .map(([t, n]) => ` You already placed ${fmtOrderShares(n)} ${t}.`)
-      .join('') + (beyond.length > 0 ? ` With what these orders don't count, ${staysIls < 0 ? `this is ${fmtIls(-staysIls)} more than you have` : `${fmtIls(staysIls)} stays as cash`}.` : '');
   const undone = ['undo purchase', 'undo cash', 'undo debt'].includes(frozenBy);
   const fromThen = [pricesChanged && 'prices', rateChanged && 'rate', optionsChanged && 'options'].filter((x) => x !== false);
   const newer = [
@@ -729,6 +737,10 @@ export function InvestPage() {
   const recordedCash = recordedTx
     ? data.categories.filter((c) => recordedTx.cash.some((x) => x.categoryId === c.id) && !isZeroMoney(c.cashIls))
     : [];
+  const overspentNow = recordedCash.filter((c) => c.cashIls < 0);
+  const spentNow = (recordedTx?.cash ?? []).reduce((sum, x) => sum + x.spentIls, 0);
+  /** A few cents a share more, or a slightly different rate: no reason for alarm. */
+  const smallOver = overspentNow.reduce((sum, c) => sum - c.cashIls, 0) <= Math.max(50, spentNow * 0.02);
 
   /** What is wrong in the Options, each said with the option's own name. */
   const optionProblems = [
@@ -760,6 +772,7 @@ export function InvestPage() {
     setCleared({ text, round });
   };
   const changeTotal = (v: number | null) => {
+    holdHeight();
     setRecorded(null);
     if (nextTotal) return setNextTotal(v === total ? null : { total: v });
     const from = placed.length > 0 ? placedDay : roundFrom.current;
@@ -782,21 +795,36 @@ export function InvestPage() {
     title?.focus({ preventScroll: true });
   };
   const cashBefore = categories.reduce((sum, c) => sum + Math.max(0, c.cashIls), 0);
+  const debtBefore = categories.reduce((sum, c) => sum + Math.max(0, -c.cashIls), 0);
+  /** What of it is taken off this round: a category can't pay back more than it gets. */
+  const debtTaken = started ? categories.reduce((sum, c) => sum + Math.min(Math.max(0, newMoney[c.id]), Math.max(0, -c.cashIls)), 0) : debtBefore;
   const lastTotal = loadLastTotal();
   const priceTickers = [...new Set([...buyable, ...funded.flatMap((c) => Object.keys(c.holdings).filter((t) => c.holdings[t] > 0))])].sort();
 
   // Why there is nothing to buy yet, shown where the orders would be.
   const blockers: React.ReactNode[] = [];
+  /** The first amount that stops the plan, by name, and its field. */
+  const wrongAmount = (isWrong: (id: string) => boolean) => {
+    const c = categories.find((x) => isWrong(x.id));
+    return isWrong('total') || !c ? { name: 'The amount to invest', field: 'invest-amount' } : { name: `The amount for ${c.name}`, field: `amount-${c.id}` };
+  };
+  const fixIt = (field: string) => (
+    <button type="button" className="link-button" onClick={() => document.getElementById(field)?.focus()}>
+      Fix it
+    </button>
+  );
   if (unreadableAmount) {
+    const { name, field } = wrongAmount((id) => unreadableShown.includes(id === 'total' ? id : `amount:${id}`));
     blockers.push(
       <div key="unreadable" className="banner warn receipt-note" role="alert">
-        An amount can't be read. Use digits and a dot for decimals, e.g. 2.5, to see what to buy.
+        {name} can't be read. Use digits and a dot for decimals, e.g. 2.5, to see what to buy. {fixIt(field)}
       </div>,
     );
   } else if (negativeAmount) {
+    const { name, field } = wrongAmount((id) => (id === 'total' ? (total ?? 0) < 0 : (overrides[id] ?? 0) < 0));
     blockers.push(
       <div key="negative" className="banner warn receipt-note" role="alert">
-        An amount is below 0. Enter 0 or more to see what to buy.
+        {name} is below 0. Enter 0 or more to see what to buy. {fixIt(field)}
       </div>,
     );
   } else if (mismatch && total !== null) {
@@ -859,6 +887,12 @@ export function InvestPage() {
           ) : (
             <h2>{recorded.kind === 'debt' ? 'The money was recorded. It covers what was overspent before.' : 'The money was kept as cash'}</h2>
           )}
+          {overspentNow.length > 0 && recorded.kind === 'purchase' && (
+            <p className="recap-note">
+              It cost {smallOver ? 'a little ' : ''}more than planned. That comes off what {listWords(overspentNow.map((c) => c.name))}{' '}
+              {overspentNow.length === 1 ? 'gets' : 'get'} next time.
+            </p>
+          )}
           {recordedCash.length > 0 && (
             <>
               <h3>{recorded.kind === 'debt' ? 'Still missing' : 'Cash for next time'}</h3>
@@ -866,7 +900,7 @@ export function InvestPage() {
                 {recordedCash.map((c) => (
                   <li key={c.id}>
                     <span>{c.name}</span>
-                    <span className={`num${c.cashIls < 0 ? ' bad-text' : ''}`}>
+                    <span className={`num${c.cashIls < 0 && !smallOver ? ' bad-text' : ''}`}>
                       {c.cashIls < 0 ? `${fmtIls(-c.cashIls)} overspent` : fmtIls(c.cashIls)}
                     </span>
                   </li>
@@ -900,7 +934,7 @@ export function InvestPage() {
             <span className="head-links">
               {edited && (
                 <button type="button" className="link-button" onClick={resetToRules}>
-                  Undo my changes
+                  Back to the usual split
                 </button>
               )}
               {begun && (
@@ -981,6 +1015,7 @@ export function InvestPage() {
               onChange={(v) => setOverrides((o) => ({ ...o, [c.id]: v }))}
               onValidityChange={trackReadable(`amount:${c.id}`)}
               unreadable={unreadable.has(`amount:${c.id}`)}
+              missing={useCash && newMoney[c.id] > 0 ? Math.max(0, -(newMoney[c.id] + c.cashIls)) : 0}
               onToggleRest={() => {
                 if (c.id === rest) {
                   // Keep the amount it had, as a normal typed amount.
@@ -1002,10 +1037,25 @@ export function InvestPage() {
           {hasCash && (
             <label className="checkbox receipt-check">
               <input type="checkbox" checked={useCash} onChange={(e) => setUseCash(e.target.checked)} />
-              Use the cash (or debt) from before
+              <span className="receipt-check-text">
+                {debtBefore === 0
+                  ? 'Use the cash from before'
+                  : cashBefore === 0
+                    ? 'Take off what was overspent before'
+                    : 'Use the cash from before, less what was overspent'}
+              </span>{' '}
+              <span className={`num${useCash ? '' : ' muted'}`}>
+                {!useCash
+                  ? 'not counted'
+                  : debtBefore === 0
+                    ? `+${fmtIls(cashBefore)}`
+                    : cashBefore === 0
+                      ? `−${fmtIls(debtTaken)}${debtTaken < debtBefore - 0.005 ? ` of ${fmtIls(debtBefore)}` : ''}`
+                      : `${cashBefore >= debtTaken ? '+' : '−'}${fmtIls(Math.abs(cashBefore - debtTaken))}`}
+              </span>
             </label>
           )}
-          {!edited && split.warnings.length > 0 && (
+          {!edited && split.warnings.length > 0 && settledTotal === total && (
             <div className="banner warn receipt-note">
               {split.warnings.map((w) => (
                 <div key={w}>{w}</div>
@@ -1014,15 +1064,7 @@ export function InvestPage() {
           )}
           {(begun || started) && (
             <div className="receipt-subtotal">
-              <span>
-                To invest
-                {!holding && useCash && !isZeroMoney(toInvest - sumNew) && (
-                  <span className="subtotal-note">
-                    {fmtIls(sumNew)} {toInvest > sumNew ? '+' : '−'} {fmtIls(Math.abs(toInvest - sumNew))}{' '}
-                    {toInvest > sumNew ? 'from before' : 'overspent before'}
-                  </span>
-                )}
-              </span>
+              <span>To invest</span>
               <span className="num">{holding ? '—' : fmtIls(toInvest)}</span>
             </div>
           )}
@@ -1030,6 +1072,7 @@ export function InvestPage() {
           )}
         </section>
 
+        <div ref={below}>
         {nextTotal ? (
           <div className="banner warn receipt-note old-round" role="alert">
             <p>
@@ -1118,6 +1161,12 @@ export function InvestPage() {
                 : frozenBy === 'prices' && outdated
                   ? `${pricesChanged ? 'Prices' : 'The exchange rate'} changed after these orders were worked out. They stay as they were, so you can keep placing them.`
                   : `These orders are from ${fmtDateTime(frozen.savedAt)}${outdated && fromThen.length > 0 ? `, with the ${listWords(fromThen)} from then` : ''}.`}{' '}
+            {/* (said here instead of in the floating notice, which would cover these orders) */}
+            {undone && notice && !notice.undone && notice.text === undoText.current && (
+              <button type="button" className="link-button undo-undo" onClick={actions.undoChange}>
+                {frozenBy === 'undo purchase' ? 'Put the purchase back' : 'Record it again'}
+              </button>
+            )}{' '}
             {outdated && !allPlaced && livePlan && (
               <>
                 {newerChanges.length > 0 && (
@@ -1199,15 +1248,12 @@ export function InvestPage() {
             }
           />
         )}
+        </div>
       </div>
 
-      {/* What the plan says, for screen readers, whenever it changes. */}
+      {/* What the plan says, for screen readers, once it has settled. */}
       <div className="visually-hidden" aria-live="polite">
-        {plan && shown && plan.errors.length === 0
-          ? plan.orders.length > 0
-            ? `${plan.orders.length} order${plan.orders.length === 1 ? '' : 's'} to place, ${fmtUsd(plan.totals.spentUsd)}. ${beyond.length > 0 ? '' : `${fmtIls(plan.totals.leftoverIls)} stays as cash.`}${alreadyPlaced}`
-            : `Nothing to buy with these amounts this time.${alreadyPlaced}`
-          : ''}
+        {said}
       </div>
 
       {canRecord && (
@@ -1295,12 +1341,15 @@ export function InvestPage() {
             type="button"
             className="link-button"
             onClick={() =>
-              actions.updateSettings({
+              actions.change('These options are the default now.', {
+                type: 'updateSettings',
+                patch: {
                 wholeShares,
                 minOrderUsd: minOrder ?? 0,
                 maxTickersPerPurchase: maxTickers,
                 fxFeePercent: feePercent ?? 0,
                 buyStrategy: strategy,
+                },
               })
             }
           >
@@ -1331,7 +1380,9 @@ export function InvestPage() {
 
       {pricing && (
         <UpdatePricesModal
-          tickers={priceTickers}
+          // (the stocks of the orders first, as they are on the page)
+          tickers={[...new Set([...(plan?.orders ?? []).map((o) => o.ticker), ...priceTickers])]}
+          ordered={plan?.orders.length ?? 0}
           onClose={() => setPricing(false)}
           onSave={(changed) => {
             typedPrices.current = changed;
@@ -1354,6 +1405,21 @@ export function InvestPage() {
       )}
     </div>
   );
+}
+
+/** The plan for screen readers: how many orders, what stays, and orders of an earlier plan that were placed. */
+function planInWords(plan: PlanResult | null, placed: Tick[], prices: Record<string, number>, saved: SavedPlan | null): string {
+  if (!plan || !saved || plan.errors.length > 0) return '';
+  const beyond = placedBeyond(plan.orders, placed, prices);
+  const left = plan.totals.leftoverIls - beyond.reduce((sum, b) => sum + b.costUsd, 0) * saved.usdIls * (1 + saved.fxFeePercent / 100);
+  const money = left < 0 && !isZeroMoney(left) ? `They cost ${fmtIls(-left)} more than you have.` : `${fmtIls(left)} stays as cash.`;
+  const already = [...placedShares(placed)]
+    .filter(([t, n]) => plan.orders.find((o) => o.ticker === t)?.shares !== n)
+    .map(([t, n]) => ` You already placed ${fmtOrderShares(n)} ${t}.`)
+    .join('');
+  return plan.orders.length > 0
+    ? `${plan.orders.length} order${plan.orders.length === 1 ? '' : 's'} to place, ${fmtUsd(plan.totals.spentUsd)}. ${money}${already}`
+    : `Nothing to buy with these amounts this time.${already}`;
 }
 
 const isOld = (asOf: string) => Date.now() - new Date(asOf).getTime() > OLD_PRICE_MS;

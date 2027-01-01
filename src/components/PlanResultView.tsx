@@ -142,7 +142,7 @@ export function ReceiptOrders({
   const [stacked, measure] = useStackedOrders(ordersKey);
   useEffect(() => {
     if (!focusNext) return;
-    // A plan kept as it was is still shown in the first render after "Buy again": wait for the new one.
+    // A plan kept as it was is still shown in the first render after "Put it back": wait for the new one.
     const target = document.querySelector<HTMLElement>(focusNext);
     if (!target) return;
     target.focus();
@@ -163,7 +163,7 @@ export function ReceiptOrders({
       const changes = orderChanges(plan.orders, preview.orders, placed).filter((c) => c.ticker !== t);
       const bought = preview.orders.some((o) => o.ticker === t);
       setNote({
-        text: `${bought ? `Buying ${t} again` : `${t} isn't skipped any more, but none of it is bought with these amounts`}${
+        text: `${bought ? `${t} is back` : `${t} isn't skipped any more, but none of it is bought with these amounts`}${
           changes.length ? `: ${changes.map((c) => c.text).join('; ')}` : ''
         }.`,
         ordersKey: JSON.stringify(preview.orders),
@@ -268,7 +268,8 @@ export function ReceiptOrders({
       </button>
     </p>
   ) : (
-    onChoose && (
+    onChoose &&
+    (simple || placedCount > 0) && (
       <p className="choose-line">
         <button type="button" className="link-button" onClick={onChoose}>
           Choose which stocks to buy
@@ -317,10 +318,16 @@ export function ReceiptOrders({
         <section className="receipt-section" aria-labelledby="orders-title" ref={measure}>
           <div className="receipt-head-row">
             <h2 id="orders-title" className="receipt-head" tabIndex={-1}>
-              Orders to place
+              {plan.orders.length > 0 ? 'Orders to place' : 'Nothing to buy'}
             </h2>
             {placedCount > 0 && (
               <span className="receipt-hint">{allPlaced ? 'All placed' : `${placedCount} of ${plan.orders.length} placed`}</span>
+            )}
+            {/* (beside the title, so the orders and the cash that is left are on one screen) */}
+            {placedCount === 0 && !chosen && onChoose && (
+              <button type="button" className="link-button head-link" onClick={onChoose}>
+                Choose which stocks to buy
+              </button>
             )}
           </div>
           {plan.orders.length > 0 && (
@@ -444,10 +451,10 @@ export function ReceiptOrders({
                           <button
                             type="button"
                             className="link-button"
-                            aria-label={`Not placed: ${o.ticker}`}
+                            aria-label={`I didn't place it: ${o.ticker}`}
                             onClick={() => onNotPlaced(o.ticker)}
                           >
-                            Not placed
+                            I didn't place it
                           </button>
                         </div>
                       )}
@@ -484,6 +491,8 @@ export function ReceiptOrders({
                             <strong className="placed-warning">
                               This changes orders you already placed: {placedHit.map((c) => c.text.replace(' (placed)', '')).join('; ')}.
                             </strong>
+                          ) : plan.orders.length === 1 && staysAsCash ? (
+                            'Nothing is bought then.'
                           ) : staysAsCash ? (
                             "The other orders don't change."
                           ) : changes.length > 0 ? (
@@ -504,7 +513,7 @@ export function ReceiptOrders({
                                   ordersKey: JSON.stringify(preview.orders),
                                 });
                               }
-                              setFocusNext(`[aria-label="Buy again: ${o.ticker}"]`);
+                              setFocusNext(`[aria-label="Put it back: ${o.ticker}"]`);
                               onSkip(o.ticker);
                             }}
                           >
@@ -532,8 +541,8 @@ export function ReceiptOrders({
                   <span className="warn-text">
                     You already placed {fmtOrderShares(n)} {t}, and this plan doesn't buy it.
                   </span>{' '}
-                  <button type="button" className="link-button" aria-label={`Not placed: ${t}`} onClick={() => onNotPlaced(t)}>
-                    Not placed
+                  <button type="button" className="link-button" aria-label={`I didn't place it: ${t}`} onClick={() => onNotPlaced(t)}>
+                    I didn't place it
                   </button>
                 </LeftOutRow>
               ))}
@@ -542,16 +551,16 @@ export function ReceiptOrders({
                   <span className="muted">
                     {plan.orders.some((o) => o.ticker === t) ? 'No more of it this round.' : 'Skipped this round.'}
                   </span>{' '}
-                  <button type="button" className="link-button" aria-label={`Buy again: ${t}`} onClick={() => onUnskip(t)}>
-                    Buy again
+                  <button type="button" className="link-button" aria-label={`Put it back: ${t}`} onClick={() => onUnskip(t)}>
+                    Put it back
                   </button>
                 </LeftOutRow>
               ))}
               {held.map((t) => (
                 <LeftOutRow key={t} ticker={t}>
                   <span className="muted">
-                    Left out: sold on {fmtDate(sold.get(t)!)}. If that was at a loss, buying it before{' '}
-                    {fmtDate(clearFrom(sold.get(t)!))} is a wash sale.
+                    Left out: sold on {fmtDate(sold.get(t)!)}. If that was at a loss, US tax won't count the loss when it is bought
+                    before {fmtDate(clearFrom(sold.get(t)!))} (a "wash sale").
                   </span>{' '}
                   <button type="button" className="link-button" aria-label={`Buy anyway: ${t}`} onClick={() => onBuyBack(t)}>
                     Buy anyway
@@ -559,6 +568,7 @@ export function ReceiptOrders({
                 </LeftOutRow>
               ))}
             </tbody>
+            {plan.orders.length > 0 && (
             <tfoot>
               <tr>
                 <td />
@@ -574,13 +584,14 @@ export function ReceiptOrders({
                 </td>
               </tr>
             </tfoot>
+            )}
           </table>
           {plan.orders.length === 0 && (
             <p className="receipt-empty">
               {gone.length > 0 || coversDebt || !buysOtherwise
                 ? `${whyNothing} ${whatNow}`
-                : `Nothing is bought with these stocks ${excluded.length > 0 ? 'skipped' : 'left out'}. Buy one ${
-                    excluded.length > 0 ? 'again' : 'anyway'
+                : `Nothing is bought with these stocks ${excluded.length > 0 ? 'skipped' : 'left out'}. ${
+                    excluded.length > 0 ? 'Put one back' : 'Buy one anyway'
                   }${onKeepCash ? ', or keep the money as cash for next time' : ''}.`}
             </p>
           )}

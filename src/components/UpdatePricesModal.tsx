@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useApp } from '../state/AppState';
 import { fmtAgo, fmtUsd, listWords } from '../lib/format';
 import { Modal } from './Modal';
@@ -11,7 +11,16 @@ const OLD_MS = 86_400_000;
  * Types the prices of several stocks at once, e.g. from the broker app. `onSave` is told whether a number changed:
  * also when none did, the person said that these are the prices to work with.
  */
-export function UpdatePricesModal({ tickers, onClose, onSave }: { tickers: string[]; onClose: () => void; onSave: (changed: boolean) => void }) {
+export function UpdatePricesModal({
+  tickers,
+  ordered,
+  onClose,
+  onSave,
+}: {
+  tickers: string[];
+  /** How many of them, from the start, are in the orders; the others only count in the balance. */
+  ordered: number;
+  onClose: () => void; onSave: (changed: boolean) => void }) {
   const { data, actions } = useApp();
   /** Only what was typed: the other fields follow prices that arrive while this is open. */
   const [typed, setTyped] = useState<Record<string, number | null>>({});
@@ -64,7 +73,9 @@ export function UpdatePricesModal({ tickers, onClose, onSave }: { tickers: strin
         <p className="muted">Type the prices your broker shows now. The orders are worked out again with them.</p>
         <div className="amount-lines">
           {tickers.map((t, i) => (
-            <label key={t} className="amount-line-row price-row">
+            <Fragment key={t}>
+            {i === ordered && ordered > 0 && <p className="price-others">Also counted in the balance</p>}
+            <label className="amount-line-row price-row">
               <span className="amount-line-name">
                 <span className="ticker">{t}</span>
                 {data.prices[t] && (
@@ -86,6 +97,7 @@ export function UpdatePricesModal({ tickers, onClose, onSave }: { tickers: strin
                 onChange={(v) => setTyped((x) => ({ ...x, [t]: v }))}
               />
             </label>
+            </Fragment>
           ))}
         </div>
       </form>

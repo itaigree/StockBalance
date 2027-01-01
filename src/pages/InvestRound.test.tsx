@@ -412,7 +412,7 @@ describe('a round that is not straightforward', () => {
     await press(user, 'Undo');
     expect(screen.getByText('The purchase was undone. Here are its orders again.')).toBeInTheDocument();
     await press(user, 'Start over');
-    await user.click(screen.getByLabelText('Use the cash (or debt) from before'));
+    await user.click(screen.getByLabelText(/^Use the cash from before/));
     await user.type(amount(), '30');
     await press(user, 'Keep the money as cash for next time');
     await press(user, 'Undo');
@@ -422,13 +422,13 @@ describe('a round that is not straightforward', () => {
   it('keeps ticks and amounts after text that cannot be read gave way to "the rest"', async () => {
     const first = await start();
     await retype(first.user, screen.getByLabelText('New money for Pension'), '5,5');
-    await press(first.user, 'Give the rest to Pension');
+    await press(first.user, 'Give it the rest: Pension');
     await retype(first.user, screen.getByLabelText('New money for Investments'), '3000');
     await first.user.click(placed('BND'));
     first.unmount();
     renderApp('invest', sample());
     expect(screen.getByLabelText('New money for Investments')).toHaveValue('3,000');
-    expect(screen.getByRole('button', { name: 'Pension gets the rest' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gets the rest: Pension' })).toBeInTheDocument();
     expect(placed('BND')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -444,7 +444,7 @@ describe('a round that is not straightforward', () => {
   it('keeps what was placed when the amount is too little for it, and records it', async () => {
     const { user } = await start();
     await user.click(placed('VOO'));
-    await user.click(screen.getByLabelText('Use the cash (or debt) from before'));
+    await user.click(screen.getByLabelText(/^Use the cash from before/));
     await retype(user, amount(), '150');
     expect(orders()).toEqual(['VOO 2']);
     expect(screen.getByText(/^What you already placed costs ₪[\d,.]+ more than the money of this round, so nothing more is bought\.$/)).toBeInTheDocument();
@@ -527,7 +527,7 @@ describe('a round that is not straightforward', () => {
     const day = 86_400_000;
     vi.useFakeTimers({ now: Date.now() - 2 * day, toFake: ['Date'] });
     const first = await start();
-    await first.user.click(screen.getByLabelText('Use the cash (or debt) from before'));
+    await first.user.click(screen.getByLabelText(/^Use the cash from before/));
     first.unmount();
     vi.setSystemTime(Date.now() + 2 * day);
     const { user } = renderApp('invest', sample());
@@ -535,13 +535,13 @@ describe('a round that is not straightforward', () => {
     await press(user, 'Skip VOO…');
     await press(user, 'Skip VOO');
     await retype(user, amount(), '12000');
-    expect(screen.getByRole('button', { name: 'Buy again: VOO' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Use the cash (or debt) from before')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Put it back: VOO' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Use the cash from before/)).not.toBeChecked();
     // The page stays open until another day.
     act(() => void vi.setSystemTime(Date.now() + 3 * day));
     await retype(user, amount(), '9000');
-    expect(screen.queryByRole('button', { name: 'Buy again: VOO' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Use the cash (or debt) from before')).toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Put it back: VOO' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Use the cash from before/)).toBeChecked();
     expect(screen.getByText(/^A new round: what you changed on/)).toBeInTheDocument();
   });
 
@@ -747,7 +747,7 @@ describe('a round that is not straightforward', () => {
     await press(user, 'Skip VOO…');
     await press(user, 'Skip VOO');
     await retype(user, amount(), '1200');
-    // Buying VOO again wouldn't help.
+    // VOO is back wouldn't help.
     expect(screen.getByText(/All of this money covers what was overspent before/)).toBeInTheDocument();
     expect(screen.queryByText(/Buy one again/)).not.toBeInTheDocument();
     await press(user, 'Record the money without buying');
@@ -885,5 +885,115 @@ describe('a round that is not straightforward', () => {
     await user.click(within(screen.getByText(/^Started a new round\./)).getByRole('button', { name: 'Undo' }));
     expect(amount()).toHaveValue('10,000');
     expect(screen.getByLabelText('New money for Pension')).toHaveValue('5,000');
+  });
+});
+
+describe('what the page says', () => {
+  const start = async (text: string, data = sample()) => {
+    const r = renderApp('invest', data);
+    await r.user.type(amount(), text);
+    return r;
+  };
+  const press = (user: User, name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+  const check = (name: RegExp) => screen.getByRole('checkbox', { name });
+
+  it('adds the cash from before as a line of the sum, and takes off what was overspent', async () => {
+    const { user, unmount } = await start('10000');
+    expect(check(/^Use the cash from before \+₪250\.00$/)).toBeChecked();
+    await user.click(check(/^Use the cash/));
+    expect(check(/^Use the cash from before not counted$/)).not.toBeChecked();
+    unmount();
+    window.localStorage.clear();
+    const debt = sample();
+    debt.categories[1].cashIls = -3000; // Kids gets ₪1,000
+    await start('5000', debt);
+    expect(check(/^Take off what was overspent before −₪1,000\.00 of ₪3,000\.00$/)).toBeInTheDocument();
+    expect(screen.getByLabelText('New money for Kids').closest('.category-line')).toHaveTextContent('₪2,000.00 still missing');
+    expect(document.querySelector('.receipt-subtotal .num')).toHaveTextContent('₪4,000.00');
+  });
+
+  it('names the amount that stops the plan, and goes to it', async () => {
+    const { user } = await start('10000');
+    const kids = screen.getByLabelText('New money for Kids');
+    await retype(user, kids, '5,5');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^The amount for Kids can't be read\./);
+    expect(kids).toHaveAccessibleDescription(/^Not a number/);
+    await press(user, 'Fix it');
+    expect(kids).toHaveFocus();
+    await retype(user, kids, '-5');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^The amount for Kids is below 0\./);
+    expect(kids).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('gives the real reason when a limit of your own leaves a category out', async () => {
+    const data = sample();
+    data.settings = { ...data.settings, maxTickersPerPurchase: 1 };
+    await start('10000', data);
+    expect(screen.getByText(/: ₪[\d,.]+ stays as cash, because of your limit of 1 stock\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/isn't enough for a share or an order/)).not.toBeInTheDocument();
+  });
+
+  it('has nothing to buy, and no total, when every stock is skipped', async () => {
+    const { user } = await start('10000');
+    for (const t of ['BND', 'VOO', 'VXUS', 'GLD', 'QQQ']) {
+      if (!screen.queryByRole('button', { name: `Skip ${t}…` })) continue;
+      await press(user, `Skip ${t}…`);
+      await press(user, `Skip ${t}`);
+    }
+    while (screen.queryAllByRole('button', { name: /^Skip .*…$/ }).length) {
+      await user.click(screen.getAllByRole('button', { name: /^Skip .*…$/ })[0]);
+      await press(user, /^Skip [A-Z]+$/);
+    }
+    expect(screen.getByRole('heading', { name: 'Nothing to buy' })).toBeInTheDocument();
+    expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
+  });
+
+  it('confirms new default options, with Undo', async () => {
+    const { user } = await start('10000');
+    await user.type(screen.getByLabelText(/^Max different stocks/), '3');
+    await press(user, 'Save these options as the default');
+    expect(screen.getByText('These options are the default now.')).toBeInTheDocument();
+    await waitFor(() => expect(savedData().settings.maxTickersPerPurchase).toBe(3));
+    await press(user, 'Undo');
+    await waitFor(() => expect(savedData().settings.maxTickersPerPurchase).toBeNull());
+  });
+
+  it('explains a small overspend after a correct purchase', async () => {
+    const { user } = await start('10000');
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    const dialog = screen.getByRole('dialog');
+    await retype(user, within(dialog).getByLabelText('USD/ILS rate you got'), '3.75');
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    const recap = screen.getByRole('heading', { name: 'Purchase recorded' }).parentElement!;
+    expect(recap).toHaveTextContent(/It cost a little more than planned\. That comes off what [A-Z]\w+( and [A-Z]\w+)? gets? next time\./);
+    expect(recap.querySelector('.bad-text')).toBeNull();
+  });
+
+  it('takes an undone purchase back from the message above its orders', async () => {
+    const { user } = await start('10000');
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    await press(user, 'Record purchase');
+    await press(user, 'Undo');
+    await press(user, 'Put the purchase back');
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    expect(amount()).toHaveValue('');
+  });
+
+  it('asks for the prices of the orders first', async () => {
+    const { user } = await start('10000', aged(0, (d) => (d.settings.priceProvider = 'manual')));
+    const bought = orders().map((o) => o.split(' ')[0]);
+    await press(user, 'Update prices');
+    const fields = screen.getAllByLabelText(/^Price of [A-Z]+ in USD$/).map((f) => f.getAttribute('aria-label')!.split(' ')[2]);
+    expect(fields.slice(0, bought.length)).toEqual(bought);
+    expect(fields.length).toBeGreaterThan(bought.length);
+    expect(screen.getByText('Also counted in the balance')).toBeInTheDocument();
+  });
+
+  it('is read out once the typing has paused, not at every digit', async () => {
+    const { user } = renderApp('invest', sample());
+    const live = () => [...document.querySelectorAll('.visually-hidden[aria-live="polite"]')].map((e) => e.textContent).join('');
+    await user.type(amount(), '10000');
+    expect(live()).toBe('');
+    await waitFor(() => expect(live()).toMatch(/^2 orders to place, \$[\d,.]+\. ₪[\d,.]+ stays as cash\.$/), { timeout: 2000 });
   });
 });

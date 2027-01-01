@@ -13,7 +13,7 @@ import { fetchUsdIls } from '../data/fx';
 export type Books = Pick<AppData, 'categories' | 'transactions'>;
 
 /** The part of the data a change touched, as it was before or after it; a price is undefined when there was none. */
-type Part = Partial<Books & Pick<AppData, 'fx'>> & { prices?: Record<string, PriceQuote | undefined> };
+type Part = Partial<Books & Pick<AppData, 'fx' | 'settings'>> & { prices?: Record<string, PriceQuote | undefined> };
 
 export type Action =
   | { type: 'replace'; data: AppData }
@@ -43,7 +43,8 @@ export type ChangeAction = Extract<
       | 'undoTransaction'
       | 'setManualPrice'
       | 'setManualPrices'
-      | 'setFx';
+      | 'setFx'
+      | 'updateSettings';
   }
 >;
 
@@ -57,6 +58,7 @@ function partOf(data: AppData, action: ChangeAction): Part {
     };
   }
   if (action.type === 'setFx') return { fx: data.fx };
+  if (action.type === 'updateSettings') return { settings: data.settings };
   return { categories: data.categories, transactions: data.transactions };
 }
 
@@ -66,6 +68,7 @@ function isStill(part: Part, data: AppData): boolean {
     (part.categories === undefined || part.categories === data.categories) &&
     (part.transactions === undefined || part.transactions === data.transactions) &&
     (part.fx === undefined || part.fx === data.fx) &&
+    (part.settings === undefined || part.settings === data.settings) &&
     Object.entries(part.prices ?? {}).every(([t, q]) => JSON.stringify(q) === JSON.stringify(data.prices[t]))
   );
 }

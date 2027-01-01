@@ -33,9 +33,12 @@
 }
 .receipt-head {
   margin: 0;
-  font-size: 0.93rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  color: var(--muted);
+}
+.head-link {
+  font-size: 0.93rem;
+  text-align: right;
 }
 .receipt-hint {
   margin: 0;
@@ -146,7 +149,10 @@
   color: var(--accent);
   font-size: 0.93rem;
   font-weight: 600;
-  white-space: nowrap;
+  /* (two short lines, so the name and its rule have room) */
+  max-width: 4.6rem;
+  justify-content: center;
+  text-align: center;
 }
 .rest-toggle:hover {
   filter: none;
@@ -154,16 +160,29 @@
   color: var(--accent-on-wash);
 }
 .rest-toggle[aria-pressed='true'] {
+  max-width: none;
+  white-space: nowrap;
   background: var(--good-soft);
   color: var(--good);
 }
-.receipt-check {
+/* One more line of the sum: what was left before, or overspent, on the receipt's right edge. */
+.checkbox.receipt-check {
+  display: flex;
   margin: 0.35rem 0 0.25rem;
   font-size: 0.93rem;
+  font-variant-numeric: tabular-nums;
+}
+.receipt-check-text {
+  flex: 1;
+  min-width: 0;
+}
+.receipt-check .num {
+  margin-left: auto;
+  white-space: nowrap;
 }
 /* Its tap area grows into the space around it. */
 @media (pointer: coarse) {
-  .receipt-check {
+  .checkbox.receipt-check {
     margin-block: -0.2rem -0.4rem;
   }
 }
@@ -179,12 +198,6 @@
   border-top: 1px dashed var(--border);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-.subtotal-note {
-  display: block;
-  font-size: 0.93rem;
-  font-weight: 400;
-  color: var(--muted);
 }
 .receipt-note {
   margin: 0.75rem 0 0;
@@ -307,6 +320,10 @@
 }
 
 @media (max-width: 640px) {
+  /* (the orders and the cash that is left fit on one screen in a usual round) */
+  .category-line {
+    padding-block: 0.3rem;
+  }
   .category-line .number-field .affix {
     padding: 0 0.35rem;
   }
@@ -328,4 +345,17 @@
     min-width: 8rem;
     max-width: 13rem;
   }
+}
+
+.recap-note {
+  margin: 0.35rem 0 0;
+}
+.price-others {
+  margin: 0.9rem 0 0.35rem;
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+/* The message after an undo says the same as the floating notice, which would cover the orders it is about. */
+body:has(.undo-undo) .notice {
+  display: none;
 }

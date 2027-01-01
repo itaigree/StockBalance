@@ -19,6 +19,7 @@ export function CategoryLine({
   onChange,
   onValidityChange,
   unreadable,
+  missing,
   onToggleRest,
 }: {
   category: Category;
@@ -34,11 +35,15 @@ export function CategoryLine({
   onChange: (v: number | null) => void;
   onValidityChange: (valid: boolean) => void;
   unreadable: boolean;
+  /** What is still missing after all its money went to what it overspent before. */
+  missing: number;
   onToggleRest: () => void;
 }) {
   const cash = category.cashIls;
   const changed = (edited || isRest) && Math.abs(amount - usual) >= 0.01;
-  const rule = changed
+  const rule = isRest
+    ? 'takes whatever the others leave'
+    : changed
     ? `changed from ${fmtIls(usual, usual % 1 === 0)}`
     : restTaken && category.contribution.kind === 'remainder'
       ? 'stays as it is this round'
@@ -48,8 +53,8 @@ export function CategoryLine({
     ? null
     : cash > 0
       ? useCash
-        ? [`+${fmtIls(cash)}`, ' from before']
-        : [fmtIls(cash), ' from before, not used']
+        ? [`+${fmtIls(cash, cash % 1 === 0)}`, ' cash']
+        : [fmtIls(cash, cash % 1 === 0), ' cash, not used']
       : useCash
         ? [`−${fmtIls(-cash)}`, ' overspent before']
         : [fmtIls(-cash), ' overspent before, not counted'];
@@ -71,6 +76,7 @@ export function CategoryLine({
               </span>
             </>
           )}
+          {missing > 0 && !isZeroMoney(missing) && <span className="bad-text"> · {fmtIls(missing)} still missing</span>}
         </div>
       </div>
       <div className="amount-cell">
@@ -79,11 +85,17 @@ export function CategoryLine({
             type="button"
             className="rest-toggle"
             aria-pressed={isRest}
-            aria-label={isRest ? `${category.name} gets the rest` : `Give the rest to ${category.name}`}
+            aria-label={isRest ? `Gets the rest: ${category.name}` : `Give it the rest: ${category.name}`}
             title={isRest ? 'Stop giving this category the rest' : 'Give this category whatever is left of the amount'}
             onClick={onToggleRest}
           >
-            {isRest ? 'gets the rest' : 'the rest'}
+            {isRest ? (
+              <>
+                Gets the rest <span aria-hidden="true">×</span>
+              </>
+            ) : (
+              'Give it the rest'
+            )}
           </button>
         )}
         {isRest ? (
@@ -98,12 +110,23 @@ export function CategoryLine({
             onChange={onChange}
             prefix="₪"
             aria-label={`New money for ${category.name}`}
+            id={`amount-${category.id}`}
+            wrong={amount < 0}
+            aria-describedby={unreadable || amount < 0 ? `amount-error-${category.id}` : undefined}
             onValidityChange={onValidityChange}
           />
         )}
       </div>
-      {amount < 0 && <div className="error-text line-error">0 or more.</div>}
-      {unreadable && !isRest && <div className="error-text line-error">{UNREADABLE}</div>}
+      {amount < 0 && (
+        <div id={`amount-error-${category.id}`} className="error-text line-error">
+          0 or more.
+        </div>
+      )}
+      {unreadable && !isRest && (
+        <div id={`amount-error-${category.id}`} className="error-text line-error">
+          {UNREADABLE}
+        </div>
+      )}
     </div>
   );
 }

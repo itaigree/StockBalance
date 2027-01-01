@@ -790,6 +790,9 @@ select[aria-invalid='true'] {
   font-size: 0.93rem;
   color: var(--muted);
 }
+.fold-summary.warn-text {
+  color: var(--warn);
+}
 
 /* ---------- What can be done with something, and what was just done ---------- */
 

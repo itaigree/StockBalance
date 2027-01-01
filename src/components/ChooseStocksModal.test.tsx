@@ -111,7 +111,7 @@ describe('choosing what to buy', () => {
     await user.click(screen.getByRole('button', { name: 'Skip VXUS…' }));
     await user.click(screen.getByRole('button', { name: 'Skip VXUS' }));
     expect(orders().map((o) => o.split(' ')[0]).sort()).toEqual(['BND', 'QQQ', 'VOO']);
-    await user.click(screen.getByRole('button', { name: 'Buy again: VXUS' }));
+    await user.click(screen.getByRole('button', { name: 'Put it back: VXUS' }));
     expect(orders()).toEqual(chosen);
   });
 });

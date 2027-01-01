@@ -310,9 +310,10 @@ The Invest page's answer is one card read top to bottom: Money in (the amount, t
 - **Placed check:** a 44px circle target drawing a 1.75rem ring in Slate Note (3:1 or better, so it reads in sunlight); when pressed, it fills Done Green with a white check and the row takes the Done Green Wash.
 - **The way to record:** "I made a purchase" is the page's one main button, right under the receipt. On a phone, where the orders are longer than the screen, it stays at the bottom of the screen until its place is reached.
 - **Amount fields** grow with their number, so no digit is ever cut.
-- **Choosing the stocks:** a link under the orders opens the one dialog of the receipt: a line per stock, pressed anywhere to tick it, with what it would get on the right, updated as stocks are ticked.
+- **Choosing the stocks:** a link beside the orders' title (under them once some are placed) opens the one dialog of the receipt: a line per stock, pressed anywhere to tick it, with what it would get on the right, updated as stocks are ticked.
 - **Skip:** opens an inline confirmation on Quiet Panel that lists what the other orders change to, never a dialog.
-- **The rest:** the quiet toggle sits before a category's amount field, so every amount ends on the receipt's right edge.
+- **The rest:** the quiet toggle sits before a category's amount field, so every amount ends on the receipt's right edge. It names what it does ("Give it the rest") and, pressed, what is so ("Gets the rest ×").
+- **Cash from before** is a line of the sum like the others, with its checkbox before it and its amount on the right edge ("+₪250.00", "−₪1,000.00 of ₪3,000.00").
 
 ### What can be done (recognise, don't remember)
 - **Page actions:** under a page's summary, one labelled button for each thing that can be done there. On a phone they sit two in a row at 44px, with the page's main action across the full width above them.

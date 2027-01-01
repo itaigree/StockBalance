@@ -213,7 +213,7 @@ function bigNumber(region: Locator, label: string): Locator {
 
 /**
  * New money of each category in "Money in", and what it invests now: the new money plus the cash from
- * before that its line shows ("+₪250.00 from before", "−₪300.00 overspent before").
+ * before that its line shows ("+₪250 cash", "−₪300.00 overspent before").
  */
 async function readSplit(page: Page): Promise<Record<Name, { newMoney: number; budget: number }>> {
   const out = {} as Record<Name, { newMoney: number; budget: number }>;
@@ -605,7 +605,7 @@ async function checkInvestCash(page: Page) {
     if (Math.abs(c.cashIls) < 0.005) await expect(note, `${name}: no cash from before on Invest`).toHaveCount(0);
     else
       await expect(note, `${name}: cash from before on Invest`).toHaveText(
-        c.cashIls > 0 ? `+${ils(c.cashIls)} from before` : `−${ils(-c.cashIls)} overspent before`,
+        c.cashIls > 0 ? `+${ils(c.cashIls, c.cashIls % 1 === 0)} cash` : `−${ils(-c.cashIls)} overspent before`,
       );
     expect(split[name].budget, `${name}: to invest now, with no new money`).toBeCloseTo(Math.max(0, c.cashIls), 2);
   }
@@ -652,7 +652,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await page.getByLabel('New money for Pension', { exact: true }).fill('5000');
     // Investments' rule is "whatever is left", so it takes what Pension's typed ₪5,000 and Kids' rule
     // leave: no "the rest" toggle is offered for it.
-    await expect(page.getByRole('button', { name: 'Give the rest to Investments' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Give it the rest: Investments' })).toHaveCount(0);
     const split = await readSplit(page);
     // Kids keeps its rule (₪1,000 first) and its ₪250 cash; Investments gets 9,000 − 5,000 − 1,000.
     expect(split.Pension).toEqual({ newMoney: 5000, budget: 5000 });
@@ -684,7 +684,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await expect(orders.getByRole('button', { name: 'Skip BND…', exact: true })).toBeVisible();
     await skipStock(orders, 'BND');
     await expect(orders.locator('tr.excluded-row')).toContainText('BND');
-    await expect(orders.getByRole('button', { name: 'Buy again: BND' })).toBeVisible();
+    await expect(orders.getByRole('button', { name: 'Put it back: BND' })).toBeVisible();
     const plan = await readPlan(page);
     expect(plan.orders.map((o) => o.ticker)).not.toContain('BND');
     for (const n of NAMES) expect(plan.categories[n].buys.BND, `${n} buys no BND`).toBeUndefined();

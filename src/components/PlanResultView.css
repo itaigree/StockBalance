@@ -464,6 +464,13 @@
   font-weight: 700;
 }
 
+.receipt-beyond {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.35rem;
+  color: var(--warn);
+}
 .receipt-grand-sub {
   display: flex;
   flex-wrap: wrap;

@@ -84,6 +84,10 @@ interface OrdersProps {
   stillOverspent: { name: string; ils: number }[];
   /** Only whole shares can be bought: money can be too little for one. */
   wholeShares: boolean;
+  /** Shares placed that these orders don't count (any more), and what they cost with the fee. */
+  beyond: { orders: { ticker: string; shares: number; costUsd: number }[]; ils: number };
+  /** With no order: something would be bought if no stock were skipped or left out. */
+  buysOtherwise: boolean;
 }
 
 /**
@@ -116,6 +120,8 @@ export function ReceiptOrders({
   firstTime,
   stillOverspent,
   wholeShares,
+  beyond,
+  buysOtherwise,
 }: OrdersProps) {
   /** What the copy confirmation says; `value` when copying failed, to select by hand. */
   const [copied, setCopied] = useState<{ text: string; value?: string } | null>(null);
@@ -237,6 +243,10 @@ export function ReceiptOrders({
       {c.name} overspent before by more than it gets now: {fmtIls(-c.ils)} is still missing.
     </div>
   ));
+  /** What stays as cash once the placed shares that aren't part of these orders are paid too. */
+  const staysIls = plan.totals.leftoverIls - beyond.ils;
+  const beyondWords = listWords(beyond.orders.map((b) => `${fmtOrderShares(b.shares)} ${b.ticker} (about ${fmtUsd(b.costUsd)})`));
+  const moreToBuy = plan.orders.some((o) => !placedState(o, placed).done);
   const choice = chosen ? (
     <p className="choose-line">
       You chose what to buy this round.{' '}
@@ -273,6 +283,14 @@ export function ReceiptOrders({
               <li key={w}>{w}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {beyond.orders.length > 0 && staysIls < 0 && !isZeroMoney(staysIls) && (
+        <div className="banner warn receipt-note" role="status">
+          What you already placed includes {beyondWords}, which these orders don't count.{' '}
+          {moreToBuy ? 'Buying all of these too costs' : 'Together they cost'} {fmtIls(-staysIls)} more than you have.
+          {moreToBuy && ' Skip some of these, or buy fewer shares.'}
         </div>
       )}
 
@@ -440,7 +458,9 @@ export function ReceiptOrders({
                         <p id={`skip-ask-${o.ticker}`} tabIndex={-1}>
                           Skip <strong>{o.ticker}</strong> this round?{' '}
                           {state.have > 0 && (
-                            <strong className="placed-warning">You already placed {fmtOrderShares(state.have)} of it. </strong>
+                            <strong className="placed-warning">
+                              You already placed {fmtOrderShares(state.have)} of it, and that money would be planned again.{' '}
+                            </strong>
                           )}
                           {staysAsCash
                             ? 'Its money stays as cash.'
@@ -544,11 +564,11 @@ export function ReceiptOrders({
           </table>
           {plan.orders.length === 0 && (
             <p className="receipt-empty">
-              {gone.length > 0
+              {gone.length > 0 || coversDebt || !buysOtherwise
                 ? `${whyNothing} ${whatNow}`
                 : `Nothing is bought with these stocks ${excluded.length > 0 ? 'skipped' : 'left out'}. Buy one ${
                     excluded.length > 0 ? 'again' : 'anyway'
-                  }, or keep the money as cash for next time.`}
+                  }${onKeepCash ? ', or keep the money as cash for next time' : ''}.`}
             </p>
           )}
           <BoughtBackNote sold={new Map(plan.orders.flatMap((o) => (sold.has(o.ticker) ? [[o.ticker, sold.get(o.ticker)!]] : [])))} />
@@ -558,11 +578,18 @@ export function ReceiptOrders({
 
       {!simple && (
         <div className="receipt-grand">
-          <div className="receipt-grand-line">
-            <span>Stays as cash</span>
-            <span className="num">{fmtIls(plan.totals.leftoverIls)}</span>
+          {beyond.orders.length > 0 && (
+            <div className="receipt-beyond">
+              <span>Placed, and not in these orders</span>
+              <span className="num">≈ {fmtIls(beyond.ils)}</span>
+            </div>
+          )}
+          <div className={`receipt-grand-line${staysIls < 0 && !isZeroMoney(staysIls) ? ' bad-text' : ''}`}>
+            <span>{staysIls < 0 && !isZeroMoney(staysIls) ? 'More than you have' : 'Stays as cash'}</span>
+            <span className="num">{fmtIls(Math.abs(staysIls))}</span>
           </div>
-          {leftovers.length > 0 && (
+          {/* (which category pays for shares that aren't in the plan is only known once they are recorded) */}
+          {leftovers.length > 0 && beyond.orders.length === 0 && (
             <ul className={`receipt-grand-sub${leftovers.length > 3 ? ' one-each' : ''}`}>
               {leftovers.map((c) => (
                 <li key={c.categoryId}>

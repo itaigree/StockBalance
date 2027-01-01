@@ -407,4 +407,17 @@ test('phone: the confirmation is in sight after recording from further down, and
   await page.waitForTimeout(300);
   await page.evaluate(() => history.back());
   await expect(page).not.toHaveURL(/#\/invest$/);
+
+  // Deleting a category from its own page goes to Categories in the dialog's place.
+  await page.goto('/#/categories');
+  await page.getByRole('link', { name: /^Kids/ }).click();
+  await expect(page).toHaveURL(/#\/category\//);
+  await page.getByRole('button', { name: 'More…' }).click();
+  await page.getByRole('button', { name: /^Delete category/ }).click();
+  await dialog.getByRole('button', { name: 'Delete category' }).click();
+  await expect(page).toHaveURL(/#\/categories$/);
+  await page.evaluate(() => history.back());
+  await expect(page.getByText(/no longer exists/)).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/#\/categories$/);
 });

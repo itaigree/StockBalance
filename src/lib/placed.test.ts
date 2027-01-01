@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notPlaced, placedShares, placedState, togglePlaced } from './placed';
+import { notPlaced, placedShares, placedState, togglePlaced, placedBeyond } from './placed';
 
 const bnd = (shares: number) => ({ ticker: 'BND', shares });
 
@@ -27,5 +27,19 @@ describe('orders ticked as placed', () => {
 
   it('leave no float noise in fractional shares', () => {
     expect(placedState(bnd(0.3), ['BND@0.1'])).toMatchObject({ more: 0.2 });
+  });
+
+  it('unticks an order at once when more of it was placed than it buys', () => {
+    const ticks = togglePlaced(togglePlaced([], { ticker: 'BND', shares: 22 }), { ticker: 'BND', shares: 23 });
+    expect(placedShares(togglePlaced(ticks, { ticker: 'BND', shares: 22 })).size).toBe(0);
+    expect(placedShares(togglePlaced(ticks, { ticker: 'BND', shares: 23 })).get('BND')).toBe(22);
+  });
+
+  it('knows what was placed beyond the orders, and its cost', () => {
+    const orders = [{ ticker: 'BND', shares: 20, priceUsd: 70 }, { ticker: 'GLD', shares: 2, priceUsd: 300 }];
+    expect(placedBeyond(orders, ['BND@22', 'GLD@1', 'VOO@1'], { VOO: 575 })).toEqual([
+      { ticker: 'BND', shares: 2, costUsd: 140 },
+      { ticker: 'VOO', shares: 1, costUsd: 575 },
+    ]);
   });
 });

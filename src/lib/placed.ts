@@ -41,7 +41,21 @@ export function placedState(o: { ticker: string; shares: number }, placed: strin
 export function togglePlaced(placed: string[], o: { ticker: string; shares: number }): string[] {
   const key = orderKey(o);
   if (!placedState(o, placed).done) return [...placed.filter((k) => k !== key), key];
-  return placed.includes(key) ? placed.filter((k) => k !== key) : notPlaced(placed, o.ticker);
+  const last = placed.filter((k) => tickerOf(k) === o.ticker).at(-1);
+  return last === key ? placed.filter((k) => k !== key) : notPlaced(placed, o.ticker);
+}
+
+/** Shares that were placed and that the plan doesn't buy (any more): money that is spent, and not part of its orders. */
+export function placedBeyond(
+  orders: { ticker: string; shares: number; priceUsd: number }[],
+  placed: string[],
+  prices: Record<string, number>,
+): { ticker: string; shares: number; costUsd: number }[] {
+  return [...placedShares(placed)].flatMap(([ticker, have]) => {
+    const order = orders.find((o) => o.ticker === ticker);
+    const shares = order ? placedState(order, placed).extra : have;
+    return shares > SAME ? [{ ticker, shares, costUsd: shares * (order?.priceUsd ?? prices[ticker] ?? 0) }] : [];
+  });
 }
 
 /** Forget every tick of a stock: it wasn't placed after all. */

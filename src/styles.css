@@ -1138,6 +1138,10 @@ main:has(+ .notice) {
     text-align: right;
     align-self: center;
   }
+  .record-added tbody tr {
+    /* (a message under the ticker doesn't push the field beside it down) */
+    align-items: start;
+  }
   .record-added tr {
     grid-template-areas:
       'ticker for remove'
@@ -1151,6 +1155,7 @@ main:has(+ .notice) {
   }
   .record-added .rt-remove {
     grid-area: remove;
+    padding-top: 1.4rem;
   }
   .record-added .rt-shares {
     grid-area: shares;

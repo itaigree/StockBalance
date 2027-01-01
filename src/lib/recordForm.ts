@@ -13,6 +13,9 @@ export interface ExtraRow {
   ticker: string;
   shares: number | null;
   price: number | null;
+  /** What is in the price field when it can't be read as a number: kept, and not replaced by the market price. */
+  priceText?: string;
+  /** '' until the person says which category it was for. */
   categoryId: string;
 }
 
@@ -31,7 +34,8 @@ export interface RecordForm {
 }
 
 /** The plan the form is for: with other orders, what was typed no longer fits. */
-const planKey = (plan: PlanResult) => JSON.stringify(plan.orders.map((o) => [o.ticker, o.shares, o.priceUsd]));
+const planKey = (plan: PlanResult) =>
+  JSON.stringify(plan.orders.length > 0 ? plan.orders.map((o) => [o.ticker, o.shares, o.priceUsd]) : plan.totals.budgetIls);
 
 interface Saved {
   plan: string;

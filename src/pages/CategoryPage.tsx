@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { unpricedHoldings, valueCategory } from '../engine';
 import { priceMap, useApp } from '../state/AppState';
+import { goTo } from '../lib/dialogHistory';
 import { categoryHref, navigateTo } from '../lib/router';
 import { focusPageTitle } from '../lib/focus';
 import { describeRule } from '../lib/rules';
@@ -134,7 +135,7 @@ export function CategoryPage({ categoryId }: { categoryId: string }) {
           category={category}
           onClose={done}
           onGone={(mergedInto) => {
-            window.location.hash = mergedInto ? categoryHref(mergedInto) : '#/categories';
+            goTo(mergedInto ? categoryHref(mergedInto) : '#/categories');
           }}
         />
       )}

@@ -213,14 +213,20 @@ orders were ticked as placed.
 whatever the plan is now. When the plan changes, that order says how many more to buy ("You already placed
 22. Buy 2 more."), or that more was placed than it buys; a stock that isn't in the plan any more is
 listed too, also when the plan buys nothing at all, and can then still be recorded. A later tick is for all of
-the order's shares. When recording, ticks say what was bought: an order that isn't ticked starts at 0 shares,
+the order's shares.
+
+Shares that were placed beyond what the plan buys now (all of a stock that left it, or the surplus of one it buys
+less of) cost money that the plan doesn't count. Their cost, at today's price with the fee, is taken off what
+stays as cash, and when that isn't enough the page says by how much the orders would cost more than there is.
+The planner itself doesn't buy around them. When recording, ticks say what was bought: an order that isn't ticked starts at 0 shares,
 and a ticked stock that left the plan is filled in as an added one. Without any tick, all the orders are.
 
 **Money that no category gets.** When the categories' amounts don't add up to the amount to invest, typed
 or by their rules, nothing is planned. One press gives the difference to a category, or takes it off one.
 
 **Undo right after recording** takes the purchase back and brings back its amounts, orders and ticks, saved as
-before it. The prices typed in the record dialog are still there; the shares only if the ticks are the same.
+before it. What was typed in the record dialog is still there, except the shares of a stock whose own tick changed
+since. Undoing that undo and redoing it brings them back too; a purchase undone in another tab doesn't.
 
 An empty fee means no fee; a negative amount (the total or a category's), minimum order or fee
 stops planning with a message, and so does a number that can't be read ("0,5", "1000..") in the

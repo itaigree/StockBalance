@@ -101,6 +101,11 @@
 .category-name .badge {
   flex: none;
 }
+.receipt-line > .number-field,
+.amount-cell {
+  /* On the right edge also when a narrow phone puts it on its own line. */
+  margin-left: auto;
+}
 .amount-cell {
   display: inline-flex;
   align-items: center;

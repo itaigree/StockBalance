@@ -16,6 +16,7 @@ target_fingerprint: "sha256:c1e4785f049fd7a85445dbd651b8ed5c1f0fb0353b34d707eb87
 target_path: /home/user/StockBalance/src/pages/InvestPage.tsx
 timestamp: 2027-01-01T06-53-06Z
 slug: src-pages-investpage-tsx
+closed: true
 ---
 ## Invest page: design critique
 

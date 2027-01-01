@@ -29,6 +29,16 @@ interface Props {
 /** Where each open dialog gives the focus back to, for a dialog that takes its place. */
 const returnsTo = new WeakMap<Element, HTMLElement | null>();
 
+/** The page stays where it is behind a dialog, also in width when its scrollbar goes. Call what is returned to let go. */
+function lockPage(): () => void {
+  const { style, clientWidth } = document.documentElement;
+  const before = { overflow: style.overflow, paddingRight: style.paddingRight };
+  const bar = window.innerWidth - clientWidth;
+  style.overflow = 'hidden';
+  if (bar > 0 && bar < 40) style.paddingRight = `${bar}px`;
+  return () => Object.assign(style, before);
+}
+
 /** Simple accessible modal dialog. Closes on Escape, the browser's or phone's Back or a backdrop click; Tab stays inside it. */
 export function Modal({ title, onClose, children, footer, wide, keepOpen = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
@@ -80,6 +90,7 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
   useEffect(() => {
     // In development React runs this twice, and the first cleanup has given focus back to `previous`.
     if (!ref.current?.contains(document.activeElement)) (initialFocus.current ?? ref.current)?.focus();
+    const unlock = lockPage();
     // Back closes the dialog (or asks, when something was typed) instead of leaving the page with it.
     const leave = enterDialog(() => {
       if (keepOpenRef.current) stayInDialog();
@@ -124,6 +135,7 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
       document.removeEventListener('keydown', onKey);
       watcher?.destroy();
       leave();
+      unlock();
       if (previous?.isConnected) previous.focus();
       // (another dialog may have opened in its place and taken the focus)
       else if (document.activeElement === document.body) focusPageTitle();

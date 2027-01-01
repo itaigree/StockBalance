@@ -13,7 +13,7 @@ import { fetchUsdIls } from '../data/fx';
 export type Books = Pick<AppData, 'categories' | 'transactions'>;
 
 /** The part of the data a change touched, as it was before or after it; a price is undefined when there was none. */
-type Part = Partial<Books & Pick<AppData, 'fx'>> & { prices?: Record<string, PriceQuote | undefined> };
+type Part = Partial<Books & Pick<AppData, 'fx' | 'settings'>> & { prices?: Record<string, PriceQuote | undefined> };
 
 export type Action =
   | { type: 'replace'; data: AppData }
@@ -24,7 +24,7 @@ export type Action =
   | { type: 'moveCategory'; id: Id; delta: -1 | 1 }
   | { type: 'setPrices'; quotes: Record<string, PriceQuote> }
   | { type: 'setManualPrice'; ticker: string; priceUsd: number; asOf: string }
-  | { type: 'setManualPrices'; prices: Record<string, number>; asOf: string }
+  | { type: 'setManualPrices'; prices: Record<string, number>; asOf: string; /** The rate, typed with them. */ usdIls?: number }
   | { type: 'setFx'; fx: FxQuote | null }
   | { type: 'updateSettings'; patch: Partial<Settings> }
   | { type: 'recordTransaction'; tx: Transaction }
@@ -43,7 +43,8 @@ export type ChangeAction = Extract<
       | 'undoTransaction'
       | 'setManualPrice'
       | 'setManualPrices'
-      | 'setFx';
+      | 'setFx'
+      | 'updateSettings';
   }
 >;
 
@@ -51,9 +52,13 @@ export type ChangeAction = Extract<
 function partOf(data: AppData, action: ChangeAction): Part {
   if (action.type === 'setManualPrice') return { prices: { [action.ticker]: data.prices[action.ticker] } };
   if (action.type === 'setManualPrices') {
-    return { prices: Object.fromEntries(Object.keys(action.prices).map((t) => [t, data.prices[t]])) };
+    return {
+      prices: Object.fromEntries(Object.keys(action.prices).map((t) => [t, data.prices[t]])),
+      ...(action.usdIls !== undefined && { fx: data.fx }),
+    };
   }
   if (action.type === 'setFx') return { fx: data.fx };
+  if (action.type === 'updateSettings') return { settings: data.settings };
   return { categories: data.categories, transactions: data.transactions };
 }
 
@@ -63,6 +68,7 @@ function isStill(part: Part, data: AppData): boolean {
     (part.categories === undefined || part.categories === data.categories) &&
     (part.transactions === undefined || part.transactions === data.transactions) &&
     (part.fx === undefined || part.fx === data.fx) &&
+    (part.settings === undefined || part.settings === data.settings) &&
     Object.entries(part.prices ?? {}).every(([t, q]) => JSON.stringify(q) === JSON.stringify(data.prices[t]))
   );
 }
@@ -106,6 +112,7 @@ export function reducer(state: AppData, action: Action): AppData {
     case 'setManualPrices':
       return {
         ...state,
+        ...(action.usdIls !== undefined && { fx: { usdIls: action.usdIls, asOf: action.asOf, source: 'manual' as const } }),
         prices: {
           ...state.prices,
           ...Object.fromEntries(

@@ -1,4 +1,5 @@
 import type { PlanResult } from '../engine';
+import { readTicks, type Tick } from './placed';
 
 /*
  * What was typed in "Record the purchase", kept until it is recorded or discarded: a phone often reloads the
@@ -15,14 +16,18 @@ export interface ExtraRow {
   price: number | null;
   /** What is in the price field when it can't be read as a number: kept, and not replaced by the market price. */
   priceText?: string;
+  /** The price was typed: another ticker doesn't replace it. */
+  priceTyped?: boolean;
   /** '' until the person says which category it was for. */
   categoryId: string;
+  /** The category was chosen: another ticker doesn't replace it. */
+  categoryChosen?: boolean;
 }
 
 export interface RecordForm {
   mode: 'exact' | 'different';
   /** Shares and prices of the planned orders, by stock. */
-  rows: { ticker: string; shares: number | null; price: number | null }[];
+  rows: { ticker: string; shares: number | null; price: number | null; /** The price was typed here. */ typed?: boolean }[];
   extras: ExtraRow[];
   /** The rate, the fee and the date only when they were changed here: otherwise they follow the plan and the day. */
   rate?: number | null;
@@ -30,7 +35,7 @@ export interface RecordForm {
   date?: string;
   note: string;
   /** The orders ticked as placed then. Once the ticks change, they say what was bought, not this form. */
-  placed: string[];
+  placed: Tick[];
 }
 
 /** The plan the form is for: with other orders, what was typed no longer fits. */
@@ -47,7 +52,10 @@ interface Saved {
 function load(plan: PlanResult): Saved | null {
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Saved | null;
-    return saved?.plan === planKey(plan) && Array.isArray(saved.form?.rows) && Array.isArray(saved.form.extras) && Array.isArray(saved.form.placed)
+    return saved?.plan === planKey(plan) &&
+      Array.isArray(saved.form?.rows) &&
+      Array.isArray(saved.form.extras) &&
+      Array.isArray(saved.form.placed)
       ? saved
       : null;
   } catch {
@@ -55,7 +63,10 @@ function load(plan: PlanResult): Saved | null {
   }
 }
 
-export const loadRecordForm = (plan: PlanResult): RecordForm | null => load(plan)?.form ?? null;
+export function loadRecordForm(plan: PlanResult): RecordForm | null {
+  const form = load(plan)?.form;
+  return form ? { ...form, placed: readTicks(form.placed) } : null;
+}
 
 /** Whether the app was closed or reloaded with something typed in the dialog. */
 export const wasRecording = (plan: PlanResult): boolean => load(plan)?.open === true;

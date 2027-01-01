@@ -540,7 +540,7 @@ async function setUpGroups(page: Page) {
 
 /** Types AMZN's price on the Invest page, as the market has none. */
 async function typeMissingAmznPrice(page: Page) {
-  const banner = page.getByRole('alert').filter({ hasText: 'Some prices are missing.' });
+  const banner = page.getByRole('alert').filter({ hasText: 'Missing: a price.' });
   await expect(banner).toBeVisible();
   await banner.getByLabel('Price of AMZN in USD').fill(String(AMZN_PRICE));
   await banner.getByRole('button', { name: 'Use this price' }).click();
@@ -896,8 +896,8 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
   expect(plan.cats.Pension.spentIls, 'Pension spends its whole budget').toBeCloseTo(plan.cats.Pension.budgetIls, 0);
 
   // Tick them again: the first plan comes back.
-  await orders.getByRole('button', { name: 'Buy again: VOO' }).click();
-  await orders.getByRole('button', { name: 'Buy again: AMZN' }).click();
+  await orders.getByRole('button', { name: 'Put it back: VOO' }).click();
+  await orders.getByRole('button', { name: 'Put it back: AMZN' }).click();
   await expect(orders.locator('tr.excluded-row')).toHaveCount(0);
   await checkPlan(page, await readPlan(page), o, price);
 
@@ -920,7 +920,7 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
     pensionBuys.map((r) => r.group),
     'Pension buys one stock, in Abroad',
   ).toEqual(['Abroad']);
-  await orders.getByRole('button', { name: 'Buy again: VOO' }).click();
+  await orders.getByRole('button', { name: 'Put it back: VOO' }).click();
   await expect(orders.locator('tr.excluded-row')).toHaveCount(0);
 });
 

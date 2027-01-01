@@ -305,20 +305,22 @@ Standard and confident; one primary action per view.
 ### The Receipt (signature)
 The Invest page's answer is one card read top to bottom: Money in (the amount, then one line per category with its amount field, its rule in a note and any cash from before), a dashed rule and the To invest subtotal, the orders, the orders total with its shekel cost, and a 2px ink rule above Stays as cash. Every figure ends on one right edge; the main action sits directly below the card.
 - **Copyable number:** Order Blue, 700 weight, dashed underline; a 44px target. Tapping copies the bare number, washes it in Order Blue Wash and shows a "Copied 13" toast at the top of the screen, clear of the main action.
-- **The orders' head:** the title with how many are placed, one line on what to do with the orders and when their prices are from, and column headings ("Placed", "Shares", "Price", "Cost"). Prices more than a day old are said in Heed Amber above the orders, with a link to newer ones.
+- **The orders' head:** the title with how many are placed, one line on what to do with the orders and when their prices are from, and column headings ("Placed", "Shares", "Price", "Cost"). Prices or an exchange rate more than a day old are said in Heed Amber above the orders, with a link to newer ones. Once everything is placed, only "Now record the purchase" is said.
 - **Under each order:** whose it is (category dots with their names) and a *Skip* link on the right edge. When part of it was placed before the plan changed, an amber line says how many more to buy, and only that number can be copied.
 - **Placed check:** a 44px circle target drawing a 1.75rem ring in Slate Note (3:1 or better, so it reads in sunlight); when pressed, it fills Done Green with a white check and the row takes the Done Green Wash.
 - **The way to record:** "I made a purchase" is the page's one main button, right under the receipt. On a phone, where the orders are longer than the screen, it stays at the bottom of the screen until its place is reached.
 - **Amount fields** grow with their number, so no digit is ever cut.
-- **Choosing the stocks:** a link under the orders opens the one dialog of the receipt: a line per stock, pressed anywhere to tick it, with what it would get on the right, updated as stocks are ticked.
+- **Choosing the stocks:** a link beside the orders' title (under them once some are placed) opens the one dialog of the receipt: a line per stock, pressed anywhere to tick it, with what it would get on the right, updated as stocks are ticked.
 - **Skip:** opens an inline confirmation on Quiet Panel that lists what the other orders change to, never a dialog.
-- **The rest:** the quiet toggle sits before a category's amount field, so every amount ends on the receipt's right edge.
+- **The rest:** the quiet toggle sits before a category's amount field, so every amount ends on the receipt's right edge. It names what it does ("Give it the rest") and, pressed, what is so ("Gets the rest ×").
+- **Cash from before** is a line of the sum like the others, with its checkbox before it and its amount on the right edge ("+₪250.00", "−₪1,000.00 of ₪3,000.00").
 
 ### What can be done (recognise, don't remember)
 - **Page actions:** under a page's summary, one labelled button for each thing that can be done there. On a phone they sit two in a row at 44px, with the page's main action across the full width above them.
 - **The › mark:** text that opens something when pressed ends with a Slate Note "›": a category's name, a stock's ticker, a category's cash, an owner in the broker view. A dashed underline means only "tap to copy", on the Invest page.
 - **Stock line:** the whole line of a stock is pressed, and washes in Order Blue Wash under a pointer. On a phone the price is under the ticker and the target under the weight now ("of 60.0%"), so the columns fit.
 - **Action list:** a dialog with one line per action: its name (600), what it does in a Slate Note line under it, and a chevron. Pressing one puts that action's dialog in its place. A destructive action is last, in Stop Red.
+- **Where the focus goes:** a control that goes away when it is pressed hands the focus to what took its place (`focusSoon`): the amount, the orders' title, the order's tick, the rate's link. A refresh button stays focused while it works.
 - **Closing a dialog:** ×, Escape and the browser's or phone's Back all close it. When something was typed, they ask in its button bar first ("Close without saving what you typed?", Keep editing / Discard), and a press outside does nothing. The button bar stays in sight while a long dialog is scrolled, and says what is missing by name ("Enter the price you paid for BND.") while that field is marked in Stop Red.
 - **Notice:** after a change, a Done Green Wash bar at the bottom of the screen says what was done, with an Undo button (then Redo) and ×. It stays until the next change.
 

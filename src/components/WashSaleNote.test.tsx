@@ -50,7 +50,7 @@ describe('wash sales', () => {
     expect(ordered('BND')).not.toBeNull();
     const row = screen.getByRole('button', { name: 'Buy anyway: VOO' }).closest('tr')!;
     expect(row).toHaveTextContent(
-      `Left out: sold on ${fmtDate(daysAgo(0))}. If that was at a loss, buying it before ${until} is a wash sale.`,
+      `Left out: sold on ${fmtDate(daysAgo(0))}. If that was at a loss, US tax won't count the loss when it is bought before ${until} (a "wash sale").`,
     );
     await user.click(within(row).getByRole('button'));
     expect(ordered('VOO')).not.toBeNull();

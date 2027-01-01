@@ -372,6 +372,9 @@ h2.row {
   margin: 0.25rem 0 0;
   padding-left: 1.2rem;
 }
+.banner > p:last-child {
+  margin-bottom: 0;
+}
 .banner.info {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
@@ -448,7 +451,8 @@ button,
 button:hover:not(:disabled) {
   filter: brightness(1.07);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -490,6 +494,7 @@ button.small {
   .page-actions button,
   .modal-footer button,
   .market-bar button.secondary,
+  button:not([class]),
   .checkbox,
   .tabs a,
   input[type='text'],
@@ -504,8 +509,12 @@ button.small {
     align-items: center;
   }
   .market-bar .failures summary {
-    padding-block: 12px;
-    margin-block: -12px;
+    padding-block: 13px;
+    margin-block: -6px;
+  }
+  .recap-actions a {
+    padding: 14px 10px;
+    margin: -14px -10px;
   }
   .link-button {
     padding: 14px 10px;
@@ -661,7 +670,12 @@ label {
 .rate-form .number-field.narrow input[type='text'] {
   width: 6.8rem;
 }
-.number-field.invalid {
+.banner .number-field:not(.invalid) {
+  border-color: var(--muted);
+}
+.number-field.invalid,
+input[aria-invalid='true']:not(.number-field input),
+select[aria-invalid='true'] {
   border-color: var(--bad);
 }
 .number-field .affix {
@@ -741,7 +755,10 @@ label {
 .market-bar .market-item:empty {
   display: none;
 }
-.market-bar > button {
+.market-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-left: auto;
 }
 .market-bar .failures summary {
@@ -781,6 +798,9 @@ label {
   flex: 1;
   font-size: 0.93rem;
   color: var(--muted);
+}
+.fold-summary.warn-text {
+  color: var(--warn);
 }
 
 /* ---------- What can be done with something, and what was just done ---------- */
@@ -832,6 +852,10 @@ label {
   border-radius: var(--radius);
   background: var(--good-soft);
   box-shadow: 0 4px 12px rgba(16, 24, 40, 0.18);
+}
+/* A control reached with Tab stops above it, not behind it. */
+html:has(.notice) {
+  scroll-padding-bottom: 6rem;
 }
 /* The end of the page can be scrolled clear of it. */
 main:has(+ .notice) {
@@ -954,7 +978,7 @@ main:has(+ .notice) {
   td {
     padding: 0.4rem 0.45rem;
   }
-  .market-bar > button {
+  .market-buttons {
     margin-left: 0;
   }
   .page-actions {
@@ -1059,6 +1083,10 @@ main:has(+ .notice) {
   flex-direction: column;
   gap: 0.4rem;
 }
+.record-table .error-text {
+  white-space: normal;
+  text-align: left;
+}
 /* The record dialog's tables, as stacked labelled rows on a phone. */
 @media (max-width: 640px) {
   .record-table thead {
@@ -1106,6 +1134,7 @@ main:has(+ .notice) {
   }
   /* The two fields share the whole line, so a long number of shares fits; what is only read is on one line each. */
   .record-planned tbody tr {
+    align-items: start;
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
       'ticker planned'
@@ -1198,6 +1227,14 @@ main:has(+ .notice) {
 .paid-list .amount-line-row {
   grid-template-columns: 1fr auto;
 }
+/* What the total means for this round's money, and numbers that look like a slip. */
+.paid-check {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.93rem;
+}
+.paid-check.short,
 .paid-list,
 .paid-total.short {
   max-width: 24rem;
@@ -1213,8 +1250,17 @@ main:has(+ .notice) {
   border-top: 1px dashed var(--border);
   font-weight: 700;
 }
+.paid-total .num {
+  text-align: right;
+}
+/* (under the dollars, so they end where the costs above them do) */
 .paid-total .muted {
+  display: block;
   font-weight: 400;
+}
+.record-table th:nth-last-child(1),
+.record-planned td:last-child {
+  padding-right: 0;
 }
 
 .back-link {
@@ -1282,4 +1328,10 @@ main:has(+ .notice) {
 .choice > span {
   display: flex;
   flex-direction: column;
+}
+/* On a very narrow phone the four tabs fit without scrolling. */
+@media (max-width: 340px) {
+  .tabs a {
+    padding-inline: 0.55rem;
+  }
 }

@@ -71,6 +71,16 @@ export interface PlanInput {
   options: PlanOptions;
 }
 
+/** Shares that were already bought this round, and for which categories. */
+export interface Bought {
+  ticker: string;
+  shares: number;
+  /** What was paid for a share (USD). */
+  priceUsd: number;
+  /** Category → its part of the shares; adds up to all of them. */
+  split: Record<Id, number>;
+}
+
 export interface PlannedOrder {
   ticker: string;
   shares: number;
@@ -113,7 +123,9 @@ export interface PlanResult {
    * Categories that buy nothing although they have money: all their stocks are left out, or it isn't
    * enough for a share. (Missing in plans saved before it was kept apart from the warnings.)
    */
-  cashNotes?: { why: 'leftOut' | 'tooLittle'; text: string }[];
+  cashNotes?: { why: 'leftOut' | 'tooLittle'; categoryId: Id; text: string }[];
+  /** Stocks bought already that the plan was made around, since it would have bought fewer (see `planAround`). */
+  around?: string[];
   /** Blocking problems; when non-empty, `orders` is empty. */
   errors: string[];
 }

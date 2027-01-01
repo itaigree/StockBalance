@@ -2,12 +2,18 @@ import { useState, type Ref } from 'react';
 import { allTickers, missingPrices, useApp } from '../state/AppState';
 import { fmtAgo, fmtRate } from '../lib/format';
 import { useClock } from '../lib/useClock';
+import { focusSoon } from '../lib/focus';
 import { NumberField } from './NumberField';
 import { Chevron } from './PlanResultView';
 import { PriceSetup } from './PriceSetup';
 import { TickerList } from './TickerList';
 
-const FX_SOURCE_LABEL = { yahoo: 'Yahoo', frankfurter: 'Frankfurter (ECB)', 'open-er-api': 'open.er-api', manual: 'entered manually' };
+const FX_SOURCE_LABEL = {
+  yahoo: 'Yahoo',
+  frankfurter: 'Frankfurter (ECB)',
+  'open-er-api': 'open.er-api',
+  manual: 'entered manually',
+};
 
 /** Stocks that failed for the same reason together, so each reason is said once. */
 function byReason(failures: [string, string][]): [string, string[]][] {
@@ -40,6 +46,8 @@ interface RoundRate {
   onRate: (rate: number | null) => void;
   /** Opens the prices of this round's stocks, to type them (missing when there is nothing to price). */
   onUpdatePrices?: () => void;
+  /** The page asks for a missing rate or missing prices itself: that isn't said twice. */
+  asked: boolean;
 }
 
 /**
@@ -99,10 +107,18 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
   const [editingFx, setEditingFx] = useState(false);
   const shownRate = round?.rate ?? data.fx?.usdIls ?? null;
   const [fxDraft, setFxDraft] = useState<number | null>(shownRate);
+  const doneWithRate = () => {
+    setEditingFx(false);
+    focusSoon('.market-rate .link-button');
+  };
+  const editRate = () => {
+    setFxDraft(shownRate);
+    setEditingFx(true);
+  };
 
   return (
     <>
-      <div className="market-item">
+      <div className="market-item market-rate">
         <span className="muted">{folded ? 'USD/ILS rate' : 'USD/ILS'}</span>{' '}
         {editingFx ? (
           <form
@@ -111,13 +127,16 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
               e.preventDefault();
               if (fxDraft !== null && fxDraft > 0 && round) {
                 round.onRate(fxDraft === data.fx?.usdIls ? null : fxDraft);
-                setEditingFx(false);
+                doneWithRate();
               } else if (fxDraft !== null && fxDraft > 0) {
-                actions.change(`The USD/ILS rate is now ${fmtRate(fxDraft)}${data.fx ? ` (it was ${fmtRate(data.fx.usdIls)})` : ''}.`, {
-                  type: 'setFx',
-                  fx: { usdIls: fxDraft, asOf: new Date().toISOString(), source: 'manual' },
-                });
-                setEditingFx(false);
+                actions.change(
+                  `The USD/ILS rate is now ${fmtRate(fxDraft)}${data.fx ? ` (it was ${fmtRate(data.fx.usdIls)})` : ''}.`,
+                  {
+                    type: 'setFx',
+                    fx: { usdIls: fxDraft, asOf: new Date().toISOString(), source: 'manual' },
+                  },
+                );
+                doneWithRate();
               }
             }}
           >
@@ -132,14 +151,24 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
             <button type="submit" className="small" disabled={fxDraft === null || fxDraft <= 0}>
               Save
             </button>
-            <button type="button" className="small secondary" onClick={() => setEditingFx(false)}>
+            <button type="button" className="small secondary" onClick={doneWithRate}>
               Cancel
             </button>
           </form>
         ) : round?.rate != null ? (
           <>
             <strong>{fmtRate(round.rate)}</strong> <span className="muted small-text">(typed for this purchase)</span>{' '}
-            <button type="button" className="link-button" onClick={() => round.onRate(null)}>
+            <button type="button" className="link-button" onClick={editRate}>
+              Change
+            </button>{' '}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                round.onRate(null);
+                focusSoon('.market-rate .link-button');
+              }}
+            >
               Use the latest rate
             </button>
           </>
@@ -157,14 +186,7 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
             ) : (
               `${data.fx.source === 'manual' ? '' : 'from '}${FX_SOURCE_LABEL[data.fx.source]}, ${fmtAgo(data.fx.asOf)}`
             )}{' '}
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setFxDraft(shownRate);
-                setEditingFx(true);
-              }}
-            >
+            <button type="button" className="link-button" onClick={editRate}>
               {round ? 'Change' : 'edit'}
             </button>
           </>
@@ -197,23 +219,30 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
             </ul>
           </details>
         )}
-        {market.fxError && <div className="warn-text small-text">Exchange rate: {market.fxError}</div>}
-        <PriceSetup when={!folded || missing.length === 0} />
+        {market.fxError && !round?.asked && <div className="warn-text small-text">The dollar rate couldn't be updated now. You can type the one your broker shows.</div>}
+        <PriceSetup when={round ? !round.asked : !folded || missing.length === 0} />
       </div>
-      {round?.onUpdatePrices && data.settings.priceProvider === 'manual' && (
-        <button type="button" className="secondary" onClick={round.onUpdatePrices}>
-          Update prices
+      <div className="market-buttons">
+        {round?.onUpdatePrices && !round.asked && (
+          <button type="button" className="secondary small" onClick={round.onUpdatePrices}>
+            {data.settings.priceProvider === 'manual' ? 'Update prices' : 'Type prices'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="secondary small"
+          // (not disabled while it works: that would throw the keyboard's focus off the page)
+          onClick={() => !market.loading && void actions.refreshMarket()}
+          aria-disabled={market.loading || undefined}
+          title={
+            data.settings.priceProvider === 'manual'
+              ? 'Prices are manual (see Settings); only the exchange rate is fetched'
+              : undefined
+          }
+        >
+          {market.loading ? 'Refreshing…' : data.settings.priceProvider === 'manual' ? 'Refresh rate' : 'Refresh prices'}
         </button>
-      )}
-      <button
-        type="button"
-        className="secondary small"
-        onClick={() => void actions.refreshMarket()}
-        disabled={market.loading}
-        title={data.settings.priceProvider === 'manual' ? 'Prices are manual (see Settings); only the exchange rate is fetched' : undefined}
-      >
-        {market.loading ? 'Refreshing…' : data.settings.priceProvider === 'manual' ? 'Refresh rate' : 'Refresh prices'}
-      </button>
+      </div>
     </>
   );
 }

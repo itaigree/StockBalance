@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Category } from '../types';
-import { mergedTargets, roundWeights, type CategoryPlan, type PlanResult } from '../engine';
+import { mergedTargets, roundWeights, type CategoryPlan, type PlannedOrder, type PlanResult } from '../engine';
 import { fmtDate, fmtIls, fmtOrderShares, fmtPercent, fmtRate, fmtShares, fmtUsd, isZeroMoney, listWords } from '../lib/format';
-import { placedShares, placedState } from '../lib/placed';
+import { placedShares, placedState, type Tick } from '../lib/placed';
 import { groupOf } from '../lib/targetGroups';
 import { clearFrom } from '../lib/washSale';
 import { BoughtBackNote } from './WashSaleNote';
@@ -58,8 +58,8 @@ interface OrdersProps {
   /** The plan as it would be with these stocks skipped (null when it can't be worked out now). */
   previewSkipped?: (skipped: string[]) => PlanResult | null;
   /** Orders ticked as placed in the broker, also before the plan changed (`lib/placed`). */
-  placed: string[];
-  onTogglePlaced: (order: { ticker: string; shares: number }) => void;
+  placed: Tick[];
+  onTogglePlaced: (order: PlannedOrder) => void;
   /** Forget that a stock was placed. */
   onNotPlaced: (ticker: string) => void;
   /** Stocks sold in the last 30 days, with the date (`soldNear`). */
@@ -86,6 +86,8 @@ interface OrdersProps {
   wholeShares: boolean;
   /** Shares placed that these orders don't count (any more), and what they cost with the fee. */
   beyond: { orders: { ticker: string; shares: number; costUsd: number }[]; ils: number };
+  /** The day the orders were placed, when that wasn't today. */
+  placedOn: string | null;
   /** With no order: something would be bought if no stock were skipped or left out. */
   buysOtherwise: boolean;
 }
@@ -122,6 +124,7 @@ export function ReceiptOrders({
   wholeShares,
   beyond,
   buysOtherwise,
+  placedOn,
 }: OrdersProps) {
   /** What the copy confirmation says; `value` when copying failed, to select by hand. */
   const [copied, setCopied] = useState<{ text: string; value?: string } | null>(null);
@@ -139,7 +142,7 @@ export function ReceiptOrders({
   const [stacked, measure] = useStackedOrders(ordersKey);
   useEffect(() => {
     if (!focusNext) return;
-    // A plan kept as it was is still shown in the first render after "Buy again": wait for the new one.
+    // A plan kept as it was is still shown in the first render after "Put it back": wait for the new one.
     const target = document.querySelector<HTMLElement>(focusNext);
     if (!target) return;
     target.focus();
@@ -160,7 +163,7 @@ export function ReceiptOrders({
       const changes = orderChanges(plan.orders, preview.orders, placed).filter((c) => c.ticker !== t);
       const bought = preview.orders.some((o) => o.ticker === t);
       setNote({
-        text: `${bought ? `Buying ${t} again` : `${t} isn't skipped any more, but none of it is bought with these amounts`}${
+        text: `${bought ? `${t} is back` : `${t} isn't skipped any more, but none of it is bought with these amounts`}${
           changes.length ? `: ${changes.map((c) => c.text).join('; ')}` : ''
         }.`,
         ordersKey: JSON.stringify(preview.orders),
@@ -250,7 +253,8 @@ export function ReceiptOrders({
   const choice = chosen ? (
     <p className="choose-line">
       You chose what to buy this round.{' '}
-      {gotNothing.length > 0 && `${listWords(gotNothing)} ${gotNothing.length === 1 ? 'gets' : 'get'} nothing with these amounts. `}
+      {gotNothing.length > 0 &&
+        `${listWords(gotNothing)} ${gotNothing.length === 1 ? 'gets' : 'get'} nothing with these amounts. `}
       {notChosen.length > 0 && `Not chosen: ${listWords(notChosen)}. `}
       {onChoose && (
         <>
@@ -265,7 +269,8 @@ export function ReceiptOrders({
       </button>
     </p>
   ) : (
-    onChoose && (
+    onChoose &&
+    (simple || placedCount > 0) && (
       <p className="choose-line">
         <button type="button" className="link-button" onClick={onChoose}>
           Choose which stocks to buy
@@ -293,6 +298,13 @@ export function ReceiptOrders({
           {moreToBuy && ' Skip some of these, or buy fewer shares.'}
         </div>
       )}
+      {beyond.orders.length === 0 && staysIls < 0 && !isZeroMoney(staysIls) && (
+        <div className="banner warn receipt-note" role="status">
+          {moreToBuy
+            ? `At this exchange rate, all of these cost ${fmtIls(-staysIls)} more than you have.`
+            : `What you already placed costs ${fmtIls(-staysIls)} more than the money of this round${plan.around ? ', so nothing more is bought' : ''}.`}
+        </div>
+      )}
 
       {simple ? (
         <div className="receipt-section">
@@ -307,16 +319,22 @@ export function ReceiptOrders({
         <section className="receipt-section" aria-labelledby="orders-title" ref={measure}>
           <div className="receipt-head-row">
             <h2 id="orders-title" className="receipt-head" tabIndex={-1}>
-              Orders to place
+              {plan.orders.length > 0 ? 'Orders to place' : 'Nothing to buy'}
             </h2>
             {placedCount > 0 && (
               <span className="receipt-hint">{allPlaced ? 'All placed' : `${placedCount} of ${plan.orders.length} placed`}</span>
+            )}
+            {/* (beside the title, so the orders and the cash that is left are on one screen) */}
+            {placedCount === 0 && !chosen && onChoose && (
+              <button type="button" className="link-button head-link" onClick={onChoose}>
+                Choose which stocks to buy
+              </button>
             )}
           </div>
           {plan.orders.length > 0 && (
             <p className="receipt-hint orders-how">
               {allPlaced
-                ? 'Now record the purchase, so your shares and cash are right.'
+                ? `${placedOn ? `You placed ${plan.orders.length === 1 ? 'it' : 'these'} on ${placedOn}. ` : ''}Now record the purchase, so your shares and cash are right.`
                 : firstTime
                   ? "Buy these in your broker's app and tick each one. Tap a number to copy it."
                   : 'Tap a number to copy it.'}{' '}
@@ -377,7 +395,9 @@ export function ReceiptOrders({
                       <span className="ticker order-ticker">{o.ticker}</span>
                     </td>
                     {/* Partly placed: the number to copy is what is left to buy, in the line below. */}
-                    <td className="num order-shares">{part || state.extra > 0 ? <span className="order-number">{shares}</span> : shareCount(o.shares)}</td>
+                    <td className="num order-shares">
+                      {part || state.extra > 0 ? <span className="order-number">{shares}</span> : shareCount(o.shares)}
+                    </td>
                     <td className="num order-price">
                       <button
                         type="button"
@@ -409,15 +429,18 @@ export function ReceiptOrders({
                             </span>
                           ))}
                         </span>
-                        <button
-                          type="button"
-                          className="link-button"
-                          aria-label={`Skip ${o.ticker}…`}
-                          aria-expanded={asking === o.ticker}
-                          onClick={() => setAsking(asking === o.ticker ? null : o.ticker)}
-                        >
-                          Skip
-                        </button>
+                        {/* (what is bought can't be skipped any more) */}
+                        {!state.done && (
+                          <button
+                            type="button"
+                            className="link-button"
+                            aria-label={`Skip ${o.ticker}…`}
+                            aria-expanded={asking === o.ticker}
+                            onClick={() => setAsking(asking === o.ticker ? null : o.ticker)}
+                          >
+                            Skip
+                          </button>
+                        )}
                       </div>
                       {(part || state.extra > 0) && (
                         <div className="placed-before">
@@ -431,10 +454,10 @@ export function ReceiptOrders({
                           <button
                             type="button"
                             className="link-button"
-                            aria-label={`Not placed: ${o.ticker}`}
+                            aria-label={`I didn't place it: ${o.ticker}`}
                             onClick={() => onNotPlaced(o.ticker)}
                           >
-                            Not placed
+                            I didn't place it
                           </button>
                         </div>
                       )}
@@ -459,7 +482,8 @@ export function ReceiptOrders({
                           Skip <strong>{o.ticker}</strong> this round?{' '}
                           {state.have > 0 && (
                             <strong className="placed-warning">
-                              You already placed {fmtOrderShares(state.have)} of it, and that money would be planned again.{' '}
+                              The {fmtOrderShares(state.have)} you already placed {state.have === 1 ? 'stays' : 'stay'}; no more
+                              of it is bought.{' '}
                             </strong>
                           )}
                           {staysAsCash
@@ -469,8 +493,11 @@ export function ReceiptOrders({
                               : 'Its money goes to the other stocks.'}{' '}
                           {placedHit.length > 0 ? (
                             <strong className="placed-warning">
-                              This changes orders you already placed: {placedHit.map((c) => c.text.replace(' (placed)', '')).join('; ')}.
+                              This changes orders you already placed:{' '}
+                              {placedHit.map((c) => c.text.replace(' (placed)', '')).join('; ')}.
                             </strong>
+                          ) : plan.orders.length === 1 && staysAsCash ? (
+                            'Nothing is bought then.'
                           ) : staysAsCash ? (
                             "The other orders don't change."
                           ) : changes.length > 0 ? (
@@ -491,7 +518,7 @@ export function ReceiptOrders({
                                   ordersKey: JSON.stringify(preview.orders),
                                 });
                               }
-                              setFocusNext(`[aria-label="Buy again: ${o.ticker}"]`);
+                              setFocusNext(`[aria-label="Put it back: ${o.ticker}"]`);
                               onSkip(o.ticker);
                             }}
                           >
@@ -519,26 +546,31 @@ export function ReceiptOrders({
                   <span className="warn-text">
                     You already placed {fmtOrderShares(n)} {t}, and this plan doesn't buy it.
                   </span>{' '}
-                  <button type="button" className="link-button" aria-label={`Not placed: ${t}`} onClick={() => onNotPlaced(t)}>
-                    Not placed
+                  <button
+                    type="button"
+                    className="link-button"
+                    aria-label={`I didn't place it: ${t}`}
+                    onClick={() => onNotPlaced(t)}
+                  >
+                    I didn't place it
                   </button>
                 </LeftOutRow>
               ))}
               {excluded.map((t) => (
                 <LeftOutRow key={t} ticker={t}>
                   <span className="muted">
-                    Skipped this round.
+                    {plan.orders.some((o) => o.ticker === t) ? 'No more of it this round.' : 'Skipped this round.'}
                   </span>{' '}
-                  <button type="button" className="link-button" aria-label={`Buy again: ${t}`} onClick={() => onUnskip(t)}>
-                    Buy again
+                  <button type="button" className="link-button" aria-label={`Put it back: ${t}`} onClick={() => onUnskip(t)}>
+                    Put it back
                   </button>
                 </LeftOutRow>
               ))}
               {held.map((t) => (
                 <LeftOutRow key={t} ticker={t}>
                   <span className="muted">
-                    Left out: sold on {fmtDate(sold.get(t)!)}. If that was at a loss, buying it before{' '}
-                    {fmtDate(clearFrom(sold.get(t)!))} is a wash sale.
+                    Left out: sold on {fmtDate(sold.get(t)!)}. If that was at a loss, US tax won't count the loss when it is
+                    bought before {fmtDate(clearFrom(sold.get(t)!))} (a "wash sale").
                   </span>{' '}
                   <button type="button" className="link-button" aria-label={`Buy anyway: ${t}`} onClick={() => onBuyBack(t)}>
                     Buy anyway
@@ -546,32 +578,36 @@ export function ReceiptOrders({
                 </LeftOutRow>
               ))}
             </tbody>
-            <tfoot>
-              <tr>
-                <td />
-                <td colSpan={stacked ? 2 : 3}>
-                  Orders
-                  <span className="orders-ils">
-                    ≈ {fmtIls(plan.totals.spentIls)} (rate {fmtRate(usdIls)}
-                    {fxFeePercent ? ` + ${fxFeePercent}% fee` : ''})
-                  </span>
-                </td>
-                <td className="num" colSpan={stacked ? 2 : 1}>
-                  {fmtUsd(plan.totals.spentUsd)}
-                </td>
-              </tr>
-            </tfoot>
+            {plan.orders.length > 0 && (
+              <tfoot>
+                <tr>
+                  <td />
+                  <td colSpan={stacked ? 2 : 3}>
+                    Orders
+                    <span className="orders-ils">
+                      ≈ {fmtIls(plan.totals.spentIls)} (rate {fmtRate(usdIls)}
+                      {fxFeePercent ? ` + ${fxFeePercent}% fee` : ''})
+                    </span>
+                  </td>
+                  <td className="num" colSpan={stacked ? 2 : 1}>
+                    {fmtUsd(plan.totals.spentUsd)}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
           </table>
           {plan.orders.length === 0 && (
             <p className="receipt-empty">
               {gone.length > 0 || coversDebt || !buysOtherwise
                 ? `${whyNothing} ${whatNow}`
-                : `Nothing is bought with these stocks ${excluded.length > 0 ? 'skipped' : 'left out'}. Buy one ${
-                    excluded.length > 0 ? 'again' : 'anyway'
+                : `Nothing is bought with these stocks ${excluded.length > 0 ? 'skipped' : 'left out'}. ${
+                    excluded.length > 0 ? 'Put one back' : 'Buy one anyway'
                   }${onKeepCash ? ', or keep the money as cash for next time' : ''}.`}
             </p>
           )}
-          <BoughtBackNote sold={new Map(plan.orders.flatMap((o) => (sold.has(o.ticker) ? [[o.ticker, sold.get(o.ticker)!]] : [])))} />
+          <BoughtBackNote
+            sold={new Map(plan.orders.flatMap((o) => (sold.has(o.ticker) ? [[o.ticker, sold.get(o.ticker)!]] : [])))}
+          />
           {choice}
         </section>
       )}
@@ -593,7 +629,10 @@ export function ReceiptOrders({
             <ul className={`receipt-grand-sub${leftovers.length > 3 ? ' one-each' : ''}`}>
               {leftovers.map((c) => (
                 <li key={c.categoryId}>
-                  <span>{nameOf(c.categoryId)}</span> <span className="num">{fmtIls(c.leftoverIls)}</span>
+                  <span>{nameOf(c.categoryId)}</span>{' '}
+                  <span className={`num${c.leftoverIls < 0 ? ' bad-text' : ''}`}>
+                    {c.leftoverIls < 0 ? `${fmtIls(-c.leftoverIls)} overspent` : fmtIls(c.leftoverIls)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -656,8 +695,7 @@ export function CategoryDetails({
       </summary>
       {wholeShares && plan.orders.length > 0 && (
         <p className="muted note">
-          All categories share one broker account, so one order can be split between them and a category may get part of
-          a share.
+          All categories share one broker account, so one order can be split between them and a category may get part of a share.
         </p>
       )}
       {funded.map((c) => (
@@ -734,12 +772,19 @@ function CategoryPlanCard({
                 <tr key={p.ticker} className={b ? 'buying' : undefined}>
                   <td>
                     <span className="ticker">{p.ticker}</span>
-                    {category && groupOf(category, p.ticker) && <div className="muted small-text">{groupOf(category, p.ticker)}</div>}
+                    {category && groupOf(category, p.ticker) && (
+                      <div className="muted small-text">{groupOf(category, p.ticker)}</div>
+                    )}
                   </td>
                   <td className="num gets">{b ? fmtShares(b.shares) : <span className="muted">—</span>}</td>
                   <td className="num hide-sm">{b ? fmtUsd(b.costUsd) : ''}</td>
                   <td className="bar-col hide-sm">
-                    <WeightBar current={before?.weightPercent ?? 0} after={p.weightPercent} target={p.targetPercent} color={color} />
+                    <WeightBar
+                      current={before?.weightPercent ?? 0}
+                      after={p.weightPercent}
+                      target={p.targetPercent}
+                      color={color}
+                    />
                   </td>
                   <td className="num">{before?.weightPercent != null ? fmtPercent(before.weightPercent) : '—'}</td>
                   <td className="num">
@@ -747,9 +792,7 @@ function CategoryPlanCard({
                   </td>
                   <td className="num target-cell">
                     <span className="own-target">{p.targetPercent > 0 ? fmtPercent(p.targetPercent) : '—'}</span>
-                    {roundTarget && p.targetPercent > 0 && skipped.has(p.ticker) && (
-                      <span className="round-target">skipped</span>
-                    )}
+                    {roundTarget && p.targetPercent > 0 && skipped.has(p.ticker) && <span className="round-target">skipped</span>}
                     {roundTarget &&
                       !skipped.has(p.ticker) &&
                       roundTarget.has(p.ticker) &&
@@ -771,7 +814,7 @@ function CategoryPlanCard({
 export function orderChanges(
   before: { ticker: string; shares: number }[],
   after: { ticker: string; shares: number }[],
-  placed: string[],
+  placed: Tick[],
 ): { ticker: string; text: string; placed: boolean }[] {
   const out: { ticker: string; text: string; placed: boolean }[] = [];
   const already = placedShares(placed);
@@ -781,7 +824,11 @@ export function orderChanges(
     const name = `${b.ticker}${wasPlaced ? ' (placed)' : ''}`;
     if (!a) out.push({ ticker: b.ticker, text: `${name} drops out`, placed: wasPlaced });
     else if (a.shares !== b.shares)
-      out.push({ ticker: b.ticker, text: `${name} ${fmtOrderShares(b.shares)} → ${fmtOrderShares(a.shares)}`, placed: wasPlaced });
+      out.push({
+        ticker: b.ticker,
+        text: `${name} ${fmtOrderShares(b.shares)} → ${fmtOrderShares(a.shares)}`,
+        placed: wasPlaced,
+      });
   }
   for (const a of after) {
     if (!before.some((b) => b.ticker === a.ticker))

@@ -333,7 +333,7 @@ describe('planPurchase', () => {
     const plan = planPurchase(input([cat('p', { A: 100 }), cat('q', { B: 100 })], { A: 1, B: 1 }, { p: 100, q: 100 }, { excludeTickers: ['A'] }));
     expect(orderMap(plan)).toEqual({ B: 100 });
     expect(plan.categories[0].leftoverIls).toBe(100);
-    expect(plan.cashNotes).toEqual([{ why: 'leftOut', text: expect.stringMatching(/^p: all its stocks are skipped/) }]);
+    expect(plan.cashNotes).toEqual([{ why: 'leftOut', categoryId: 'p', text: expect.stringMatching(/^p: all its stocks are skipped/) }]);
   });
 
   describe('fewest orders', () => {

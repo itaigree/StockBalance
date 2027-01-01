@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppData } from '../types';
 import { purchasesKey } from '../lib/investDraft';
@@ -51,18 +51,19 @@ describe('an order that was placed', () => {
     expect(screen.getByLabelText('Shares of BND bought')).toHaveValue(String(now));
   });
 
-  it('says so when the plan now buys less of it, or none', async () => {
+  it('is worked around when the plan would buy less of it: it stays, and the rest is for what is left', async () => {
     const { user } = renderApp('invest', sample());
     await user.type(amount(), '14000');
+    const bought = orders().find((o) => o.startsWith('BND'))!;
     await user.click(screen.getByRole('button', { name: 'Placed BND' }));
-    await retype(user, amount(), '10000');
-    expect(line('BND')).toHaveTextContent(/You placed \d+, \d+ more than this plan buys\./);
+    await retype(user, amount(), '8000');
+    expect(orders()).toContain(bought);
     expect(screen.getByRole('button', { name: 'Placed BND' })).toHaveAttribute('aria-pressed', 'true');
-    await user.click(screen.getByRole('button', { name: 'Skip BND…' }));
-    await user.click(screen.getByRole('button', { name: 'Skip BND anyway' }));
-    expect(screen.getByText(/You already placed \d+ BND, and this plan doesn't buy it\./)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Not placed: BND' }));
-    expect(screen.queryByText(/You already placed/)).not.toBeInTheDocument();
+    // What is bought can't be skipped. It wasn't bought after all: its tick goes, and it is planned anew.
+    expect(screen.queryByRole('button', { name: 'Skip BND…' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Placed BND' }));
+    expect(orders()).not.toContain(bought);
+    expect(screen.getByRole('button', { name: 'Skip BND…' })).toBeInTheDocument();
   });
 
   it('asks before starting over forgets it', async () => {
@@ -139,7 +140,7 @@ describe('what was typed', () => {
     const first = renderApp('invest', data);
     await first.user.type(amount(), '10000');
     await retype(first.user, screen.getByLabelText('New money for Pension'), '5000');
-    expect(screen.getByRole('alert')).toHaveTextContent('Some prices are missing.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Missing: a price.');
     first.unmount();
     renderApp('invest', data);
     expect(amount()).toHaveValue('10,000');
@@ -157,27 +158,67 @@ describe('what was typed', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("isn't in any category yet");
   });
 
-  it('starts a new round when a new amount is typed on another day, unless orders were ticked', async () => {
-    const yesterday = new Date(Date.now() - 2 * 86_400_000);
-    for (const ticked of [false, true]) {
-      vi.useFakeTimers({ now: yesterday, toFake: ['Date'] });
+  it('starts a new round when a new amount is typed on another day', async () => {
+    vi.useFakeTimers({ now: Date.now() - 2 * 86_400_000, toFake: ['Date'] });
+    const first = renderApp('invest', sample());
+    await first.user.type(amount(), '10000');
+    await retype(first.user, screen.getByLabelText('New money for Pension'), '5000');
+    first.unmount();
+    vi.useRealTimers();
+    const { user } = renderApp('invest', sample());
+    expect(screen.getByText(/^These orders are from/)).toBeInTheDocument();
+    await retype(user, amount(), '8000');
+    expect(screen.getByLabelText('New money for Pension')).toHaveValue('4,900');
+    const note = screen.getByText(/^A new round: what you changed on/);
+    await user.click(within(note).getByRole('button', { name: 'Undo' }));
+    expect(amount()).toHaveValue('10,000');
+    expect(screen.getByLabelText('New money for Pension')).toHaveValue('5,000');
+  });
+
+  it('asks about orders ticked on another day before planning a new amount', async () => {
+    const monthAgo = Date.now() - 33 * 86_400_000;
+    const ask = async () => {
+      vi.useFakeTimers({ now: monthAgo, toFake: ['Date'] });
       const first = renderApp('invest', sample());
       await first.user.type(amount(), '10000');
-      await retype(first.user, screen.getByLabelText('New money for Pension'), '5000');
-      if (ticked) await first.user.click(screen.getByRole('button', { name: 'Placed VOO' }));
+      for (const t of ['BND', 'VOO']) await first.user.click(screen.getByRole('button', { name: `Placed ${t}` }));
       first.unmount();
       vi.useRealTimers();
-      const { user, unmount } = renderApp('invest', sample());
-      expect(screen.getByText(/^These orders are from/)).toBeInTheDocument();
-      await retype(user, amount(), '8000');
-      if (ticked) expect(screen.getByLabelText('New money for Pension')).toHaveValue('5,000');
-      else {
-        expect(screen.getByLabelText('New money for Pension')).toHaveValue('4,900');
-        expect(screen.getByText(/^A new round: what you changed on/)).toBeInTheDocument();
-      }
-      unmount();
-      window.localStorage.clear();
-    }
+      const r = renderApp('invest', sample());
+      await retype(r.user, amount(), '12000');
+      const question = screen.getByRole('alert');
+      expect(question).toHaveTextContent(/^On \d+ \w+ 20\d\d you ticked 20 BND and 2 VOO as placed and didn't record them\./);
+      expect(screen.queryByRole('region', { name: 'Orders to place' })).not.toBeInTheDocument();
+      expect(amount()).toHaveValue('12000');
+      return { ...r, question };
+    };
+    // Recorded: with the day, the shares and the prices from then; the new amount starts the next round.
+    const a = await ask();
+    await a.user.click(within(a.question).getByRole('button', { name: 'Record that purchase' }));
+    await a.user.click(screen.getByRole('button', { name: 'Record purchase' }));
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    expect(new Date(savedData().transactions[0].date).toDateString()).toBe(new Date(monthAgo).toDateString());
+    expect(savedData().transactions[0].orders.map((o) => `${o.ticker} ${o.shares}`)).toEqual(['BND 20', 'VOO 2']);
+    expect(screen.getByRole('heading', { name: 'Purchase recorded' })).toBeInTheDocument();
+    expect(amount()).toHaveValue('12,000');
+    expect(screen.queryByText(/placed$/)).not.toBeInTheDocument();
+    a.unmount();
+    window.localStorage.clear();
+    // Not bought: forgotten, with a way back.
+    const b = await ask();
+    await b.user.click(within(b.question).getByRole('button', { name: "I didn't buy them" }));
+    expect(amount()).toHaveValue('12,000');
+    expect(screen.getByRole('button', { name: 'Placed BND' })).toHaveAttribute('aria-pressed', 'false');
+    await b.user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: 'Placed BND' })).toHaveAttribute('aria-pressed', 'true');
+    b.unmount();
+    window.localStorage.clear();
+    // The same round: only the rest is left to buy, and it isn't asked again.
+    const c = await ask();
+    await c.user.click(within(c.question).getByRole('button', { name: "It's the same round" }));
+    expect(line('BND')).toHaveTextContent(/You already placed 20\. Buy \d+ more\./);
+    await retype(c.user, amount(), '13000');
+    expect(screen.queryByText(/didn't record/)).not.toBeInTheDocument();
   });
 
   it('shows no banner when the orders brought back are the ones of now', async () => {
@@ -371,7 +412,7 @@ describe('a round that is not straightforward', () => {
     await press(user, 'Undo');
     expect(screen.getByText('The purchase was undone. Here are its orders again.')).toBeInTheDocument();
     await press(user, 'Start over');
-    await user.click(screen.getByLabelText('Use the cash (or debt) from before'));
+    await user.click(screen.getByLabelText(/^Use the cash from before/));
     await user.type(amount(), '30');
     await press(user, 'Keep the money as cash for next time');
     await press(user, 'Undo');
@@ -381,13 +422,13 @@ describe('a round that is not straightforward', () => {
   it('keeps ticks and amounts after text that cannot be read gave way to "the rest"', async () => {
     const first = await start();
     await retype(first.user, screen.getByLabelText('New money for Pension'), '5,5');
-    await press(first.user, 'Give the rest to Pension');
+    await press(first.user, 'Give it the rest: Pension');
     await retype(first.user, screen.getByLabelText('New money for Investments'), '3000');
     await first.user.click(placed('BND'));
     first.unmount();
     renderApp('invest', sample());
     expect(screen.getByLabelText('New money for Investments')).toHaveValue('3,000');
-    expect(screen.getByRole('button', { name: 'Pension gets the rest' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gets the rest: Pension' })).toBeInTheDocument();
     expect(placed('BND')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -400,32 +441,28 @@ describe('a round that is not straightforward', () => {
     expect(placed('BND')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('lists what was placed when the amount buys nothing, and records it', async () => {
+  it('keeps what was placed when the amount is too little for it, and records it', async () => {
     const { user } = await start();
     await user.click(placed('VOO'));
-    await user.click(screen.getByLabelText('Use the cash (or debt) from before'));
+    await user.click(screen.getByLabelText(/^Use the cash from before/));
     await retype(user, amount(), '150');
-    expect(screen.getByText(/You already placed 2 VOO, and this plan doesn't buy it\./)).toBeInTheDocument();
+    expect(orders()).toEqual(['VOO 2']);
+    expect(screen.getByText(/^What you already placed costs ₪[\d,.]+ more than the money of this round, so nothing more is bought\.$/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Keep the money as cash/ })).not.toBeInTheDocument();
-    const dialog = await record(user);
-    expect(within(dialog).getByLabelText('Added stock 1')).toHaveValue('VOO');
-    expect(within(dialog).getByLabelText('Shares of added stock 1')).toHaveValue('2');
-    // Several categories have it: the person says which.
-    expect(within(dialog).getByRole('button', { name: 'Record purchase' })).toBeDisabled();
-    await user.selectOptions(within(dialog).getByLabelText('Category for added stock 1'), 'Pension');
-    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    await user.click(within(await record(user)).getByRole('button', { name: 'Record purchase' }));
     await waitFor(() => expect(savedData().transactions).toHaveLength(1));
     expect(savedData().transactions[0].orders).toMatchObject([{ ticker: 'VOO', shares: 2 }]);
   });
 
-  it('fills in only what was ticked, also when that stock left the plan', async () => {
+  it('fills in only what was ticked', async () => {
     const { user } = await start('30000');
     await user.click(placed('BND'));
-    await press(user, 'Skip BND…');
-    await press(user, 'Skip BND anyway');
+    await retype(user, amount(), '20000');
     const dialog = await record(user);
-    for (const f of within(dialog).getAllByLabelText(/^Shares of [A-Z]+ bought$/)) expect(f).toHaveValue('0');
-    expect(within(dialog).getByLabelText('Added stock 1')).toHaveValue('BND');
+    for (const f of within(dialog).getAllByLabelText(/^Shares of [A-Z]+ bought$/)) {
+      if (!f.getAttribute('aria-label')!.includes('BND')) expect(f).toHaveValue('0');
+      else expect(f).not.toHaveValue('0');
+    }
   });
 
   it('keeps the orders after a change in Settings, a tick and a reload', async () => {
@@ -490,7 +527,7 @@ describe('a round that is not straightforward', () => {
     const day = 86_400_000;
     vi.useFakeTimers({ now: Date.now() - 2 * day, toFake: ['Date'] });
     const first = await start();
-    await first.user.click(screen.getByLabelText('Use the cash (or debt) from before'));
+    await first.user.click(screen.getByLabelText(/^Use the cash from before/));
     first.unmount();
     vi.setSystemTime(Date.now() + 2 * day);
     const { user } = renderApp('invest', sample());
@@ -498,13 +535,13 @@ describe('a round that is not straightforward', () => {
     await press(user, 'Skip VOO…');
     await press(user, 'Skip VOO');
     await retype(user, amount(), '12000');
-    expect(screen.getByRole('button', { name: 'Buy again: VOO' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Use the cash (or debt) from before')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Put it back: VOO' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Use the cash from before/)).not.toBeChecked();
     // The page stays open until another day.
     act(() => void vi.setSystemTime(Date.now() + 3 * day));
     await retype(user, amount(), '9000');
-    expect(screen.queryByRole('button', { name: 'Buy again: VOO' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Use the cash (or debt) from before')).toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Put it back: VOO' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Use the cash from before/)).toBeChecked();
     expect(screen.getByText(/^A new round: what you changed on/)).toBeInTheDocument();
   });
 
@@ -537,29 +574,33 @@ describe('a round that is not straightforward', () => {
     expect(screen.getByText(/The stocks you chose can't be bought this time/)).toBeInTheDocument();
   });
 
-  it('counts what was placed and is not in the orders any more', async () => {
-    for (const how of ['skip', 'less'] as const) {
-      const { user, unmount } = await start();
+  it('never plans money that was already spent: what it says is left is what the books show', async () => {
+    for (const how of ['skip', 'less', 'prices', 'rate', 'kept at a new rate'] as const) {
+      const { user, unmount } = await start('10000', aged(0, (d) => (d.settings.priceProvider = 'manual')));
       await user.click(placed('BND'));
       if (how === 'skip') {
-        await press(user, 'Skip BND…');
-        expect(screen.getByText(/that money would be planned again/)).toBeInTheDocument();
-        await press(user, 'Skip BND anyway');
-      } else await retype(user, amount(), '6000');
-      const section = screen.getByText('Placed, and not in these orders').closest('.receipt-grand')! as HTMLElement;
-      const over = Number(within(section).getByText('More than you have').nextElementSibling!.textContent!.replace(/[₪,]/g, ''));
-      expect(screen.getByText(/which these orders don't count\./)).toHaveTextContent(/costs? ₪[\d,.]+ more than you have/);
-      // Buying all of it anyway leaves exactly that much too little in the books.
-      const dialog = await record(user);
-      for (const f of within(dialog).queryAllByLabelText(/^Shares of [A-Z]+ bought$/)) {
-        const row = f.closest('tr')!;
-        if ((f as HTMLInputElement).value === '0') await retype(user, f, within(row).getAllByRole('cell')[1].textContent!);
+        await press(user, 'Skip VOO…');
+        await press(user, /^Skip VOO( anyway)?$/);
+      } else if (how === 'less') await retype(user, amount(), '7000');
+      else if (how === 'prices') {
+        await press(user, 'Update prices');
+        await retype(user, screen.getByLabelText('Price of BND in USD'), '90');
+        await press(user, 'Use these prices');
+      } else {
+        await press(user, 'Change');
+        await retype(user, screen.getByLabelText('USD/ILS rate'), '4.5');
+        await press(user, 'Save');
+        if (how === 'rate') await press(user, /^Use the new rate/);
       }
-      if (how === 'skip') await user.selectOptions(within(dialog).getByLabelText('Category for added stock 1'), 'Pension');
-      await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+      const line = document.querySelector('.receipt-grand-line')!;
+      const left = Number(line.querySelector('.num')!.textContent!.replace(/[₪,]/g, '')) * (line.textContent!.startsWith('More than') ? -1 : 1);
+      // Only orders kept from before can cost more than there is: the page says so.
+      if (how === 'kept at a new rate') expect(screen.getByText(/^At this exchange rate, all of these cost ₪[\d,.]+ more than you have\.$/)).toBeInTheDocument();
+      else expect(left).toBeGreaterThanOrEqual(0);
+      for (const o of orders()) if (placed(o.split(' ')[0]).getAttribute('aria-pressed') !== 'true') await user.click(placed(o.split(' ')[0]));
+      await user.click(within(await record(user)).getByRole('button', { name: 'Record purchase' }));
       await waitFor(() => expect(savedData().transactions).toHaveLength(1));
-      const left = savedData().categories.reduce((sum, c) => sum + c.cashIls, 0);
-      expect(left).toBeCloseTo(-over, 1);
+      expect(savedData().categories.reduce((sum, c) => sum + c.cashIls, 0)).toBeCloseTo(left, 1);
       unmount();
       window.localStorage.clear();
     }
@@ -650,14 +691,19 @@ describe('a round that is not straightforward', () => {
     expect(within(again).getByLabelText('Shares of VOO bought')).toHaveValue('2');
   });
 
-  it('keeps the price and category typed for a stock that left the plan', async () => {
-    const { user } = await start('30000');
-    await user.click(placed('BND'));
-    await press(user, 'Skip BND…');
-    await press(user, 'Skip BND anyway');
+  it('keeps the price and category typed for a placed stock that no category has any more', async () => {
+    const first = await start('30000');
+    await first.user.click(placed('BND'));
+    first.unmount();
+    const typed = JSON.parse(window.localStorage.getItem('stockbalance:invest-typed')!);
+    for (const t of typed.placed) delete t.split;
+    window.localStorage.setItem('stockbalance:invest-typed', JSON.stringify(typed));
+    const data = sample();
+    for (const c of data.categories) c.targets = c.targets.filter((t) => t.ticker !== 'BND').map((t, _, all) => ({ ...t, percent: 100 / all.length }));
+    const { user } = renderApp('invest', data);
     const dialog = await record(user);
     await user.selectOptions(within(dialog).getByLabelText('Category for added stock 1'), 'Kids');
-    await user.type(within(dialog).getByLabelText('Price of added stock 1'), '71.25');
+    await retype(user, within(dialog).getByLabelText('Price of added stock 1'), '71.25');
     await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
     await press(user, 'Undo');
     await user.click(placed('VOO'));
@@ -673,7 +719,7 @@ describe('a round that is not straightforward', () => {
     await press(first.user, '+ Add a stock I bought instead');
     await first.user.type(within(dialog).getByLabelText('Added stock 1'), 'AAPL');
     await first.user.type(within(dialog).getByLabelText('Shares of added stock 1'), '10');
-    await first.user.type(within(dialog).getByLabelText('Price of added stock 1'), '199,5');
+    await retype(first.user, within(dialog).getByLabelText('Price of added stock 1'), '199,5');
     await first.user.click(within(dialog).getByLabelText('I bought the recommended shares'));
     await first.user.click(within(dialog).getByLabelText('I bought something different'));
     expect(within(dialog).getByLabelText('Price of added stock 1')).toHaveValue('199,5');
@@ -701,7 +747,7 @@ describe('a round that is not straightforward', () => {
     await press(user, 'Skip VOO…');
     await press(user, 'Skip VOO');
     await retype(user, amount(), '1200');
-    // Buying VOO again wouldn't help.
+    // VOO is back wouldn't help.
     expect(screen.getByText(/All of this money covers what was overspent before/)).toBeInTheDocument();
     expect(screen.queryByText(/Buy one again/)).not.toBeInTheDocument();
     await press(user, 'Record the money without buying');
@@ -709,5 +755,267 @@ describe('a round that is not straightforward', () => {
     expect(screen.getByRole('heading', { name: 'Still missing' })).toBeInTheDocument();
     await press(user, 'Undo');
     expect(screen.getByText('The money is no longer recorded. Here is the round again.')).toBeInTheDocument();
+  });
+
+  it('has nothing to work out again once everything is placed', async () => {
+    vi.useFakeTimers({ now: Date.now() - 3 * 86_400_000, toFake: ['Date'] });
+    const first = await start('10000', aged(0));
+    for (const t of ['BND', 'VOO']) await first.user.click(placed(t));
+    first.unmount();
+    vi.useRealTimers();
+    renderApp('invest', aged(3, (d) => (d.prices.BND.priceUsd = 60)));
+    expect(screen.getByText(/^You placed these on \d+ \w+ 20\d\d\. Now record the purchase/)).toBeInTheDocument();
+    expect(screen.queryByText(/These orders are from|These prices are from/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Use / })).not.toBeInTheDocument();
+  });
+
+  it('says what newer prices would change before using them, and goes back', async () => {
+    const { user } = await start();
+    const before = orders();
+    const other = savedData();
+    other.prices.BND.priceUsd = 60;
+    saveFromOtherCopy(other);
+    expect(screen.getByText(/With the newer prices: (.*; )?BND \d+ → \d+/)).toBeInTheDocument();
+    await press(user, 'Use the newer prices');
+    expect(orders()).not.toEqual(before);
+    expect(screen.getByText(/^The orders changed: /)).toBeInTheDocument();
+    await press(user, 'Back to the orders from before');
+    expect(orders()).toEqual(before);
+    // Not once one of the new orders is ticked: the ones from before don't know it.
+    await press(user, 'Use the newer prices');
+    await user.click(placed('BND'));
+    expect(screen.queryByRole('button', { name: 'Back to the orders from before' })).not.toBeInTheDocument();
+  });
+
+  it('leaves placed orders alone when the rate the broker gave is typed, and records with it', async () => {
+    const { user } = await start();
+    const before = orders();
+    await user.click(placed('BND'));
+    await press(user, 'Change');
+    await retype(user, screen.getByLabelText('USD/ILS rate'), '3.5');
+    await press(user, 'Save');
+    expect(orders()).toEqual(before);
+    expect(screen.getByText(/^The exchange rate changed after these orders were worked out/)).toBeInTheDocument();
+    // A typo in it is corrected without giving it up first.
+    expect(screen.getByRole('button', { name: 'Change' })).toBeInTheDocument();
+    expect(within(await record(user)).getByLabelText('USD/ILS rate you got')).toHaveValue('3.5');
+  });
+
+  it('records the price an order was placed at, not a newer one', async () => {
+    const { user } = await start('10000', aged(0, (d) => (d.settings.priceProvider = 'manual')));
+    await user.click(placed('BND'));
+    await press(user, 'Update prices');
+    await retype(user, screen.getByLabelText('Price of BND in USD'), '60');
+    await press(user, 'Use these prices');
+    const dialog = await record(user);
+    expect(within(dialog).getByLabelText('Price paid for BND')).toHaveValue('73.00');
+  });
+
+  it('forgets the price of a tick that was taken back', async () => {
+    const { user } = await start('10000', aged(0, (d) => (d.settings.priceProvider = 'manual')));
+    await user.click(placed('BND'));
+    await press(user, 'Update prices');
+    await retype(user, screen.getByLabelText('Price of BND in USD'), '70');
+    await press(user, 'Use these prices');
+    let dialog = await record(user);
+    expect(within(dialog).getByLabelText('Price paid for BND')).toHaveValue('73.00');
+    await user.type(within(dialog).getByLabelText('Note (optional)'), 'x');
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    // One Undo on the page: the purchase's, not the one of the prices typed before.
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+    await press(user, 'Undo');
+    await user.click(screen.queryByRole('button', { name: "I didn't place it: BND" }) ?? placed('BND'));
+    dialog = await record(user);
+    expect(within(dialog).getByLabelText('Price paid for BND')).toHaveValue('70.00');
+  });
+
+  it('asks about a total, a price or a rate that looks like a slip, and still records it', async () => {
+    const { user } = await start();
+    await user.click(placed('BND'));
+    const dialog = await record(user);
+    expect(within(dialog).getByText(/of this round's money stays as cash\.$/)).toBeInTheDocument();
+    await retype(user, within(dialog).getByLabelText('Shares of BND bought'), '200');
+    expect(within(dialog).getByText(/^That is ₪[\d,.]+ more than you had for this round\. Check the shares/)).toBeInTheDocument();
+    await retype(user, within(dialog).getByLabelText('Shares of BND bought'), '20');
+    await retype(user, within(dialog).getByLabelText('Price paid for BND'), '7.30');
+    expect(within(dialog).getByText('BND: $7.30 is far from the $73.00 it was planned at.')).toBeInTheDocument();
+    await retype(user, within(dialog).getByLabelText('USD/ILS rate you got'), '37');
+    expect(within(dialog).getByText('The rate 37.0000 is far from 3.7000.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Record purchase' })).toBeEnabled();
+  });
+
+  it('says what is wrong with a number that cannot be read, and with a day in the future', async () => {
+    const { user } = await start();
+    const dialog = await record(user);
+    await retype(user, within(dialog).getByLabelText('Price paid for BND'), '72,95');
+    expect(within(dialog).getByText("The price of BND can't be read: use a dot for decimals, e.g. 72.95.")).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Not a number/)).toBeInTheDocument();
+    await retype(user, within(dialog).getByLabelText('Price paid for BND'), '72.95');
+    await retype(user, within(dialog).getByLabelText('USD/ILS rate you got'), '3,66');
+    expect(within(dialog).getByText("The USD/ILS rate can't be read: use a dot for decimals, e.g. 3.65.")).toBeInTheDocument();
+    await retype(user, within(dialog).getByLabelText('USD/ILS rate you got'), '3.66');
+    fireEvent.change(within(dialog).getByLabelText(/^Date/), { target: { value: '2099-01-01' } });
+    expect(within(dialog).getAllByText("The date can't be in the future.")).toHaveLength(2);
+    expect(within(dialog).getByRole('button', { name: 'Record purchase' })).toBeDisabled();
+  });
+
+  it('puts an added stock in the category that has it, at its price, or asks', async () => {
+    const { user } = await start();
+    const dialog = await record(user);
+    await user.click(within(dialog).getByLabelText('I bought something different'));
+    await press(user, '+ Add a stock I bought instead');
+    await user.type(within(dialog).getByLabelText('Added stock 1'), 'QQQ');
+    expect(within(dialog).getByLabelText('Category for added stock 1')).toHaveDisplayValue('Investments');
+    expect(within(dialog).getByLabelText('Price of added stock 1')).not.toHaveValue('');
+    await retype(user, within(dialog).getByLabelText('Added stock 1'), 'VOO');
+    expect(within(dialog).getByLabelText('Category for added stock 1')).toHaveDisplayValue('Choose…');
+    await user.type(within(dialog).getByLabelText('Shares of added stock 1'), '1');
+    expect(within(dialog).getByText('Choose the category.')).toBeInTheDocument();
+  });
+
+  it('warns about an old exchange rate above the orders, and takes one there', async () => {
+    const { user } = await start('10000', aged(0, (d) => (d.fx!.asOf = new Date(Date.now() - 60 * 86_400_000).toISOString())));
+    expect(screen.getByText(/^The exchange rate is from 60 days ago, so the number of shares may be off\./)).toBeInTheDocument();
+    await press(user, "Type today's rate");
+    await user.type(screen.getByLabelText("Today's USD/ILS rate"), '3.2');
+    await press(user, 'Use this rate');
+    expect(screen.getByText(/\(rate 3\.2000\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/The exchange rate is from/)).not.toBeInTheDocument();
+  });
+
+  it('asks for all missing numbers in one form, and takes them back with Undo', async () => {
+    const data = aged(0);
+    for (const t of ['GLD', 'VXUS']) delete data.prices[t];
+    data.fx = null;
+    const { user } = await start('10000', data);
+    expect(screen.getByText('Missing: the dollar rate and 2 prices.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('USD/ILS rate'), '3.7');
+    await user.type(screen.getByLabelText('Price of GLD in USD'), '31.05');
+    await user.type(screen.getByLabelText('Price of VXUS in USD'), '66');
+    await press(user, 'Use these numbers');
+    expect(screen.getByRole('region', { name: 'Orders to place' })).toBeInTheDocument();
+    expect(screen.getByText('The USD/ILS rate is 3.7000, GLD is $31.05 and VXUS is $66.00 now.')).toBeInTheDocument();
+    await press(user, 'Undo');
+    expect(screen.getByText('Missing: the dollar rate and 2 prices.')).toBeInTheDocument();
+  });
+
+  it('can take back "Start over"', async () => {
+    const { user } = await start();
+    await retype(user, screen.getByLabelText('New money for Pension'), '5000');
+    await press(user, 'Start over');
+    expect(amount()).toHaveValue('');
+    await user.click(within(screen.getByText(/^Started a new round\./)).getByRole('button', { name: 'Undo' }));
+    expect(amount()).toHaveValue('10,000');
+    expect(screen.getByLabelText('New money for Pension')).toHaveValue('5,000');
+  });
+});
+
+describe('what the page says', () => {
+  const start = async (text: string, data = sample()) => {
+    const r = renderApp('invest', data);
+    await r.user.type(amount(), text);
+    return r;
+  };
+  const press = (user: User, name: string | RegExp) => user.click(screen.getByRole('button', { name }));
+  const check = (name: RegExp) => screen.getByRole('checkbox', { name });
+
+  it('adds the cash from before as a line of the sum, and takes off what was overspent', async () => {
+    const { user, unmount } = await start('10000');
+    expect(check(/^Use the cash from before \+₪250\.00$/)).toBeChecked();
+    await user.click(check(/^Use the cash/));
+    expect(check(/^Use the cash from before not counted$/)).not.toBeChecked();
+    unmount();
+    window.localStorage.clear();
+    const debt = sample();
+    debt.categories[1].cashIls = -3000; // Kids gets ₪1,000
+    await start('5000', debt);
+    expect(check(/^Take off what was overspent before −₪1,000\.00 of ₪3,000\.00$/)).toBeInTheDocument();
+    expect(screen.getByLabelText('New money for Kids').closest('.category-line')).toHaveTextContent('₪2,000.00 still missing');
+    expect(document.querySelector('.receipt-subtotal .num')).toHaveTextContent('₪4,000.00');
+  });
+
+  it('names the amount that stops the plan, and goes to it', async () => {
+    const { user } = await start('10000');
+    const kids = screen.getByLabelText('New money for Kids');
+    await retype(user, kids, '5,5');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^The amount for Kids can't be read\./);
+    expect(kids).toHaveAccessibleDescription(/^Not a number/);
+    await press(user, 'Fix it');
+    expect(kids).toHaveFocus();
+    await retype(user, kids, '-5');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^The amount for Kids is below 0\./);
+    expect(kids).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('gives the real reason when a limit of your own leaves a category out', async () => {
+    const data = sample();
+    data.settings = { ...data.settings, maxTickersPerPurchase: 1 };
+    await start('10000', data);
+    expect(screen.getByText(/: ₪[\d,.]+ stays as cash, because of your limit of 1 stock\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/isn't enough for a share or an order/)).not.toBeInTheDocument();
+  });
+
+  it('has nothing to buy, and no total, when every stock is skipped', async () => {
+    const { user } = await start('10000');
+    for (const t of ['BND', 'VOO', 'VXUS', 'GLD', 'QQQ']) {
+      if (!screen.queryByRole('button', { name: `Skip ${t}…` })) continue;
+      await press(user, `Skip ${t}…`);
+      await press(user, `Skip ${t}`);
+    }
+    while (screen.queryAllByRole('button', { name: /^Skip .*…$/ }).length) {
+      await user.click(screen.getAllByRole('button', { name: /^Skip .*…$/ })[0]);
+      await press(user, /^Skip [A-Z]+$/);
+    }
+    expect(screen.getByRole('heading', { name: 'Nothing to buy' })).toBeInTheDocument();
+    expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
+  });
+
+  it('confirms new default options, with Undo', async () => {
+    const { user } = await start('10000');
+    await user.type(screen.getByLabelText(/^Max different stocks/), '3');
+    await press(user, 'Save these options as the default');
+    expect(screen.getByText('These options are the default now.')).toBeInTheDocument();
+    await waitFor(() => expect(savedData().settings.maxTickersPerPurchase).toBe(3));
+    await press(user, 'Undo');
+    await waitFor(() => expect(savedData().settings.maxTickersPerPurchase).toBeNull());
+  });
+
+  it('explains a small overspend after a correct purchase', async () => {
+    const { user } = await start('10000');
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    const dialog = screen.getByRole('dialog');
+    await retype(user, within(dialog).getByLabelText('USD/ILS rate you got'), '3.75');
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    const recap = screen.getByRole('heading', { name: 'Purchase recorded' }).parentElement!;
+    expect(recap).toHaveTextContent(/It cost a little more than planned\. That comes off what [A-Z]\w+( and [A-Z]\w+)? gets? next time\./);
+    expect(recap.querySelector('.bad-text')).toBeNull();
+  });
+
+  it('takes an undone purchase back from the message above its orders', async () => {
+    const { user } = await start('10000');
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    await press(user, 'Record purchase');
+    await press(user, 'Undo');
+    await press(user, 'Put the purchase back');
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    expect(amount()).toHaveValue('');
+  });
+
+  it('asks for the prices of the orders first', async () => {
+    const { user } = await start('10000', aged(0, (d) => (d.settings.priceProvider = 'manual')));
+    const bought = orders().map((o) => o.split(' ')[0]);
+    await press(user, 'Update prices');
+    const fields = screen.getAllByLabelText(/^Price of [A-Z]+ in USD$/).map((f) => f.getAttribute('aria-label')!.split(' ')[2]);
+    expect(fields.slice(0, bought.length)).toEqual(bought);
+    expect(fields.length).toBeGreaterThan(bought.length);
+    expect(screen.getByText('Also counted in the balance')).toBeInTheDocument();
+  });
+
+  it('is read out once the typing has paused, not at every digit', async () => {
+    const { user } = renderApp('invest', sample());
+    const live = () => [...document.querySelectorAll('.visually-hidden[aria-live="polite"]')].map((e) => e.textContent).join('');
+    await user.type(amount(), '10000');
+    expect(live()).toBe('');
+    await waitFor(() => expect(live()).toMatch(/^2 orders to place, \$[\d,.]+\. ₪[\d,.]+ stays as cash\.$/), { timeout: 2000 });
   });
 });

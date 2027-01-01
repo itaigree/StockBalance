@@ -33,9 +33,12 @@
 }
 .receipt-head {
   margin: 0;
-  font-size: 0.93rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  color: var(--muted);
+}
+.head-link {
+  font-size: 0.93rem;
+  text-align: right;
 }
 .receipt-hint {
   margin: 0;
@@ -146,7 +149,10 @@
   color: var(--accent);
   font-size: 0.93rem;
   font-weight: 600;
-  white-space: nowrap;
+  /* (two short lines, so the name and its rule have room) */
+  max-width: 4.6rem;
+  justify-content: center;
+  text-align: center;
 }
 .rest-toggle:hover {
   filter: none;
@@ -154,16 +160,29 @@
   color: var(--accent-on-wash);
 }
 .rest-toggle[aria-pressed='true'] {
+  max-width: none;
+  white-space: nowrap;
   background: var(--good-soft);
   color: var(--good);
 }
-.receipt-check {
+/* One more line of the sum: what was left before, or overspent, on the receipt's right edge. */
+.checkbox.receipt-check {
+  display: flex;
   margin: 0.35rem 0 0.25rem;
   font-size: 0.93rem;
+  font-variant-numeric: tabular-nums;
+}
+.receipt-check-text {
+  flex: 1;
+  min-width: 0;
+}
+.receipt-check .num {
+  margin-left: auto;
+  white-space: nowrap;
 }
 /* Its tap area grows into the space around it. */
 @media (pointer: coarse) {
-  .receipt-check {
+  .checkbox.receipt-check {
     margin-block: -0.2rem -0.4rem;
   }
 }
@@ -179,12 +198,6 @@
   border-top: 1px dashed var(--border);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-.subtotal-note {
-  display: block;
-  font-size: 0.93rem;
-  font-weight: 400;
-  color: var(--muted);
 }
 .receipt-note {
   margin: 0.75rem 0 0;
@@ -225,6 +238,9 @@
   }
   html:has(.record-bar) {
     scroll-padding-bottom: 6rem;
+  }
+  html:has(.record-bar):has(.notice) {
+    scroll-padding-bottom: 10.5rem;
   }
   body:has(.record-bar) .notice {
     bottom: calc(5.25rem + env(safe-area-inset-bottom));
@@ -290,11 +306,27 @@
   gap: 0.4rem;
   margin-top: 0.5rem;
 }
-.missing-prices .ticker {
-  min-width: 4rem;
+/* The names and the fields each share a column. */
+.missing-row {
+  display: grid;
+  grid-template-columns: 7rem auto;
+  align-items: center;
+  justify-content: start;
+  gap: 0.6rem;
+}
+.missing-prices > button {
+  align-self: flex-start;
+  margin-top: 0.25rem;
+}
+.missing-prices + .price-setup {
+  margin-top: 0.75rem;
 }
 
 @media (max-width: 640px) {
+  /* (the orders and the cash that is left fit on one screen in a usual round) */
+  .category-line {
+    padding-block: 0.3rem;
+  }
   .category-line .number-field .affix {
     padding: 0 0.35rem;
   }
@@ -315,5 +347,52 @@
   .number-field.big input[type='text'] {
     min-width: 8rem;
     max-width: 13rem;
+  }
+}
+
+.recap-note {
+  margin: 0.35rem 0 0;
+}
+.price-others {
+  margin: 0.9rem 0 0.35rem;
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+/* The message after an undo says the same as the floating notice, which would cover the orders it is about. */
+body:has(.undo-undo) .notice {
+  display: none;
+}
+/* Where a field can't grow with its number (an older browser), it is wide enough for a big one. */
+@supports not (field-sizing: content) {
+  .category-line .number-field input[type='text'] {
+    width: 7.4rem;
+  }
+  .number-field.big input[type='text'] {
+    width: 12rem;
+  }
+}
+@media (pointer: coarse) {
+  /* Their tap areas lie over the plain text around them, not under it. */
+  .checkbox.receipt-check,
+  .head-link,
+  .excluded-row .link-button {
+    position: relative;
+    z-index: 1;
+  }
+  .banner .mismatch-other {
+    margin-top: 1.1rem;
+  }
+  /* Links close to a field or to each other: room for their tap areas. */
+  .head-links {
+    column-gap: 1.75rem;
+  }
+  .receipt-section:first-child {
+    padding-top: 0.4rem;
+  }
+  .receipt-section:first-child .receipt-head-row {
+    margin-bottom: 0.45rem;
+  }
+  .invest-page .market-bar {
+    row-gap: 0.9rem;
   }
 }

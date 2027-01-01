@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { Category } from '../types';
 import { useApp } from '../state/AppState';
-import { fmtIls, isZeroMoney } from '../lib/format';
+import { fmtIls, fmtRate, fmtUsd, isZeroMoney, listWords } from '../lib/format';
 import { shortRule } from '../lib/rules';
+import { focusSoon } from '../lib/focus';
 import { NumberField, UNREADABLE } from './NumberField';
-import { RateForm } from './RateForm';
+import { PriceSetup } from './PriceSetup';
 
 /** One category's line in "Money in": its amount for this round, its rule and any cash from before. */
 export function CategoryLine({
@@ -18,6 +19,7 @@ export function CategoryLine({
   onChange,
   onValidityChange,
   unreadable,
+  missing,
   onToggleRest,
 }: {
   category: Category;
@@ -33,22 +35,26 @@ export function CategoryLine({
   onChange: (v: number | null) => void;
   onValidityChange: (valid: boolean) => void;
   unreadable: boolean;
+  /** What is still missing after all its money went to what it overspent before. */
+  missing: number;
   onToggleRest: () => void;
 }) {
   const cash = category.cashIls;
   const changed = (edited || isRest) && Math.abs(amount - usual) >= 0.01;
-  const rule = changed
-    ? `changed from ${fmtIls(usual, usual % 1 === 0)}`
-    : restTaken && category.contribution.kind === 'remainder'
-      ? 'stays as it is this round'
-      : shortRule(category.contribution);
+  const rule = isRest
+    ? 'takes whatever the others leave'
+    : changed
+      ? `changed from ${fmtIls(usual, usual % 1 === 0)}`
+      : restTaken && category.contribution.kind === 'remainder'
+        ? 'stays as it is this round'
+        : shortRule(category.contribution);
   // The amount and the words after it: the amount never breaks across lines, the words may.
   const cashNote: [string, string] | null = isZeroMoney(cash)
     ? null
     : cash > 0
       ? useCash
-        ? [`+${fmtIls(cash)}`, ' from before']
-        : [fmtIls(cash), ' from before, not used']
+        ? [`+${fmtIls(cash, cash % 1 === 0)}`, ' cash']
+        : [fmtIls(cash, cash % 1 === 0), ' cash, not used']
       : useCash
         ? [`−${fmtIls(-cash)}`, ' overspent before']
         : [fmtIls(-cash), ' overspent before, not counted'];
@@ -70,6 +76,7 @@ export function CategoryLine({
               </span>
             </>
           )}
+          {missing > 0 && !isZeroMoney(missing) && <span className="bad-text"> · {fmtIls(missing)} still missing</span>}
         </div>
       </div>
       <div className="amount-cell">
@@ -78,17 +85,23 @@ export function CategoryLine({
             type="button"
             className="rest-toggle"
             aria-pressed={isRest}
-            aria-label={isRest ? `${category.name} gets the rest` : `Give the rest to ${category.name}`}
+            aria-label={isRest ? `Gets the rest: ${category.name}` : `Give it the rest: ${category.name}`}
             title={isRest ? 'Stop giving this category the rest' : 'Give this category whatever is left of the amount'}
             onClick={onToggleRest}
           >
-            {isRest ? 'gets the rest' : 'the rest'}
+            {isRest ? (
+              <>
+                Gets the rest <span aria-hidden="true">×</span>
+              </>
+            ) : (
+              'Give it the rest'
+            )}
           </button>
         )}
         {isRest ? (
           <span className="rest-amount" role="group" aria-label={`New money for ${category.name}`}>
             <span className="affix">₪</span>
-            {amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+            {amount.toLocaleString('en-US', { minimumFractionDigits: amount % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}
           </span>
         ) : (
           <NumberField
@@ -97,12 +110,24 @@ export function CategoryLine({
             onChange={onChange}
             prefix="₪"
             aria-label={`New money for ${category.name}`}
+            id={`amount-${category.id}`}
+            money
+            wrong={amount < 0}
+            aria-describedby={unreadable || amount < 0 ? `amount-error-${category.id}` : undefined}
             onValidityChange={onValidityChange}
           />
         )}
       </div>
-      {amount < 0 && <div className="error-text line-error">0 or more.</div>}
-      {unreadable && !isRest && <div className="error-text line-error">{UNREADABLE}</div>}
+      {amount < 0 && (
+        <div id={`amount-error-${category.id}`} className="error-text line-error">
+          0 or more.
+        </div>
+      )}
+      {unreadable && !isRest && (
+        <div id={`amount-error-${category.id}`} className="error-text line-error">
+          {UNREADABLE}
+        </div>
+      )}
     </div>
   );
 }
@@ -153,7 +178,7 @@ export function Mismatch({
         </div>
       )}
       {sum > 0 && (
-        <div className="row">
+        <div className="row mismatch-other">
           <button type="button" className="link-button" onClick={onChangeTotal}>
             {able.length > 0 ? 'Or change' : 'Change'} the amount to invest to {fmtIls(sum)}
           </button>
@@ -163,53 +188,77 @@ export function Mismatch({
   );
 }
 
-export function MissingRate() {
-  const { market } = useApp();
-  return (
-    <section className="banner error receipt-note" role="alert">
-      <strong>The USD/ILS exchange rate is missing.</strong>{' '}
-      {market.fxError ? `${market.fxError} ` : ''}Type the rate your broker shows:
-      <div className="missing-prices">
-        <RateForm />
-      </div>
-    </section>
-  );
-}
-
-export function MissingPrices({ tickers }: { tickers: string[] }) {
-  const { market } = useApp();
+/**
+ * The rate and the prices this round can't do without and that couldn't be fetched, typed in one form. What is
+ * filled in counts at once; the rest stays asked for.
+ */
+export function MissingNumbers({ rate: noRate, tickers }: { rate: boolean; tickers: string[] }) {
+  const { actions, market } = useApp();
+  const [rate, setRate] = useState<number | null>(null);
+  const [prices, setPrices] = useState<Record<string, number | null>>({});
+  const typed = tickers.filter((t) => (prices[t] ?? 0) > 0);
+  const rateTyped = noRate && rate !== null && rate > 0;
   /** Why they couldn't be fetched, when it is the same for all of them. */
   const reasons = [...new Set(tickers.map((t) => market.priceFailures[t]).filter(Boolean))];
+  const what = [
+    noRate && 'the dollar rate',
+    tickers.length > 0 && (tickers.length === 1 ? 'a price' : `${tickers.length} prices`),
+  ].filter((x) => x !== false);
+  const use = () => {
+    if (!rateTyped && typed.length === 0) return;
+    const said = [
+      ...(rateTyped ? [`the USD/ILS rate is ${fmtRate(rate)}`] : []),
+      ...typed.map((t) => `${t} is ${fmtUsd(prices[t]!)}`),
+    ];
+    const text = said.length > 3 ? `${said.length} numbers typed in` : listWords(said);
+    actions.change(`${text[0].toUpperCase()}${text.slice(1)}${said.length > 3 ? '.' : ' now.'}`, {
+      type: 'setManualPrices',
+      prices: Object.fromEntries(typed.map((t) => [t, prices[t]!])),
+      asOf: new Date().toISOString(),
+      ...(rateTyped && { usdIls: rate }),
+    });
+    focusSoon('.missing-prices input', '#orders-title', '#invest-amount');
+  };
   return (
     <section className="banner error receipt-note" role="alert">
-      <strong>{market.loading ? 'Getting prices…' : 'Some prices are missing.'}</strong>{' '}
-      {!market.priceSetup && reasons.length === 1 && `They couldn't be fetched: ${reasons[0]} `}
-      {market.priceSetup ? 'Set prices up below, or type the prices your broker shows:' : 'Type the prices your broker shows:'}
-      <div className="missing-prices">
+      <p>
+        <strong>{market.loading ? 'Getting prices…' : `Missing: ${listWords(what)}.`}</strong>{' '}
+        {!market.loading &&
+          !market.priceSetup &&
+          (reasons.length === 1 ? `They couldn't be fetched: ${reasons[0]} ` : "They couldn't be fetched. ")}
+        Type what your broker shows:
+      </p>
+      <form
+        className="missing-prices"
+        onSubmit={(e) => {
+          e.preventDefault();
+          use();
+        }}
+      >
+        {noRate && (
+          <label className="missing-row">
+            <span>USD/ILS rate</span>
+            <NumberField value={rate} onChange={setRate} className="narrow" aria-label="USD/ILS rate" placeholder="e.g. 3.70" />
+          </label>
+        )}
         {tickers.map((t) => (
-          <MissingPriceRow key={t} ticker={t} />
+          <label key={t} className="missing-row">
+            <span className="ticker">{t}</span>
+            <NumberField
+              value={prices[t] ?? null}
+              onChange={(v) => setPrices((p) => ({ ...p, [t]: v }))}
+              prefix="$"
+              decimals={2}
+              className="narrow"
+              aria-label={`Price of ${t} in USD`}
+            />
+          </label>
         ))}
-      </div>
+        <button type="submit" className="small" disabled={!rateTyped && typed.length === 0}>
+          {tickers.length === 0 ? 'Use this rate' : tickers.length === 1 && !noRate ? 'Use this price' : 'Use these numbers'}
+        </button>
+      </form>
+      <PriceSetup when beside />
     </section>
-  );
-}
-
-function MissingPriceRow({ ticker }: { ticker: string }) {
-  const { actions } = useApp();
-  const [price, setPrice] = useState<number | null>(null);
-  return (
-    <form
-      className="inline-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (price !== null && price > 0) actions.setManualPrice(ticker, price);
-      }}
-    >
-      <span className="ticker">{ticker}</span>
-      <NumberField value={price} onChange={setPrice} prefix="$" className="narrow" aria-label={`Price of ${ticker} in USD`} />
-      <button type="submit" className="small" disabled={price === null || !(price > 0)}>
-        Use this price
-      </button>
-    </form>
   );
 }

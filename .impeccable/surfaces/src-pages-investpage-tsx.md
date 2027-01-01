@@ -44,6 +44,8 @@ From `.impeccable/critique/` (2026-12-09, 28/40): F1, F3, F4, F5, F6, F8, F14, F
 
 - Settled after the critique of 2027-01-01: a tick is a fact about the broker, kept when the plan changes ("You already placed 22. Buy 2 more."). Skip is a visible link under each order, not a ⋯ menu. The column headings show. One exchange-rate field, in the market bar, for this purchase. Undo after recording brings the plan back.
 
+- Settled after the critique of 2027-01-01 (29/40): a tick locks the orders and keeps its price, day and categories; the plan is made around what was bought. Ticks of an earlier day are asked about before a new amount is planned. "Give it the rest" and "Put it back" name their action. The cash from before is a line of the sum. In a round of two orders the cash that is left is on the first screen (390x844).
+
 ## Direction contract
 THESIS: The round is one receipt read top to bottom, money in to cash left, so every shekel is visibly accounted for on one phone screen. It refuses the settings-form-then-results stack of separate cards.
 OWN-WORLD: The incumbent StockBalance system unchanged: cool grey ground, white cards, blue accent for actions and copyable numbers, green for placed, system sans with tabular numerals, mono tickers, category colour dots. Receipt structure comes from hairline and dashed rules, subtotal and grand-total lines, and small section heads, never from paper texture or receipt fonts.

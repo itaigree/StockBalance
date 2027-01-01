@@ -63,8 +63,11 @@ export function fmtDate(iso: string): string {
 }
 
 /** Today for a date field: "2026-12-23". */
-export function todayLocal(): string {
-  const d = new Date();
+export const todayLocal = (): string => dateField(new Date());
+
+/** The local day of a moment, as a date field holds it (YYYY-MM-DD). */
+export function dateField(at: Date | string): string {
+  const d = new Date(at);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

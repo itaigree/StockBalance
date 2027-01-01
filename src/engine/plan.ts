@@ -1,5 +1,5 @@
 import type { Category } from '../types';
-import { fmtIls, fmtPercent } from '../lib/format';
+import { fmtIls, fmtPercent, fmtUsd } from '../lib/format';
 import { mergedTargets, offBy001, validPrice } from './targets';
 import type { CategoryPlan, PlanInput, PlanOptions, PlanResult, PlannedBuy, PlannedOrder } from './types';
 import { valueCategory } from './valuation';
@@ -37,6 +37,15 @@ interface Group {
 
 /** Per category: ticker → dollars (ideal buys) or ticker → shares (rounded buys). */
 type PerCat = Map<string, number>[];
+
+/** The person's own limits on the orders, in words. */
+function limitsSaid({ maxTickers, minOrderUsd }: PlanOptions): string {
+  const said = [
+    ...(maxTickers !== null ? [`your limit of ${maxTickers} ${maxTickers === 1 ? 'stock' : 'stocks'}`] : []),
+    ...(minOrderUsd > 0 ? [`your minimum order of ${fmtUsd(minOrderUsd, true)}`] : []),
+  ];
+  return said.join(' or ') || 'your limits on the orders';
+}
 
 /** Compute what to buy. See docs/CALCULATION.md, "The allocation algorithm". */
 /**
@@ -211,13 +220,17 @@ export function planPurchase(input: PlanInput): PlanResult {
     if (budgetsIlsList[i] > 0 && c.weights.size === 0 && mergedTargets(c.category).length > 0) {
       cashNotes.push({
         why: 'leftOut',
+        categoryId: c.category.id,
         text: `${c.category.name}: all its stocks are skipped this round, so its ${fmtIls(budgetsIlsList[i])} stays as cash.`,
       });
     }
     if (budgetsIlsList[i] > 0 && buys.length === 0 && c.weights.size > 0) {
       cashNotes.push({
         why: 'tooLittle',
-        text: `${c.category.name}: ${fmtIls(budgetsIlsList[i])} stays as cash for next time — it isn't enough for a share or an order this time.`,
+        categoryId: c.category.id,
+        text: [...c.weights.keys()].some((t) => skipped.has(t))
+          ? `${c.category.name}: ${fmtIls(budgetsIlsList[i])} stays as cash, because of ${limitsSaid(options)}.`
+          : `${c.category.name}: ${fmtIls(budgetsIlsList[i])} stays as cash for next time — it isn't enough for a share or an order this time.`,
       });
     }
 

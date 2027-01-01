@@ -49,6 +49,20 @@ describe('Modal', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('asks again only when asked to close again', () => {
+    const show = (keepOpen: boolean) => (
+      <Modal title="Edit" onClose={() => {}} keepOpen={keepOpen}>
+        <input aria-label="Name" />
+      </Modal>
+    );
+    const { rerender } = render(show(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    rerender(show(false));
+    rerender(show(true));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   describe('on a phone, where Back asks an open CloseWatcher to close', () => {
     const watchers: FakeWatcher[] = [];
     class FakeWatcher extends EventTarget {

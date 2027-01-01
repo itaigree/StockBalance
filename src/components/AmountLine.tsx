@@ -10,15 +10,15 @@ interface Props {
   /** What the field is, for screen readers. */
   label: string;
   /** What "All" takes, for screen readers. */
-  allLabel: string;
+  allLabel?: string;
   autoFocus?: boolean;
   error: string | null;
   onChange: (value: number | null) => void;
-  onAll: () => void;
+  onAll?: () => void;
   onValidityChange: (valid: boolean) => void;
 }
 
-/** One line of a sale or a move: what there is, a field for how much of it, and "All". */
+/** One line of a purchase, a sale or a move: what there is, a field for how much of it, and "All" where that means something. */
 export function AmountLine({ name, has, value, prefix, label, allLabel, autoFocus, error, onChange, onAll, onValidityChange }: Props) {
   return (
     <div className="amount-line-row">
@@ -36,9 +36,11 @@ export function AmountLine({ name, has, value, prefix, label, allLabel, autoFocu
         onChange={onChange}
         onValidityChange={onValidityChange}
       />
-      <button type="button" className="secondary small" aria-label={allLabel} onClick={onAll}>
-        All
-      </button>
+      {onAll && (
+        <button type="button" className="secondary small" aria-label={allLabel} onClick={onAll}>
+          All
+        </button>
+      )}
       {error && <span className="error-text amount-line-error">{error}</span>}
     </div>
   );

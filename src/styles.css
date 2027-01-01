@@ -5,11 +5,15 @@
   --surface: #ffffff;
   --surface-2: #f1f3f6;
   --border: #dde1e7;
+  /* The edge of a field: 3:1 on a card and on the page, so it can be found. */
+  --field-border: #848e9c;
   --text: #1b1f24;
   --muted: #5f6b7a;
   --accent: #2563eb;
   --accent-contrast: #ffffff;
   --accent-soft: #e0e9fd;
+  /* A link on a blue, green or amber wash: a step towards the text colour, for contrast. */
+  --accent-on-wash: color-mix(in srgb, var(--accent) 80%, var(--text));
   --good: #15803d;
   --good-soft: #dcfce7;
   --warn: #b45309;
@@ -37,6 +41,7 @@
     --surface: #171b21;
     --surface-2: #1f242c;
     --border: #2d343e;
+    --field-border: #64707f;
     --text: #e6e9ee;
     --muted: #9aa5b4;
     --accent: #5b8def;
@@ -64,6 +69,20 @@
   box-sizing: border-box;
 }
 
+/* A field reached with Tab stops under the header that stays at the top, not behind it. */
+html {
+  scroll-padding-top: 4.5rem;
+}
+@media (max-width: 640px) {
+  html {
+    scroll-padding-top: 7rem;
+  }
+}
+@media (max-height: 500px) {
+  html {
+    scroll-padding-top: 0;
+  }
+}
 html,
 body {
   margin: 0;
@@ -182,6 +201,19 @@ main {
   margin: 0;
 }
 
+/* What can be done here, one button for each. On a phone: two in a row, the main one across. */
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+/* A title with its dot keeps them together: a long name breaks inside itself. */
+h1.row,
+h2.row {
+  flex-wrap: nowrap;
+}
+
 /* ---------- Cards & layout ---------- */
 
 .card {
@@ -237,6 +269,9 @@ main {
 }
 .small-text {
   font-size: 0.93rem;
+}
+.nowrap {
+  white-space: nowrap;
 }
 .num {
   font-variant-numeric: tabular-nums;
@@ -425,7 +460,7 @@ button.secondary {
 button.danger {
   background: var(--bad);
   border-color: var(--bad);
-  color: #fff;
+  color: var(--accent-contrast);
 }
 button.small {
   padding: 0.25rem 0.6rem;
@@ -446,6 +481,32 @@ button.small {
   button.small {
     min-height: 44px;
   }
+  .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .page-header button,
+  .page-actions button,
+  .modal-footer button,
+  .market-bar button.secondary,
+  .checkbox,
+  .tabs a,
+  input[type='text'],
+  input[type='password'],
+  input[type='date'],
+  input[type='number'],
+  select {
+    min-height: 44px;
+  }
+  .tabs a {
+    display: flex;
+    align-items: center;
+  }
+  .market-bar .failures summary {
+    padding-block: 12px;
+    margin-block: -12px;
+  }
   .link-button {
     padding: 14px 10px;
     margin: -14px -10px;
@@ -465,6 +526,37 @@ button.small {
     padding: 0;
     margin: 0;
   }
+}
+/* Something on the page that opens when pressed: it says so with the same mark as a link to a page ("Pension ›"). */
+.go {
+  background: none;
+  border: none;
+  color: inherit;
+  font-weight: inherit;
+  padding: 0;
+  gap: 0.3rem;
+}
+.go::after {
+  content: '›' / '';
+  color: var(--muted);
+  font-family: var(--font);
+}
+.go:hover {
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  /* A taller tap area that takes no room in the line. */
+  .cash-button {
+    padding: 12px 10px;
+    margin: -12px -10px;
+  }
+  .owner-chip.go {
+    min-height: 44px;
+    padding-inline: 0.75rem;
+  }
+}
+.owner-chip.go {
+  background: var(--surface-2);
 }
 .icon-button {
   background: none;
@@ -496,10 +588,17 @@ textarea {
   font: inherit;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   padding: 0.45rem 0.6rem;
   min-width: 0;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+select {
+  max-width: 100%;
 }
 textarea {
   width: 100%;
@@ -510,6 +609,7 @@ label {
 }
 .field {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 0.25rem;
 }
@@ -521,14 +621,14 @@ label {
 .checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.6rem;
   font-weight: 500;
 }
 
 .number-field {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: var(--surface);
   overflow: hidden;
@@ -551,6 +651,11 @@ label {
 }
 .number-field.narrow input[type='text'] {
   width: 5.5rem;
+}
+/* In a sale, a purchase or a move: "83.795612" shares and a price of "1,470.20" have to fit. */
+.modal .number-field.narrow input[type='text'] {
+  width: 7.4rem;
+  padding-inline: 0.45rem;
 }
 /* Wide enough for "e.g. 3.70". */
 .rate-form .number-field.narrow input[type='text'] {
@@ -678,6 +783,66 @@ label {
   color: var(--muted);
 }
 
+/* ---------- What can be done with something, and what was just done ---------- */
+
+.action-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.action-list li {
+  border-top: 1px solid var(--border);
+}
+.action-list button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.25rem;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: inherit;
+  text-align: start;
+}
+.action-list button:hover {
+  background: var(--accent-soft);
+}
+.action-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.action-text .muted {
+  font-weight: 400;
+}
+.notice {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(36rem, calc(100vw - 1.5rem));
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0.3rem 0.4rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--good) 35%, transparent);
+  border-radius: var(--radius);
+  background: var(--good-soft);
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.18);
+}
+/* The end of the page can be scrolled clear of it. */
+main:has(+ .notice) {
+  padding-bottom: 7rem;
+}
+.notice-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Modal ---------- */
 
 .modal-backdrop {
@@ -687,8 +852,11 @@ label {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 4vh 1rem;
+  --edge: 4vh;
+  padding: var(--edge) 1rem;
   overflow-y: auto;
+  /* A field reached with Tab stops above the buttons that stay at the bottom. */
+  scroll-padding-bottom: 6rem;
   z-index: 100;
 }
 .modal {
@@ -718,13 +886,25 @@ label {
 .modal-body {
   padding: 0.5rem 1rem 1rem;
 }
+/* In sight also while a long dialog is scrolled (not on a phone on its side, which has little height). */
 .modal-footer {
+  position: sticky;
+  /* Down to the edge of the screen: nothing of the dialog shows under it. */
+  bottom: calc(-1 * var(--edge, 0px));
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--surface);
+}
+@media (max-height: 500px) {
+  .modal-footer {
+    position: static;
+  }
 }
 
 /* ---------- Empty states ---------- */
@@ -756,7 +936,18 @@ label {
   main {
     padding: 1rem 0.75rem 3rem;
   }
+  /* The logo, the tabs' words and the cards start at the same distance from the edge. */
+  .app-header-inner {
+    padding-inline: 0.75rem;
+  }
+  .tabs {
+    margin-left: -0.75rem;
+  }
   .card {
+    padding: 0.8rem;
+  }
+  .fold > summary {
+    margin: -0.8rem;
     padding: 0.8rem;
   }
   th,
@@ -765,6 +956,17 @@ label {
   }
   .market-bar > button {
     margin-left: 0;
+  }
+  .page-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .page-actions button {
+    justify-content: center;
+    min-height: 44px;
+  }
+  .page-actions .main-action {
+    grid-column: 1 / -1;
   }
 }
 
@@ -817,10 +1019,11 @@ label {
   /* A stock's price, on its own line under the ticker */
   .positions .show-sm {
     display: block;
-    font-size: 0.85rem;
+    font-size: 0.93rem;
   }
   .modal-backdrop {
-    padding: 0.5rem;
+    --edge: 0.5rem;
+    padding: var(--edge);
   }
   .modal-footer .error-text,
   .modal-footer .warn-text,
@@ -893,14 +1096,26 @@ label {
     width: 100%;
   }
   .record-table .number-field input[type='text'],
+  .modal .record-table .number-field.narrow input[type='text'],
   .record-table select,
   .record-table .ticker-input {
     width: 100%;
   }
-  .record-planned tr {
+  .record-table .number-field .affix {
+    padding-inline: 0.4rem;
+  }
+  /* The two fields share the whole line, so a long number of shares fits; what is only read is on one line each. */
+  .record-planned tbody tr {
+    grid-template-columns: 1fr 1fr;
     grid-template-areas:
-      'ticker ticker planned'
-      'shares price cost';
+      'ticker planned'
+      'shares price'
+      'cost cost';
+  }
+  .record-planned .rt-planned[data-label]::before,
+  .record-planned .rt-cost[data-label]::before {
+    display: inline;
+    margin-right: 0.4rem;
   }
   .record-planned .rt-ticker {
     grid-area: ticker;
@@ -908,6 +1123,8 @@ label {
   }
   .record-planned .rt-planned {
     grid-area: planned;
+    /* Into the room beside the ticker, which is short. */
+    margin-left: -2.5rem;
     text-align: right;
   }
   .record-planned .rt-shares {
@@ -920,6 +1137,10 @@ label {
     grid-area: cost;
     text-align: right;
     align-self: center;
+  }
+  .record-added tbody tr {
+    /* (a message under the ticker doesn't push the field beside it down) */
+    align-items: start;
   }
   .record-added tr {
     grid-template-areas:
@@ -934,6 +1155,7 @@ label {
   }
   .record-added .rt-remove {
     grid-area: remove;
+    padding-top: 1.4rem;
   }
   .record-added .rt-shares {
     grid-area: shares;
@@ -941,9 +1163,6 @@ label {
   .record-added .rt-price {
     grid-area: price;
   }
-}
-.exact-hint {
-  margin: 0 0 0.5rem;
 }
 /* The sale dialog: one line per category that owns the stock. */
 .stack > .amount-lines {
@@ -975,13 +1194,27 @@ label {
   margin-right: auto;
   align-self: center;
 }
-.exact-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 0.4rem;
+/* The recommended shares, each with the price paid on the right edge, and what they come to. */
+.paid-list .amount-line-row {
+  grid-template-columns: 1fr auto;
+}
+.paid-list,
+.paid-total.short {
+  max-width: 24rem;
+}
+.row.rate-and-fee {
+  column-gap: 1.25rem;
+}
+.paid-total {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 1.25rem;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+  font-weight: 700;
+}
+.paid-total .muted {
+  font-weight: 400;
 }
 
 .back-link {
@@ -1013,9 +1246,12 @@ label {
 .backup-reminder .row {
   gap: 0.5rem 1.6rem;
 }
-/* Order Blue is too close to the amber wash in dark: a step towards the text colour. */
+/* Order Blue is too close to the washes: a step towards the text colour. */
+.banner .link-button,
+.banner a:not(.button),
+.notice .link-button,
 .backup-reminder .link-button {
-  color: color-mix(in srgb, var(--accent) 80%, var(--text));
+  color: var(--accent-on-wash);
 }
 .choices {
   border: none;
@@ -1024,6 +1260,9 @@ label {
   min-width: 0;
   display: grid;
   gap: 0.5rem;
+}
+.stack > .choices {
+  margin: 0.75rem 0 0;
 }
 .choices legend {
   font-weight: 600;

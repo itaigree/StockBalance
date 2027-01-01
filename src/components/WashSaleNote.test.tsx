@@ -48,13 +48,13 @@ describe('wash sales', () => {
     await user.type(await screen.findByLabelText('Amount to invest in ILS'), '20000');
     expect(ordered('VOO')).toBeNull();
     expect(ordered('BND')).not.toBeNull();
-    const row = screen.getByRole('button', { name: 'Buy VOO anyway' }).closest('tr')!;
+    const row = screen.getByRole('button', { name: 'Buy anyway: VOO' }).closest('tr')!;
     expect(row).toHaveTextContent(
-      `Sold on ${fmtDate(daysAgo(0))}. If that was at a loss, buying it before ${until} is a wash sale, so it's left out; its money went to the other stocks.`,
+      `Left out: sold on ${fmtDate(daysAgo(0))}. If that was at a loss, buying it before ${until} is a wash sale.`,
     );
     await user.click(within(row).getByRole('button'));
     expect(ordered('VOO')).not.toBeNull();
-    expect(screen.queryByRole('button', { name: 'Buy VOO anyway' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Buy anyway: VOO' })).not.toBeInTheDocument();
     expect(screen.getByText('Possible wash sale.').parentElement).toHaveTextContent(`To avoid it, buy VOO from ${until}.`);
 
     // The answer is kept with the plan.
@@ -120,10 +120,10 @@ describe('wash sales', () => {
 
   it('keeps the money as cash when the only stock a category wants was just sold', async () => {
     const data = withHistory(order('VOO', daysAgo(1), 'sale'));
-    data.categories = [{ ...data.categories[0], targets: [{ ticker: 'VOO', percent: 100 }] }];
+    data.categories = [{ ...data.categories[0], targets: [{ ticker: 'VOO', percent: 100 }], contribution: { kind: 'remainder' } }];
     await invest(data);
     expect(ordered('VOO')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Buy VOO anyway' }).closest('tr')).toHaveTextContent('its money stays as cash.');
+    expect(screen.getByRole('button', { name: 'Buy anyway: VOO' }).closest('tr')).toHaveTextContent(/Left out: sold on/);
     expect(screen.getByRole('button', { name: 'Keep the money as cash for next time' })).toBeInTheDocument();
   });
 });

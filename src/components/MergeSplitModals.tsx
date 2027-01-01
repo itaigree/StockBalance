@@ -4,7 +4,6 @@ import { mergeCategories, splitCategory } from '../engine';
 import { useApp } from '../state/AppState';
 import { CATEGORY_COLORS, newId } from '../lib/ids';
 import { fmtIls, fmtShares } from '../lib/format';
-import { clearDraft } from '../lib/investDraft';
 import { Modal } from './Modal';
 import { NumberField } from './NumberField';
 
@@ -15,7 +14,16 @@ const holdingsText = (h: Record<string, number>) =>
     .join(', ') || 'no shares';
 
 /** Merge another category into this one (or this one into another). */
-export function MergeModal({ category, onClose, onDone }: { category: Category; onClose: () => void; onDone: (msg: string) => void }) {
+export function MergeModal({
+  category,
+  onClose,
+  onDone,
+}: {
+  category: Category;
+  onClose: () => void;
+  /** Called with the id of the category that was kept. */
+  onDone: (keptId: string) => void;
+}) {
   const { data, actions } = useApp();
   const others = data.categories.filter((c) => c.id !== category.id);
   const [otherId, setOtherId] = useState(others[0]?.id ?? '');
@@ -55,9 +63,8 @@ export function MergeModal({ category, onClose, onDone }: { category: Category; 
             onClick={() => {
               const absorbId = keep!.id === category.id ? other!.id : category.id;
               const r = mergeCategories(data.categories, data.transactions, { keepId: keep!.id, absorbId, name });
-              actions.replaceData({ ...data, categories: r.categories, transactions: r.transactions });
-              clearDraft(); // a saved Invest plan may refer to the removed category
-              onDone(`${category.name} and ${other!.name} were merged into ${name.trim()}.`);
+              actions.change(`${category.name} and ${other!.name} were merged into ${name.trim()}.`, { type: 'setBooks', books: r });
+              onDone(keep!.id);
             }}
           >
             Merge
@@ -127,15 +134,7 @@ export function MergeModal({ category, onClose, onDone }: { category: Category; 
 }
 
 /** Move part of a category's shares and cash into a new category. */
-export function SplitModal({
-  category: opened,
-  onClose,
-  onDone,
-}: {
-  category: Category;
-  onClose: () => void;
-  onDone: (msg: string) => void;
-}) {
+export function SplitModal({ category: opened, onClose }: { category: Category; onClose: () => void }) {
   const { data, actions } = useApp();
   // What the category has now (a purchase may be recorded in another window while this is open).
   const now = data.categories.find((c) => c.id === opened.id);
@@ -221,9 +220,8 @@ export function SplitModal({
                   moveShares: Object.fromEntries(held.map(([t]) => [t, move[t] ?? 0])),
                   moveCashIls: cash ?? 0,
                 });
-                actions.replaceData({ ...data, categories });
-                clearDraft();
-                onDone(`${trimmed} was split off from ${category.name}.`);
+                actions.change(`${trimmed} was split off from ${category.name}.`, { type: 'setBooks', books: { categories } });
+                onClose();
               } catch (e) {
                 setSplitError(e instanceof Error ? e.message : String(e));
               }
@@ -270,7 +268,7 @@ export function SplitModal({
                 <thead>
                   <tr>
                     <th>Stock</th>
-                    <th className="num">{category.name} has</th>
+                    <th className="num">Has</th>
                     <th className="num">Move</th>
                     <th className="num">Stays</th>
                   </tr>
@@ -318,8 +316,8 @@ export function SplitModal({
           Start with the same target percentages as {category.name}
         </label>
         <p className="muted small-text">
-          Past purchases stay in {category.name}'s history. The new category gets no money by default; set its rule on this
-          page afterwards.
+          Past purchases stay in {category.name}'s history. The new category gets no money by default; press Edit
+          category on it afterwards to change that.
         </p>
       </div>
     </Modal>

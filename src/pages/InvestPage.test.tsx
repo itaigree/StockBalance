@@ -7,8 +7,7 @@ import { renderApp, sample, saveFromOtherCopy, savedData } from '../test-utils';
 const orderRows = () =>
   within(screen.getByRole('region', { name: 'Orders to place' }))
     .getAllByRole('row')
-    .slice(1, -1)
-    .filter((r) => !r.classList.contains('excluded-row') && !r.classList.contains('skip-confirm'))
+    .filter((r) => r.classList.contains('order-row'))
     .map((r) => {
       const cells = within(r).getAllByRole('cell');
       return `${cells[1].querySelector('.order-ticker')?.textContent} ${cells[2].textContent}`;
@@ -39,7 +38,9 @@ describe('InvestPage', () => {
     });
     expect(expected.orders.length).toBeGreaterThan(0);
     const orders = screen.getByRole('region', { name: 'Orders to place' });
-    const rows = within(orders).getAllByRole('row').slice(1, -1);
+    const rows = within(orders)
+      .getAllByRole('row')
+      .filter((r) => r.classList.contains('order-row'));
     expect(rows.map((r) => within(r).getAllByRole('cell')[1].querySelector('.order-ticker')?.textContent)).toEqual(
       expected.orders.map((o) => o.ticker),
     );
@@ -53,15 +54,15 @@ describe('InvestPage', () => {
     const kids = screen.getByLabelText('New money for Kids');
     await user.clear(kids);
     await user.type(kids, '2000');
-    expect(screen.getByText('edited')).toBeInTheDocument();
+    expect(screen.getByText(/^changed from ₪1,000/)).toBeInTheDocument();
     // The other categories share what is left by their rules: 70% of ₪8,000, and whatever is left.
     expect(screen.getByLabelText('New money for Pension')).toHaveValue('5,600');
     expect(screen.getByLabelText('New money for Investments')).toHaveValue('2,400');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Orders to place' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Reset to rules' }));
+    await user.click(screen.getByRole('button', { name: 'Undo my changes' }));
     expect(screen.getByLabelText('New money for Kids')).toHaveValue('1,000');
-    expect(screen.queryByText('edited')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^changed from/)).not.toBeInTheDocument();
   });
 
   it('plans nothing while the categories add up to more than the amount, and can make the amount match', async () => {
@@ -70,11 +71,12 @@ describe('InvestPage', () => {
     const kids = screen.getByLabelText('New money for Kids');
     await user.clear(kids);
     await user.type(kids, '12000');
+    expect(screen.queryByRole('button', { name: /^Take .* off Pension/ })).not.toBeInTheDocument(); // it has nothing to give
     // Kids alone is ₪12,000 of the ₪10,000: no orders for money that wasn't entered.
     expect(screen.getByRole('alert')).toHaveTextContent('more than the ₪10,000.00 you entered');
     expect(screen.queryByRole('region', { name: 'Orders to place' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'I made a purchase' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Change the amount to ₪12,000.00' }));
+    await user.click(screen.getByRole('button', { name: 'Or change the amount to invest to ₪12,000.00' }));
     // Every category keeps its amount; only the total changes.
     expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('12,000');
     expect(screen.getByLabelText('New money for Pension')).toHaveValue('0');
@@ -110,7 +112,7 @@ describe('InvestPage', () => {
     saveFromOtherCopy(changed);
     expect(orderRows()).toEqual(before);
     expect(screen.getByText(/Prices changed after these orders were worked out/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
+    await user.click(screen.getByRole('button', { name: 'Use the newer prices' }));
     expect(screen.queryByText(/Prices changed after these orders/)).not.toBeInTheDocument();
     expect(orderRows()).not.toEqual(before);
   });
@@ -131,7 +133,7 @@ describe('InvestPage', () => {
 
     // The phone closed the app, or another page was opened, while the orders were being placed.
     const { user } = renderApp('invest', savedData());
-    expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
+    expect(screen.getByText(/These orders are from/)).toBeInTheDocument();
     expect(orderRows()).toEqual(before);
     for (const t of tickers) expect(screen.getByRole('button', { name: `Placed ${t}` })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
@@ -148,7 +150,7 @@ describe('InvestPage', () => {
       Object.entries(changed.prices).map(([t, p]) => [t, { ...p, priceUsd: Math.round(p.priceUsd * 80) / 100 }]),
     );
     saveFromOtherCopy(changed);
-    await first.user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
+    await first.user.click(screen.getByRole('button', { name: 'Use the newer prices' }));
     const recalculated = orderRows();
     first.unmount();
     renderApp('invest', savedData());
@@ -166,7 +168,8 @@ describe('InvestPage', () => {
     await user.clear(price);
     // The button says why it can't be pressed.
     expect(within(dialog).getByRole('button', { name: 'Record purchase' })).toBeDisabled();
-    expect(within(dialog).getByText('Enter the price you paid for each stock.')).toBeInTheDocument();
+    expect(within(dialog).getByText(`Enter the price you paid for ${ticker}.`)).toBeInTheDocument();
+    expect(price).toHaveAttribute('aria-invalid', 'true');
     await user.type(price, '50.25');
     await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
     await waitFor(() => expect(savedData().transactions).toHaveLength(1));
@@ -179,6 +182,7 @@ describe('InvestPage', () => {
     await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
     const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
     await user.click(within(dialog).getByLabelText('I bought something different'));
+    await user.type(within(dialog).getByLabelText('Note (optional)'), 'x');
     await user.click(document.querySelector('.modal-backdrop')!);
     expect(screen.getByRole('dialog', { name: 'Record the purchase' })).toBeInTheDocument();
     // Tab from the last control goes round to the first, never to the page behind.
@@ -196,11 +200,11 @@ describe('InvestPage', () => {
     await user.click(screen.getByRole('button', { name: `Placed ${second}` }));
     await user.click(screen.getByRole('button', { name: `Skip ${first}…` }));
     // The question says the placed order changes, and the button says so too.
-    expect(screen.getByText(/Already placed:/)).toHaveTextContent(new RegExp(`${second} \\(placed\\)`));
+    expect(screen.getByText(/This changes orders you already placed:/)).toHaveTextContent(new RegExp(`${second} \\d`));
     await user.click(screen.getByRole('button', { name: `Skip ${first} anyway` }));
     expect(screen.getByText(new RegExp(`^Skipped ${first}`))).toBeInTheDocument();
     // Focus goes to the way back.
-    expect(screen.getByRole('button', { name: `Buy ${first} again` })).toHaveFocus();
+    expect(screen.getByRole('button', { name: `Buy again: ${first}` })).toHaveFocus();
   });
 
   it('starts the record dialog from the ticks: an unticked order at 0 shares', async () => {
@@ -276,7 +280,7 @@ describe('InvestPage', () => {
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
     await user.click(screen.getByRole('button', { name: 'Placed VOO' }));
     await user.click(screen.getByRole('button', { name: 'Skip VOO…' }));
-    await user.click(screen.getByRole('button', { name: 'Skip VOO' }));
+    await user.click(screen.getByRole('button', { name: 'Skip VOO anyway' }));
     await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
     const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
     expect(within(dialog).getByText(/You ticked 2 VOO as placed, but it isn't in the plan any more/)).toBeInTheDocument();
@@ -331,7 +335,7 @@ describe('InvestPage', () => {
     await user.click(screen.getByRole('button', { name: 'Skip VOO' }));
     await user.clear(amount);
     await user.type(amount, '2000');
-    await user.click(screen.getByRole('button', { name: 'Buy VOO again' }));
+    await user.click(screen.getByRole('button', { name: 'Buy again: VOO' }));
     expect(orderRows().some((r) => r.startsWith('VOO'))).toBe(false);
     const note = screen.getByText(/VOO isn't skipped any more, but none of it is bought with these amounts/);
     expect(note).toHaveFocus();
@@ -344,8 +348,7 @@ describe('InvestPage', () => {
     await first.user.click(screen.getByRole('button', { name: 'Skip BND' }));
     first.unmount();
     const { user } = renderApp('invest', savedData());
-    expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Buy BND again' }));
+    await user.click(screen.getByRole('button', { name: 'Buy again: BND' }));
     expect(screen.getByRole('button', { name: 'Skip BND…' })).toHaveFocus();
   });
 
@@ -389,10 +392,12 @@ describe('InvestPage', () => {
     expect(kids.cashIls).toBeCloseTo(250 + 1000 - kidsCash.spentIls, 4);
     expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('');
 
-    // A mistake can be undone right away.
+    // A mistake can be undone right away, and its plan is there again to record what really happened.
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await user.click(screen.getByRole('button', { name: 'Undo purchase' }));
     expect(screen.queryByText(/Purchase recorded/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('10,000');
+    expect(orderRows()).toEqual(tx.orders.map((o) => `${o.ticker} ${o.shares}`));
+    expect(screen.getByText(/The purchase was undone/)).toBeInTheDocument();
     await waitFor(() => expect(savedData().transactions).toHaveLength(0));
     expect(savedData().categories.find((c) => c.id === 'sample-kids')!.cashIls).toBeCloseTo(250, 6);
   });
@@ -440,7 +445,8 @@ describe('InvestPage', () => {
     await user.click(screen.getByText('Options'));
     await user.type(screen.getByLabelText(/Max different stocks/), '1');
     const orders = screen.getByRole('region', { name: 'Orders to place' });
-    expect(within(orders).getAllByRole('row')).toHaveLength(3); // header, one order, total
+    expect(orders).toBeInTheDocument();
+    expect(orderRows()).toHaveLength(1);
   });
 
   it('keeps the money as cash when nothing can be bought', async () => {
@@ -449,7 +455,7 @@ describe('InvestPage', () => {
     const { user } = renderApp('invest', data);
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '1000'); // $270 < one VOO share
     await user.click(screen.getByRole('button', { name: 'Keep the money as cash for next time' }));
-    expect(screen.getByText(/added to each category's cash/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'The money was kept as cash' })).toBeInTheDocument();
     await waitFor(() => expect(savedData().categories[0].cashIls).toBe(1000));
     expect(savedData().transactions[0]).toMatchObject({ orders: [], allocations: [] });
     // Next time the cash is part of the budget.
@@ -469,7 +475,7 @@ describe('InvestPage', () => {
     later.prices.VOO = { ...later.prices.VOO, priceUsd: 600 };
     later.prices.BND = { ...later.prices.BND, priceUsd: 70 };
     const { user } = renderApp('invest', later);
-    expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
+    expect(screen.getByText(/These orders are from/)).toBeInTheDocument();
     expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('5,500');
     expect(orderRows()).toEqual(planned);
 
@@ -478,8 +484,8 @@ describe('InvestPage', () => {
     for (const row of planned) expect(within(dialog).getByText(row.split(' ')[0])).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
-    expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use the newer prices' }));
+    expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
   });
 
   it('does not bring back a saved plan once the categories changed', async () => {
@@ -491,7 +497,7 @@ describe('InvestPage', () => {
     const edited = sample();
     edited.categories[1] = { ...edited.categories[1], contribution: { kind: 'fixed', amountIls: 3000 } };
     const second = renderApp('invest', edited);
-    expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('10,000');
     expect(screen.getByLabelText('New money for Kids')).toHaveValue('3,000');
     await second.user.click(screen.getByRole('button', { name: 'I made a purchase' }));
@@ -507,30 +513,32 @@ describe('InvestPage', () => {
     const withoutKids = sample();
     withoutKids.categories = withoutKids.categories.filter((c) => c.id !== 'sample-kids');
     renderApp('invest', withoutKids);
-    expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
     expect(screen.queryByText('(deleted category)')).not.toBeInTheDocument();
   });
 
-  it('saves the plan again when it is recalculated with a new exchange rate', async () => {
-    // One category, so a small rate change leaves every share (and how it is split) the same.
-    const data = sample();
-    data.categories = [{ ...data.categories[1], contribution: { kind: 'remainder' } }];
-    const first = renderApp('invest', data);
+  /** Types the rate for this purchase, in the bar under the orders. */
+  const typeRate = async (user: ReturnType<typeof renderApp>['user'], rate: string) => {
+    await user.click(within(screen.getByRole('region', { name: 'Market data' })).getByRole('button', { name: 'Change' }));
+    const field = screen.getByLabelText('USD/ILS rate');
+    await user.clear(field);
+    await user.type(field, rate);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+  };
+
+  it('follows a rate typed for this purchase at once, and keeps it with the plan', async () => {
+    const first = renderApp('invest', sample());
     await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
-    await first.user.click(screen.getByRole('button', { name: 'edit' }));
-    const rate = screen.getByLabelText('USD/ILS rate');
-    await first.user.clear(rate);
-    // A small change that buys the same whole shares, only at a different cost in shekels.
-    const orders = orderRows();
-    await first.user.type(rate, '3.69');
-    await first.user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(orderRows()).toEqual(orders);
-    // The orders on screen keep the rate they were worked out with, and so does the saved plan.
-    const savedRate = () => JSON.parse(window.localStorage.getItem('stockbalance:invest-draft')!).saved.usdIls;
-    expect(savedRate()).toBe(3.7);
-    await first.user.click(screen.getByRole('button', { name: "Recalculate with today's prices" }));
-    expect(orderRows()).toEqual(orders);
-    await waitFor(() => expect(savedRate()).toBe(3.69));
+    await typeRate(first.user, '3.4');
+    expect(screen.getByText(/\(rate 3\.4000\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/Prices changed/)).not.toBeInTheDocument();
+    // Only for this purchase: the app's own rate stays.
+    expect(savedData()?.fx?.usdIls ?? 3.7).toBe(3.7);
+    first.unmount();
+    const { user } = renderApp('invest', sample());
+    expect(screen.getByText(/\(rate 3\.4000\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use the latest rate' }));
+    expect(screen.getByText(/\(rate 3\.7000\)/)).toBeInTheDocument();
   });
 
   it('follows Settings for the options not changed for this round, also with a plan saved', async () => {
@@ -550,8 +558,8 @@ describe('InvestPage', () => {
     expect(summary()).toBe('This round: at most 20 different stocks');
     // The plan that may be being placed stays as it was, until it is made again. It says whose options it has.
     expect(orderRows()).toEqual(planned);
-    expect(screen.getByText(/with the prices and options from then\. Your Settings changed since\./)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: "Recalculate with today's prices and options" }));
+    expect(screen.getByText(/with the options from then\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use the options in Settings' }));
     expect(orderRows()).not.toEqual(planned);
     const saved = () => JSON.parse(window.localStorage.getItem('stockbalance:invest-draft')!);
     await waitFor(() => expect(saved().saved.fxFeePercent).toBe(0.5));
@@ -568,7 +576,7 @@ describe('InvestPage', () => {
     await user.clear(screen.getByLabelText(/^Minimum order/));
     await user.type(screen.getByLabelText(/^Minimum order/), '-5');
     expect(screen.queryByRole('region', { name: 'Orders to place' })).not.toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(/Check the Options/);
+    expect(screen.getByRole('alert')).toHaveTextContent('The minimum order must be 0 or more. Fix it in Options');
     expect(screen.getByText('0 or more (or empty).')).toBeInTheDocument();
     await user.clear(screen.getByLabelText(/^Minimum order/));
 
@@ -579,19 +587,6 @@ describe('InvestPage', () => {
     expect(screen.queryByRole('region', { name: 'Orders to place' })).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/below 0/);
     expect(screen.queryByRole('button', { name: 'I made a purchase' })).not.toBeInTheDocument();
-  });
-
-  it('keeps a typed rate as typed, even after emptying the field', async () => {
-    const { user } = renderApp('invest', sample());
-    await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
-    await user.click(screen.getByText('Options'));
-    const rate = screen.getByLabelText(/^USD\/ILS rate for this purchase/);
-    // Deleting one character at a time: 3.7 → 3. → 3 → empty (which means "the latest rate").
-    await user.type(rate, '{Backspace}{Backspace}{Backspace}');
-    expect(rate).toHaveValue('');
-    await user.type(rate, '3.65');
-    expect(rate).toHaveValue('3.65');
-    expect(screen.getByText('This round: rate 3.6500')).toBeInTheDocument();
   });
 
   it('shows fractional orders with every decimal that is recorded', async () => {
@@ -632,7 +627,7 @@ describe('InvestPage', () => {
     await first.user.clear(screen.getByLabelText('Amount to invest in ILS'));
     first.unmount();
     renderApp('invest', sample());
-    expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('');
   });
 
@@ -650,7 +645,7 @@ describe('InvestPage', () => {
     const later = sample();
     later.prices.VOO = { ...later.prices.VOO, priceUsd: 600 };
     renderApp('invest', later);
-    expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
+    expect(screen.getByText(/These orders are from/)).toBeInTheDocument();
     expect(orderRows()).toEqual(planned);
   });
 
@@ -670,14 +665,14 @@ describe('InvestPage', () => {
     const { user } = renderApp('invest', data);
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
     await user.type(screen.getByLabelText('New money for Pension'), '1000');
-    await user.click(screen.getByRole('button', { name: 'All the rest to Investments' }));
+    await user.click(screen.getByRole('button', { name: 'Give the rest to Investments' }));
     expect(screen.getByLabelText('New money for Investments')).toHaveTextContent(/^₪\s*9,000$/);
     // Changing another amount updates the rest.
     await user.type(screen.getByLabelText('New money for Kids'), '1000');
     expect(screen.getByLabelText('New money for Investments')).toHaveTextContent(/^₪\s*8,000$/);
     expect(screen.queryByText(/isn't assigned/)).not.toBeInTheDocument();
     // Turning it off keeps the amount as a typed one.
-    await user.click(screen.getByRole('button', { name: 'All the rest to Investments' }));
+    await user.click(screen.getByRole('button', { name: 'Investments gets the rest' }));
     expect(screen.getByLabelText('New money for Investments')).toHaveValue('8,000');
   });
 
@@ -688,12 +683,12 @@ describe('InvestPage', () => {
     const skip = before[0].split(' ')[0];
     // Skipping asks first, because the other orders change.
     await user.click(screen.getByRole('button', { name: `Skip ${skip}…` }));
-    expect(screen.getByText(/other orders will change/i)).toBeInTheDocument();
+    expect(screen.getByText(/The other orders change: \w+ \d/)).toBeInTheDocument();
     expect(orderRows()).toEqual(before);
     await user.click(screen.getByRole('button', { name: `Skip ${skip}` }));
     expect(orderRows().some((r) => r.startsWith(`${skip} `))).toBe(false);
     expect(screen.getByText(/Skipped this round/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: `Buy ${skip} again` }));
+    await user.click(screen.getByRole('button', { name: `Buy again: ${skip}` }));
     expect(orderRows()).toEqual(before);
   });
 
@@ -782,7 +777,7 @@ describe('InvestPage', () => {
     const fee = screen.getByLabelText(/^Currency conversion fee/);
     await user.clear(fee);
     await user.type(fee, '0,5');
-    expect(screen.getByRole('alert')).toHaveTextContent(/Some numbers can't be read/);
+    expect(screen.getByRole('alert')).toHaveTextContent("The conversion fee can't be read.");
     expect(screen.queryByRole('button', { name: 'I made a purchase' })).not.toBeInTheDocument();
     await user.clear(fee);
     await user.type(fee, '0.5');
@@ -793,15 +788,8 @@ describe('InvestPage', () => {
     await user.type(kids, '1000..');
     expect(screen.queryByRole('button', { name: 'I made a purchase' })).not.toBeInTheDocument();
     // Giving Kids "the rest" hides its field, so its text no longer counts.
-    await user.click(screen.getByRole('button', { name: 'All the rest to Kids' }));
+    await user.click(screen.getByRole('button', { name: 'Give the rest to Kids' }));
     expect(screen.getByRole('button', { name: 'I made a purchase' })).toBeInTheDocument();
-
-    const rate = screen.getByLabelText(/^USD\/ILS rate for this purchase/);
-    await user.clear(rate);
-    await user.type(rate, '3,65');
-    await user.tab();
-    expect(rate).toHaveValue('3,65');
-    expect(screen.queryByRole('button', { name: 'I made a purchase' })).not.toBeInTheDocument();
   });
 
   it('invests the cash left from earlier purchases when 0 new money is entered', async () => {
@@ -884,7 +872,7 @@ describe('InvestPage', () => {
       await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
       first.unmount();
       const { user } = renderApp('invest', sample());
-      expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'I made a purchase' })).toBeInTheDocument();
       await user.type(screen.getByLabelText(/Max different stocks/), 'two');
       expect(screen.queryByRole('button', { name: 'I made a purchase' })).not.toBeInTheDocument();
     });
@@ -906,14 +894,14 @@ describe('InvestPage', () => {
   });
 
   describe('after the second review of the fixes', () => {
-    it('"Reset to rules" also clears an amount that could not be read', async () => {
+    it('"Undo my changes" also clears an amount that could not be read', async () => {
       const { user } = renderApp('invest', sample());
       await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
       const kids = screen.getByLabelText('New money for Kids');
       await user.clear(kids);
       await user.type(kids, '1000..');
       expect(screen.queryByRole('button', { name: 'I made a purchase' })).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Reset to rules' }));
+      await user.click(screen.getByRole('button', { name: 'Undo my changes' }));
       expect(screen.getByLabelText('New money for Kids')).toHaveValue('1,000');
       expect(screen.getByRole('button', { name: 'I made a purchase' })).toBeInTheDocument();
     });
@@ -937,10 +925,12 @@ describe('InvestPage', () => {
       const first = renderApp('invest', sample());
       await first.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
       first.unmount();
-      const { user } = renderApp('invest', sample());
-      expect(screen.getByText(/This is the plan you made/)).toBeInTheDocument();
+      const later = sample();
+      later.prices.VOO = { ...later.prices.VOO, priceUsd: 600 };
+      const { user } = renderApp('invest', later);
+      expect(screen.getByText(/These orders are from/)).toBeInTheDocument();
       await user.type(screen.getByLabelText(/Max different stocks/), 'two');
-      expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
     });
 
     it('restores nothing after an older purchase was undone while the page was closed', async () => {
@@ -961,7 +951,7 @@ describe('InvestPage', () => {
       const undone = sample();
       undone.transactions = [tx('p2')];
       renderApp('invest', undone);
-      expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
       expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('');
     });
 
@@ -977,7 +967,7 @@ describe('InvestPage', () => {
       );
       renderApp('invest', { ...data, categories: applyTransaction(data.categories, sale), transactions: [sale] });
       expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('10,000');
-      expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
       expect(screen.getByText(/₪4,255\.00/)).toBeInTheDocument();
     });
   });
@@ -992,7 +982,7 @@ describe('InvestPage', () => {
     expect(window.localStorage.getItem('stockbalance:invest-draft')).toBeNull();
     first.unmount();
     renderApp('invest', sample());
-    expect(screen.queryByText(/This is the plan you made/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Amount to invest in ILS')).toHaveValue('');
   });
 
@@ -1067,8 +1057,8 @@ describe('InvestPage', () => {
         await user.click(screen.getByRole('button', { name: /^Skip [^…]*$/ }));
       }
       expect(orderRows()).toEqual([]);
-      expect(screen.getAllByText(/its money stays as cash/).length).toBeGreaterThan(0);
-      expect(screen.getAllByRole('button', { name: /^Buy .* again$/ }).length).toBeGreaterThan(0);
+      expect(screen.getByText(/Nothing is bought with these stocks skipped/)).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Buy again: / }).length).toBeGreaterThan(0);
       await user.click(screen.getByRole('button', { name: 'Keep the money as cash for next time' }));
       await waitFor(() => expect(savedData().categories[0].cashIls).toBe(data.categories[0].cashIls + 10000));
       expect(savedData().transactions[0]).toMatchObject({ orders: [] });
@@ -1077,17 +1067,15 @@ describe('InvestPage', () => {
     it('uses the options and the rate typed for one purchase only for that one', async () => {
       const { user } = renderApp('invest', sample());
       await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
-      const rate = screen.getByLabelText(/USD\/ILS rate for this purchase/);
-      await user.clear(rate);
-      await user.type(rate, '3.4');
+      await typeRate(user, '3.4');
       await user.type(screen.getByLabelText(/Max different stocks/), '2');
-      expect(screen.getByText(/This round:.*rate 3\.4000/)).toBeInTheDocument();
+      expect(screen.getByText('This round: at most 2 different stocks')).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
       await user.click(screen.getByRole('button', { name: 'Record purchase' }));
       await waitFor(() => expect(savedData().transactions).toHaveLength(1));
       expect(savedData().transactions[0].usdIls).toBe(3.4);
 
-      expect(screen.getByLabelText(/USD\/ILS rate for this purchase/)).toHaveValue('3.7');
+      expect(screen.queryByText(/typed for this purchase/)).not.toBeInTheDocument();
       expect(screen.getByLabelText(/Max different stocks/)).toHaveValue('');
       expect(screen.getByText('As in Settings')).toBeInTheDocument();
       await user.type(screen.getByLabelText('Amount to invest in ILS'), '5000');

@@ -136,13 +136,16 @@ async function expectPortfolioMatches(page: Page, data: Saved) {
   for (const c of data.categories) {
     const totals = page.getByRole('region', { name: c.name }).locator('.category-totals');
     await expect(totals).toContainText(`Stocks ${usd(stockValue(data, c.id))}`);
-    if (Math.abs(c.cashIls) >= 0.005) await expect(totals).toContainText(`Cash ${ils(c.cashIls)}`);
-    else await expect(totals).not.toContainText('Cash');
+    await expect(totals).toContainText(`Cash ${ils(c.cashIls)}`);
   }
-  const purchases = page.locator('.all-purchases > summary');
-  await expect(purchases).toContainText(
-    data.transactions.length === 0 ? 'None recorded yet' : `${data.transactions.length} recorded`,
-  );
+  await expectRecorded(page, data.transactions.length);
+}
+
+/** The history, opened from the Portfolio page, lists this many purchases and sales. */
+async function expectRecorded(page: Page, count: number) {
+  await page.getByRole('button', { name: 'History and undo' }).click();
+  await expect(page.getByText(count === 0 ? /^Nothing is recorded yet/ : new RegExp(`^${count} recorded`))).toBeVisible();
+  await goTo(page, 'Portfolio');
 }
 
 let errors: string[];
@@ -251,10 +254,11 @@ test('backup reminder: shown with no backup, gone after one, back after a purcha
 
   // Undoing the purchase changes the purchases again: the reminder is back, and "Later" hides it,
   // also after a reload.
-  await page.getByText('All purchases').click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.getByRole('button', { name: 'Undo purchase' }).click();
-  await expect(page.getByText('None recorded yet')).toBeVisible();
+  await expect(page.getByText(/^Nothing is recorded yet/)).toBeVisible();
+  await goTo(page, 'Portfolio');
   await expect(reminder).toContainText(PURCHASES_TEXT);
   await reminder.getByRole('button', { name: 'Later' }).click();
   await expect(reminder).toHaveCount(0);
@@ -278,7 +282,7 @@ test('two tabs: a purchase recorded in one tab is kept when the other tab then c
   expect(afterPurchase.transactions).toHaveLength(1);
 
   // The other tab follows without a reload…
-  await expect(page2.locator('.all-purchases > summary')).toContainText('1 recorded');
+  await expectRecorded(page2, 1);
   await expect(page2.getByRole('region', { name: 'Pension' }).locator('.category-totals')).toContainText(
     `Stocks ${usd(stockValue(afterPurchase, 'sample-pension'))}`,
   );
@@ -287,10 +291,8 @@ test('two tabs: a purchase recorded in one tab is kept when the other tab then c
   await page2.getByLabel('Currency conversion fee').fill('0.25');
   await page2.getByRole('checkbox', { name: 'My broker only sells whole shares' }).uncheck();
   await goTo(page2, 'Portfolio');
-  await page2
-    .getByRole('region', { name: 'Pension' })
-    .getByRole('button', { name: /\$575\.30/ })
-    .click();
+  await page2.getByRole('button', { name: 'VOO in Pension' }).click();
+  await page2.getByRole('button', { name: 'Change the price' }).click();
   const priceDialog = page2.getByRole('dialog', { name: 'Price of VOO' });
   await priceDialog.getByLabel('Price of VOO in USD').fill('590');
   await priceDialog.getByRole('button', { name: 'Save price' }).click();
@@ -306,7 +308,7 @@ test('two tabs: a purchase recorded in one tab is kept when the other tab then c
   // The first tab shows the other tab's changes, without a reload.
   await goTo(page, 'Portfolio');
   await expectPortfolioMatches(page, final);
-  await expect(page.getByRole('region', { name: 'Pension' }).getByRole('button', { name: /\$590\.00/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pension' }).getByRole('cell', { name: '$590.00' })).toBeVisible();
   await goTo(page, 'Settings');
   await expect(page.getByLabel('Currency conversion fee')).toHaveValue('0.25');
   await expect(page.getByRole('checkbox', { name: 'My broker only sells whole shares' })).not.toBeChecked();
@@ -316,7 +318,7 @@ test('two tabs: a purchase recorded in one tab is kept when the other tab then c
   await page2.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   await goTo(page, 'Portfolio');
-  await expect(page.getByRole('region', { name: 'Pension' }).getByRole('button', { name: /\$575\.30/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pension' }).getByRole('cell', { name: '$575.30' })).toBeVisible();
   const reloaded = await saved(page);
   expect(reloaded.transactions).toEqual(afterPurchase.transactions);
   expect(reloaded.categories).toEqual(afterPurchase.categories);
@@ -401,10 +403,8 @@ test('manual prices: typed prices are kept after a reload and a rate refresh; a 
   await expect(page.getByRole('region', { name: 'Tech' }).locator('.category-totals')).toContainText('$1,051.25');
 
   // Change a live price by hand too.
-  await page
-    .getByRole('region', { name: 'Pension' })
-    .getByRole('button', { name: /\$575\.30/ })
-    .click();
+  await page.getByRole('button', { name: 'VOO in Pension' }).click();
+  await page.getByRole('button', { name: 'Change the price' }).click();
   const vooDialog = page.getByRole('dialog', { name: 'Price of VOO' });
   await vooDialog.getByLabel('Price of VOO in USD').fill('600');
   await vooDialog.getByRole('button', { name: 'Save price' }).click();
@@ -539,20 +539,14 @@ test('two tabs: Undo after recording on the Invest page never undoes the purchas
   const afterSecond = await saved(page2);
   expect(afterSecond.transactions).toHaveLength(2);
   const second = afterSecond.transactions[1];
-  // Tab 1 has taken the new data: with no amount typed, "To invest" is the categories' cash after both
-  // purchases.
+  // Tab 1 has taken the new data: what it offers to invest is the categories' cash after both purchases.
   const totalCash = afterSecond.categories.reduce((s, c) => s + Math.max(0, c.cashIls), 0);
-  await expect(page.getByRole('region', { name: 'Money in' }).locator('.receipt-subtotal')).toContainText(
-    ils(totalCash),
-  );
+  await expect(page.getByRole('button', { name: `Invest only the ${ils(totalCash)} from before` })).toBeVisible();
 
   // Tab 1 still says "Purchase recorded … Undo". If it offers Undo, it must undo tab 1's own purchase.
   const undo = page.getByRole('status').filter({ hasText: 'Purchase recorded' }).getByRole('button', { name: 'Undo' });
   if ((await undo.count()) > 0) {
     await undo.click();
-    const undoDialog = page.getByRole('dialog', { name: 'Undo this purchase?' });
-    await undoDialog.getByRole('button', { name: 'Undo purchase' }).click();
-    await expect(undoDialog).toBeHidden();
     const ids = (await saved(page)).transactions.map((t) => t.id);
     expect(ids, "the other tab's purchase is kept").toContain(second.id);
     expect(ids, "tab 1's own purchase is the one undone").toEqual([second.id]);
@@ -574,7 +568,7 @@ test('two tabs: restoring a backup (shared as .txt) in one tab replaces the data
 
   await recordPurchase(page, '10000');
   const page2 = await openSecondTab(page, errors);
-  await expect(page2.locator('.all-purchases > summary')).toContainText('1 recorded');
+  await expectRecorded(page2, 1);
 
   await restoreBackup(page, txtPath, /3 categories and 0 recorded purchases/);
   const restored = await saved(page);
@@ -582,7 +576,7 @@ test('two tabs: restoring a backup (shared as .txt) in one tab replaces the data
   expect(restored.transactions).toEqual([]);
 
   // The other tab shows the restored data without a reload…
-  await expect(page2.locator('.all-purchases > summary')).toContainText('None recorded yet');
+  await expectRecorded(page2, 0);
   await expectPortfolioMatches(page2, restored);
   // …and a change made there doesn't bring the purchase back.
   await goTo(page2, 'Settings');
@@ -605,7 +599,7 @@ test('two tabs: "Delete all data" in one tab empties the other, which stays empt
   await loadSample(page);
   await recordPurchase(page, '5000');
   const page2 = await openSecondTab(page, errors);
-  await expect(page2.locator('.all-purchases > summary')).toContainText('1 recorded');
+  await expectRecorded(page2, 1);
 
   await goTo(page, 'Settings');
   await page.getByRole('button', { name: 'Delete all data' }).click();

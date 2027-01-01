@@ -6,9 +6,8 @@ import { fmtIls, fmtPercent, fmtShares, isZeroMoney } from '../lib/format';
 import { categoryHref } from '../lib/router';
 import { describeRule } from '../lib/rules';
 import { targetItems, type TargetItem } from '../lib/targetGroups';
-import { CategoryEditor } from '../components/CategoryEditor';
-import { MergeModal, SplitModal } from '../components/MergeSplitModals';
-import { Modal } from '../components/Modal';
+import { CategoryMenu } from '../components/CategoryMenu';
+import { EditCategory } from '../components/EditCategory';
 import { NumberField } from '../components/NumberField';
 import { PriceSetup } from '../components/PriceSetup';
 import './CategoriesPage.css';
@@ -16,10 +15,9 @@ import './CategoriesPage.css';
 export function CategoriesPage() {
   const { data, actions } = useApp();
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
-  const [deleting, setDeleting] = useState<Category | null>(null);
-  const [merging, setMerging] = useState<Category | null>(null);
-  const [splitting, setSplitting] = useState<Category | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  /** The category whose other actions are open (it may go away in another window meanwhile). */
+  const [moreId, setMoreId] = useState<string | null>(null);
+  const more = data.categories.find((c) => c.id === moreId);
 
   return (
     <>
@@ -32,12 +30,6 @@ export function CategoriesPage() {
           Add category
         </button>
       </div>
-
-      {done && (
-        <div className="banner info" role="status">
-          {done}
-        </div>
-      )}
 
       <PriceSetup step when={missingPrices(data).length > 0} />
 
@@ -90,7 +82,7 @@ export function CategoriesPage() {
                     className="secondary small"
                     aria-label={`Move ${c.name} up`}
                     disabled={i === 0}
-                    onClick={() => actions.moveCategory(c.id, -1)}
+                    onClick={() => actions.change(`${c.name} was moved up.`, { type: 'moveCategory', id: c.id, delta: -1 })}
                   >
                     ↑
                   </button>
@@ -99,27 +91,15 @@ export function CategoriesPage() {
                     className="secondary small"
                     aria-label={`Move ${c.name} down`}
                     disabled={i === data.categories.length - 1}
-                    onClick={() => actions.moveCategory(c.id, 1)}
+                    onClick={() => actions.change(`${c.name} was moved down.`, { type: 'moveCategory', id: c.id, delta: 1 })}
                   >
                     ↓
                   </button>
                   <button type="button" className="secondary small" onClick={() => setEditing(c)}>
                     Edit
                   </button>
-                  <button
-                    type="button"
-                    className="secondary small"
-                    onClick={() => setMerging(c)}
-                    disabled={data.categories.length < 2}
-                    title="Combine with another category"
-                  >
-                    Merge
-                  </button>
-                  <button type="button" className="secondary small" onClick={() => setSplitting(c)} title="Move part of it into a new category">
-                    Split
-                  </button>
-                  <button type="button" className="secondary small" onClick={() => setDeleting(c)}>
-                    Delete
+                  <button type="button" className="secondary small" aria-haspopup="dialog" onClick={() => setMoreId(c.id)}>
+                    More…
                   </button>
                 </div>
               </div>
@@ -130,72 +110,8 @@ export function CategoriesPage() {
 
       {data.categories.length > 0 && <SplitPreview />}
 
-      {merging && (
-        <MergeModal
-          category={merging}
-          onClose={() => setMerging(null)}
-          onDone={(msg) => {
-            setMerging(null);
-            setDone(msg);
-          }}
-        />
-      )}
-
-      {splitting && (
-        <SplitModal
-          category={splitting}
-          onClose={() => setSplitting(null)}
-          onDone={(msg) => {
-            setSplitting(null);
-            setDone(msg);
-          }}
-        />
-      )}
-
-      {editing && (
-        <CategoryEditor
-          category={editing === 'new' ? null : editing}
-          existing={data.categories}
-          onClose={() => setEditing(null)}
-          onSave={(c) => {
-            actions.upsertCategory(c);
-            setEditing(null);
-          }}
-        />
-      )}
-
-      {deleting && (
-        <Modal
-          title={`Delete ${deleting.name}?`}
-          onClose={() => setDeleting(null)}
-          footer={
-            <>
-              <button type="button" className="secondary" onClick={() => setDeleting(null)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="danger"
-                onClick={() => {
-                  actions.deleteCategory(deleting.id);
-                  setDeleting(null);
-                }}
-              >
-                Delete category
-              </button>
-            </>
-          }
-        >
-          <p>
-            {Object.keys(deleting.holdings).length > 0
-              ? `Its holdings (${Object.keys(deleting.holdings).length} stock${Object.keys(deleting.holdings).length === 1 ? '' : 's'}) will no longer be tracked. `
-              : ''}
-            {!isZeroMoney(deleting.cashIls) ? `Its cash (${fmtIls(deleting.cashIls)}) will be forgotten too. ` : ''}
-            Past purchases and sales stay under All purchases and sales on the Portfolio page.
-          </p>
-          <p className="muted small-text">This can't be undone, except by restoring a backup.</p>
-        </Modal>
-      )}
+      {editing && <EditCategory category={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {more && <CategoryMenu key={more.id} category={more} onClose={() => setMoreId(null)} />}
     </>
   );
 }
@@ -262,7 +178,7 @@ function SplitPreview() {
             {split.unassignedIls > 0 && (
               <tr>
                 <td colSpan={2} className="warn-text">
-                  Not assigned to any category
+                  Not assigned: no category is set to get whatever is left
                 </td>
                 <td className="num warn-text">{fmtIls(split.unassignedIls)}</td>
               </tr>

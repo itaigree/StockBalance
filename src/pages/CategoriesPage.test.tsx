@@ -2,6 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, sample, saveFromOtherCopy, savedData } from '../test-utils';
 
+/** Presses an action of the category at this place in the list, from its "More…". */
+async function openMore(user: ReturnType<typeof renderApp>['user'], index: number, action: string) {
+  await user.click(screen.getAllByRole('button', { name: 'More…' })[index]);
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: action }));
+}
+
 describe('CategoriesPage', () => {
   it('creates a category with targets and holdings', async () => {
     const { user } = renderApp('categories');
@@ -40,17 +46,23 @@ describe('CategoriesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add category' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'House');
-    await user.keyboard('{Escape}');
     await user.click(dialog.parentElement!);
-    expect(within(screen.getByRole('dialog')).getByLabelText('Name')).toHaveValue('House');
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    // Escape, × and Back ask first; the focus goes back to the field when it is kept.
+    await user.click(within(dialog).getByLabelText('Name'));
+    await user.keyboard('{Escape}');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Close without saving what you typed?');
+    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    expect(within(dialog).getByLabelText('Name')).toHaveFocus();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('House');
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Discard' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('keeps the split dialog open on Escape once something was typed', async () => {
     const { user } = renderApp('categories', sample());
     const open = async () => {
-      await user.click(screen.getAllByRole('button', { name: /^Split/ })[0]);
+      await openMore(user, 0, 'Split into two categories');
       return screen.getByRole('dialog');
     };
     await open();
@@ -71,7 +83,7 @@ describe('CategoriesPage', () => {
     await user.type(first, '50');
     expect(within(dialog).getByText('Targets add up to 90%')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Save category' }));
-    expect(within(dialog).getByText('Please fix the highlighted fields.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Targets add up to 90.00%; they must add up to 100%.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Scale to 100%' }));
     expect(within(dialog).getByText('Targets add up to 100%')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Save category' }));
@@ -122,7 +134,7 @@ describe('CategoriesPage', () => {
 
   it('deletes a category after confirmation', async () => {
     const { user } = renderApp('categories', sample());
-    await user.click(screen.getAllByRole('button', { name: 'Delete' })[1]);
+    await openMore(user, 1, 'Delete category');
     expect(screen.getByRole('dialog', { name: 'Delete Kids?' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Delete category' }));
     expect(screen.queryByRole('heading', { name: 'Kids' })).not.toBeInTheDocument();
@@ -140,7 +152,7 @@ describe('CategoriesPage', () => {
 
   it('merges two categories', async () => {
     const { user } = renderApp('categories', sample());
-    await user.click(screen.getAllByRole('button', { name: 'Merge' })[1]); // Kids
+    await openMore(user, 1, 'Merge with another category'); // Kids
     const dialog = screen.getByRole('dialog', { name: 'Merge Kids' });
     await user.selectOptions(within(dialog).getByLabelText('Merge with'), 'sample-pension');
     await user.click(within(dialog).getByLabelText('Pension'));
@@ -159,7 +171,7 @@ describe('CategoriesPage', () => {
 
   it('keeps the clicked category when "Merge with" changes after choosing to keep the other', async () => {
     const { user } = renderApp('categories', sample());
-    await user.click(screen.getAllByRole('button', { name: 'Merge' })[1]); // Kids
+    await openMore(user, 1, 'Merge with another category'); // Kids
     const dialog = screen.getByRole('dialog', { name: 'Merge Kids' });
     await user.selectOptions(within(dialog).getByLabelText('Merge with'), 'sample-pension');
     await user.click(within(dialog).getByRole('radio', { name: /Pension/ }));
@@ -175,7 +187,7 @@ describe('CategoriesPage', () => {
     const data = sample();
     data.categories[0] = { ...data.categories[0], holdings: { VOO: 1.2345678, VXUS: 10 } };
     const { user } = renderApp('categories', data);
-    await user.click(screen.getAllByRole('button', { name: 'Split' })[0]);
+    await openMore(user, 0, 'Split into two categories');
     const dialog = screen.getByRole('dialog', { name: 'Split Pension' });
     await user.type(within(dialog).getByLabelText('Name of the new category'), 'P2');
     const percent = within(dialog).getByRole('textbox', { name: /percent/i });
@@ -206,7 +218,7 @@ describe('CategoriesPage', () => {
 
   it('splits part of a category into a new one', async () => {
     const { user } = renderApp('categories', sample());
-    await user.click(screen.getAllByRole('button', { name: 'Split' })[0]); // Pension
+    await openMore(user, 0, 'Split into two categories'); // Pension
     const dialog = screen.getByRole('dialog', { name: 'Split Pension' });
     const split = within(dialog).getByRole('button', { name: 'Split' });
     expect(split).toBeDisabled();
@@ -1231,7 +1243,7 @@ describe('category editor and split: data changed in another copy', () => {
 
   it('splits without a stock that went away meanwhile, instead of doing nothing', async () => {
     const { user } = renderApp('categories', sample());
-    await user.click(screen.getAllByRole('button', { name: 'Split' })[1]);
+    await openMore(user, 1, 'Split into two categories');
     const dialog = screen.getByRole('dialog', { name: 'Split Kids' });
     await user.type(within(dialog).getByLabelText('Name of the new category'), 'Noa');
     await user.type(within(dialog).getByLabelText('Shares of BND to move'), '2');
@@ -1247,7 +1259,7 @@ describe('category editor and split: data changed in another copy', () => {
 
   it('splits what the category has now', async () => {
     const { user } = renderApp('categories', sample());
-    await user.click(screen.getAllByRole('button', { name: 'Split' })[1]);
+    await openMore(user, 1, 'Split into two categories');
     const dialog = screen.getByRole('dialog', { name: 'Split Kids' });
     saveFromOtherCopy(recordedElsewhere());
     expect(within(dialog).getByText('Kids has ₪106.00 cash.')).toBeInTheDocument();
@@ -1448,12 +1460,16 @@ describe('category editor: checking a stock that is added', () => {
       await user.type(ticker, 'SCHD');
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
 
-      // A ticker with neither a target nor shares isn't kept, so it isn't asked about either.
+      // A ticker with neither a target nor shares can't be saved: its line says so, and nothing asks about its price.
       await user.click(within(dialog).getByRole('button', { name: '+ Add stock' }));
       await user.type(within(dialog).getByLabelText('Ticker, row 2'), 'ZZZZ');
       await user.tab();
       await within(dialog).findByText(/No price found for ZZZZ/);
       vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2000);
+      await user.click(within(dialog).getByRole('button', { name: 'Save category' }));
+      expect(within(dialog).getByText('Set a target or the shares owned, or remove it (×).')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Remove row 2' }));
       await user.click(within(dialog).getByRole('button', { name: 'Save category' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(savedData().categories.at(-1)!.targets).toEqual([{ ticker: 'SCHD', percent: 100 }]);

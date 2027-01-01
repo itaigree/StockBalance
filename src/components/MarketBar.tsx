@@ -34,11 +34,22 @@ function usePrices() {
   };
 }
 
-/** The USD/ILS rate and price freshness, with a refresh button and a way to type the rate by hand (Invest page). */
-export function MarketBar() {
+interface RoundRate {
+  /** The rate typed for this purchase (null: the latest known one). */
+  rate: number | null;
+  onRate: (rate: number | null) => void;
+  /** Opens the prices of this round's stocks, to type them (missing when there is nothing to price). */
+  onUpdatePrices?: () => void;
+}
+
+/**
+ * The USD/ILS rate and price freshness on the Invest page, with a refresh button and a way to type them. A
+ * rate typed here is for this purchase: the orders follow it at once, and a later refresh doesn't replace it.
+ */
+export function MarketBar(round: RoundRate) {
   return (
     <section className="market-bar" aria-label="Market data">
-      <MarketControls />
+      <MarketControls round={round} />
     </section>
   );
 }
@@ -78,12 +89,16 @@ export function MarketFold({ ref }: { ref?: Ref<HTMLDetailsElement> }) {
   );
 }
 
-/** `folded`: under a line that already gives the rate and the age of the prices, on a page that asks for missing ones itself. */
-function MarketControls({ folded = false }: { folded?: boolean }) {
+/**
+ * `folded`: under a line that already gives the rate and the age of the prices, on a page that asks for
+ * missing ones itself. `round`: on the Invest page, where a typed rate is for one purchase.
+ */
+function MarketControls({ folded = false, round }: { folded?: boolean; round?: RoundRate }) {
   const { data, actions, market } = useApp();
   const { tickers, missing, failures, updated } = usePrices();
   const [editingFx, setEditingFx] = useState(false);
-  const [fxDraft, setFxDraft] = useState<number | null>(data.fx?.usdIls ?? null);
+  const shownRate = round?.rate ?? data.fx?.usdIls ?? null;
+  const [fxDraft, setFxDraft] = useState<number | null>(shownRate);
 
   return (
     <>
@@ -94,13 +109,26 @@ function MarketControls({ folded = false }: { folded?: boolean }) {
             className="inline-form"
             onSubmit={(e) => {
               e.preventDefault();
-              if (fxDraft !== null && fxDraft > 0) {
-                actions.setManualFx(fxDraft);
+              if (fxDraft !== null && fxDraft > 0 && round) {
+                round.onRate(fxDraft === data.fx?.usdIls ? null : fxDraft);
+                setEditingFx(false);
+              } else if (fxDraft !== null && fxDraft > 0) {
+                actions.change(`The USD/ILS rate is now ${fmtRate(fxDraft)}${data.fx ? ` (it was ${fmtRate(data.fx.usdIls)})` : ''}.`, {
+                  type: 'setFx',
+                  fx: { usdIls: fxDraft, asOf: new Date().toISOString(), source: 'manual' },
+                });
                 setEditingFx(false);
               }
             }}
           >
-            <NumberField value={fxDraft} onChange={setFxDraft} aria-label="USD/ILS rate" className="narrow" autoFocus />
+            <NumberField
+              value={fxDraft}
+              onChange={setFxDraft}
+              aria-label="USD/ILS rate"
+              className="narrow"
+              autoFocus
+              onFocus={(e) => e.currentTarget.select()}
+            />
             <button type="submit" className="small" disabled={fxDraft === null || fxDraft <= 0}>
               Save
             </button>
@@ -108,6 +136,13 @@ function MarketControls({ folded = false }: { folded?: boolean }) {
               Cancel
             </button>
           </form>
+        ) : round?.rate != null ? (
+          <>
+            <strong>{fmtRate(round.rate)}</strong> <span className="muted small-text">(typed for this purchase)</span>{' '}
+            <button type="button" className="link-button" onClick={() => round.onRate(null)}>
+              Use the latest rate
+            </button>
+          </>
         ) : (
           <>
             {!folded || !data.fx ? (
@@ -126,11 +161,11 @@ function MarketControls({ folded = false }: { folded?: boolean }) {
               type="button"
               className="link-button"
               onClick={() => {
-                setFxDraft(data.fx?.usdIls ?? null);
+                setFxDraft(shownRate);
                 setEditingFx(true);
               }}
             >
-              edit
+              {round ? 'Change' : 'edit'}
             </button>
           </>
         )}
@@ -165,9 +200,14 @@ function MarketControls({ folded = false }: { folded?: boolean }) {
         {market.fxError && <div className="warn-text small-text">Exchange rate: {market.fxError}</div>}
         <PriceSetup when={!folded || missing.length === 0} />
       </div>
+      {round?.onUpdatePrices && data.settings.priceProvider === 'manual' && (
+        <button type="button" className="secondary" onClick={round.onUpdatePrices}>
+          Update prices
+        </button>
+      )}
       <button
         type="button"
-        className="secondary"
+        className="secondary small"
         onClick={() => void actions.refreshMarket()}
         disabled={market.loading}
         title={data.settings.priceProvider === 'manual' ? 'Prices are manual (see Settings); only the exchange rate is fetched' : undefined}

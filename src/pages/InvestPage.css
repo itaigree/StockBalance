@@ -23,6 +23,14 @@
   gap: 0.5rem;
   margin-bottom: 0.15rem;
 }
+.head-links {
+  display: flex;
+  gap: 1.5rem;
+  font-size: 0.93rem;
+}
+.receipt-head:focus {
+  outline: none;
+}
 .receipt-head {
   margin: 0;
   font-size: 0.93rem;
@@ -30,6 +38,7 @@
   color: var(--muted);
 }
 .receipt-hint {
+  margin: 0;
   font-size: 0.93rem;
   color: var(--muted);
 }
@@ -48,12 +57,29 @@
 .amount-line .line-name {
   font-weight: 700;
 }
+.see-orders {
+  font-size: 0.93rem;
+}
+.amount-line label {
+  display: block;
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .see-orders.show-sm {
+    display: block;
+  }
+  /* The tab above says where this is: the room goes to the receipt. */
+  .invest-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+}
 .line-note {
   font-size: 0.93rem;
   color: var(--muted);
-}
-.line-note .nowrap {
-  white-space: nowrap;
 }
 .line-error {
   flex-basis: 100%;
@@ -75,6 +101,11 @@
 .category-name .badge {
   flex: none;
 }
+.receipt-line > .number-field,
+.amount-cell {
+  /* On the right edge also when a narrow phone puts it on its own line. */
+  margin-left: auto;
+}
 .amount-cell {
   display: inline-flex;
   align-items: center;
@@ -84,7 +115,7 @@
   min-height: 44px;
 }
 .category-line .number-field input[type='text'] {
-  width: 6rem;
+  width: 6.6rem;
 }
 .number-field.big input[type='text'] {
   font-size: 1.5rem;
@@ -120,6 +151,7 @@
 .rest-toggle:hover {
   filter: none;
   background: var(--accent-soft);
+  color: var(--accent-on-wash);
 }
 .rest-toggle[aria-pressed='true'] {
   background: var(--good-soft);
@@ -128,6 +160,15 @@
 .receipt-check {
   margin: 0.35rem 0 0.25rem;
   font-size: 0.93rem;
+}
+/* Its tap area grows into the space around it. */
+@media (pointer: coarse) {
+  .receipt-check {
+    margin-block: -0.2rem -0.4rem;
+  }
+}
+.invest-page .market-bar {
+  column-gap: 0.75rem;
 }
 .receipt-subtotal {
   display: flex;
@@ -154,15 +195,43 @@
 .receipt-empty {
   color: var(--muted);
 }
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
 .receipt-empty p {
   margin: 0.4rem 0 0;
+}
+.record-bar {
+  margin: -0.25rem 0 1.25rem;
 }
 .record-button {
   display: block;
   width: 100%;
   min-height: 48px;
-  margin: -0.25rem 0 1.25rem;
   font-size: 1.05rem;
+}
+/* On a phone the orders are longer than the screen: the way to record them stays at its bottom until it is reached. */
+@media (max-width: 640px) and (min-height: 501px) {
+  .record-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: -0.75rem -0.75rem 0.75rem;
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+  html:has(.record-bar) {
+    scroll-padding-bottom: 6rem;
+  }
+  body:has(.record-bar) .notice {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+  body:has(.record-bar) main:has(+ .notice) {
+    padding-bottom: 11rem;
+  }
 }
 
 /* ---------- After recording ---------- */
@@ -171,8 +240,33 @@
   background: var(--good-soft);
   border-color: color-mix(in srgb, var(--good) 35%, transparent);
 }
+.recap h2,
+.recap h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+.recap h3 {
+  margin-top: 0.6rem;
+  font-size: 1rem;
+}
+.banner .recap-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recap-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.recap-total {
+  font-weight: 700;
+}
 .recap-actions {
-  margin-top: 0.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.6rem;
 }
 
 /* ---------- Options ---------- */
@@ -200,23 +294,26 @@
   min-width: 4rem;
 }
 
-/* Fields grow with the amount where the browser can size a field to its content. */
-@supports (field-sizing: content) {
-  .category-line .number-field input[type='text'] {
-    field-sizing: content;
-    min-width: 5rem;
-    max-width: 8rem;
-  }
-}
 @media (max-width: 640px) {
-  .category-line .number-field input[type='text'] {
-    width: 6rem;
-  }
   .category-line .number-field .affix {
     padding: 0 0.35rem;
   }
   .rest-amount {
     min-width: 5.5rem;
     font-size: 16px;
+  }
+}
+/* Fields grow with the amount where the browser can size a field to its content, so no digit is cut. */
+@supports (field-sizing: content) {
+  .category-line .number-field input[type='text'],
+  .number-field.big input[type='text'] {
+    field-sizing: content;
+    width: auto;
+    min-width: 6rem;
+    max-width: 9.5rem;
+  }
+  .number-field.big input[type='text'] {
+    min-width: 8rem;
+    max-width: 13rem;
   }
 }

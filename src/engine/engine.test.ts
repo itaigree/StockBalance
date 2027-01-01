@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Category, ContributionRule } from '../types';
 import { apportion } from './apportion';
 import { mergeCategories } from './categoryOps';
-import { applyTransaction, revertTransaction, transactionFromPlan, transactionFromSale } from './ledger';
+import { applyTransaction, revertTransaction, transactionFromBuy, transactionFromPlan, transactionFromSale } from './ledger';
 import { planPurchase, roundWeights } from './plan';
 import { splitContribution } from './split';
 import type { PlanInput, PlanOptions } from './types';
@@ -118,7 +118,7 @@ describe('splitContribution', () => {
     const r = splitContribution(1000, [c('a', { kind: 'percent', percent: 60 })]);
     expect(r.amounts).toEqual({ a: 600 });
     expect(r.unassignedIls).toBe(400);
-    expect(r.warnings[0]).toMatch(/isn't assigned/);
+    expect(r.warnings).toEqual([]);
   });
 
   it('does not scale percentages that add up to exactly 100', () => {
@@ -266,7 +266,7 @@ describe('planPurchase', () => {
     const small = plan.categories.find((c) => c.categoryId === 'small')!;
     expect(small.spentUsd).toBe(0);
     expect(small.leftoverIls).toBe(50);
-    expect(plan.warnings.some((w) => w.startsWith('small:'))).toBe(true);
+    expect(plan.cashNotes!.some((n) => n.why === 'tooLittle' && n.text.startsWith('small:'))).toBe(true);
   });
 
   it('drops a whole-share order that rounding left below the minimum', () => {
@@ -285,7 +285,7 @@ describe('planPurchase', () => {
     // VOO keeps the only slot but $500 can't buy a $550 share; BND can use the money instead.
     const a = planPurchase(rate37([cat('p', { VOO: 60, BND: 40 })], { VOO: 550, BND: 72 }, { p: 1850 }, { maxTickers: 1 }));
     expect(orderMap(a)).toEqual({ BND: 3 });
-    expect(a.warnings.join(' ')).not.toMatch(/isn't enough/);
+    expect(a.cashNotes).toEqual([]);
 
     const b = planPurchase(
       rate37([cat('p', { VOO: 40, VXUS: 30, BND: 30 })], { VOO: 550, VXUS: 65, BND: 72 }, { p: 2000 }, { maxTickers: 2 }),
@@ -333,7 +333,7 @@ describe('planPurchase', () => {
     const plan = planPurchase(input([cat('p', { A: 100 }), cat('q', { B: 100 })], { A: 1, B: 1 }, { p: 100, q: 100 }, { excludeTickers: ['A'] }));
     expect(orderMap(plan)).toEqual({ B: 100 });
     expect(plan.categories[0].leftoverIls).toBe(100);
-    expect(plan.warnings.join(' ')).toMatch(/p: all its stocks are skipped/);
+    expect(plan.cashNotes).toEqual([{ why: 'leftOut', text: expect.stringMatching(/^p: all its stocks are skipped/) }]);
   });
 
   describe('fewest orders', () => {
@@ -587,6 +587,41 @@ describe('ledger', () => {
     const tx = transactionFromPlan(plan, executed, 'tx1');
     const edited = applyTransaction(categories, tx).map((c) => ({ ...c, holdings: {} }));
     expect(revertTransaction(edited, tx).every((c) => Object.keys(c.holdings).length === 0)).toBe(true);
+  });
+});
+
+describe('transactionFromBuy', () => {
+  const buyers = [cat('a', {}, {}, { cashIls: 100 }), cat('b', {}, {}, { cashIls: -50 }), cat('c', {}, {}, { cashIls: 9999 })];
+  const buy = { ticker: 'x', shares: { a: 1, b: 2, c: 0 }, priceUsd: 50, usdIls: 4, fxFeePercent: 1, fromCash: true, date: '2026-10-29T10:00:00.000Z' };
+
+  it('pays from the cash as far as it goes, and never takes it below what it was or 0', () => {
+    const tx = transactionFromBuy(buyers, buy, 't');
+    expect(tx.orders).toEqual([{ ticker: 'X', shares: 3, priceUsd: 50 }]);
+    // $50 a share at 4 plus 1%: ₪202. "a" has ₪100 of it; "b" is overspent, so all of it was new money.
+    expect(tx.cash).toEqual([
+      { categoryId: 'a', newMoneyIls: 102, spentIls: 202 },
+      { categoryId: 'b', newMoneyIls: 404, spentIls: 404 },
+    ]);
+    const after = applyTransaction(buyers, tx);
+    expect(after.map((c) => c.cashIls)).toEqual([0, -50, 9999]);
+    expect(after.map((c) => c.holdings.X)).toEqual([1, 2, undefined]);
+    expect(revertTransaction(after, tx)).toEqual(buyers);
+  });
+
+  it('changes no cash when it was all new money', () => {
+    const after = applyTransaction(buyers, transactionFromBuy(buyers, { ...buy, fromCash: false }, 't'));
+    expect(after.map((c) => c.cashIls)).toEqual([100, -50, 9999]);
+  });
+
+  it('refuses what cannot be a purchase', () => {
+    const make = (patch: Partial<typeof buy>) => () => transactionFromBuy(buyers, { ...buy, ...patch }, 't');
+    expect(make({ ticker: ' ' })).toThrow();
+    expect(make({ priceUsd: 0 })).toThrow();
+    expect(make({ usdIls: 0 })).toThrow();
+    expect(make({ fxFeePercent: -1 })).toThrow();
+    expect(make({ shares: { a: 0, b: 0, c: 0 } })).toThrow();
+    expect(make({ shares: { a: -1, b: 1, c: 0 } })).toThrow();
+    expect(() => transactionFromBuy([], buy, 't')).toThrow('no longer exists');
   });
 });
 

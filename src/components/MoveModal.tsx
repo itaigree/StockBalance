@@ -68,7 +68,7 @@ export function MoveModal({ fromId: startFrom, ticker, onClose }: Props) {
       shares: Object.fromEntries(held.map(([t]) => [t, shares[t] ?? 0])),
       cashIls: cash ?? 0,
     });
-    actions.replaceData({ ...data, categories: next });
+    actions.change(`Moved ${listWords(moving)} from ${from.name} to ${to.name}.`, { type: 'setBooks', books: { categories: next } });
     onClose();
   };
 

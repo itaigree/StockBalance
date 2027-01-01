@@ -42,6 +42,8 @@ From `.impeccable/critique/` (2026-12-09, 28/40): F1, F3, F4, F5, F6, F8, F14, F
 - Settled in adapt: the order lines measure themselves. When one line would be wider than the receipt (long tickers, fractional shares, big prices or costs, narrow phones), each order takes two lines with its cost under the price, still on the receipt's right edge. Checked at 320, 360, 390 and 430 with typical, long-ticker, fractional and ₪1,000,000 rounds. Phones on their side get a header that scrolls away.
 - For the typeset pass: a category taking "the rest" shows its amount as "₪2,800.00" while the fields show "2,800".
 
+- Settled after the critique of 2027-01-01: a tick is a fact about the broker, kept when the plan changes ("You already placed 22. Buy 2 more."). Skip is a visible link under each order, not a ⋯ menu. The column headings show. One exchange-rate field, in the market bar, for this purchase. Undo after recording brings the plan back.
+
 ## Direction contract
 THESIS: The round is one receipt read top to bottom, money in to cash left, so every shekel is visibly accounted for on one phone screen. It refuses the settings-form-then-results stack of separate cards.
 OWN-WORLD: The incumbent StockBalance system unchanged: cool grey ground, white cards, blue accent for actions and copyable numbers, green for placed, system sans with tabular numerals, mono tickers, category colour dots. Receipt structure comes from hairline and dashed rules, subtotal and grand-total lines, and small section heads, never from paper texture or receipt fonts.

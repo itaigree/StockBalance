@@ -109,6 +109,11 @@ export interface PlanResult {
     leftoverIls: number;
   };
   warnings: string[];
+  /**
+   * Categories that buy nothing although they have money: all their stocks are left out, or it isn't
+   * enough for a share. (Missing in plans saved before it was kept apart from the warnings.)
+   */
+  cashNotes?: { why: 'leftOut' | 'tooLittle'; text: string }[];
   /** Blocking problems; when non-empty, `orders` is empty. */
   errors: string[];
 }
@@ -126,6 +131,24 @@ export interface ExecutedPurchase {
   date: string;
   /** New money given to each category in this purchase (ILS). */
   newMoneyIls: Record<Id, number>;
+  note?: string;
+}
+
+/** What was bought without a plan: one stock, for one or more categories, in one broker order. */
+export interface ExecutedBuy {
+  ticker: string;
+  /** Shares each category got (0 = none). */
+  shares: Record<Id, number>;
+  priceUsd: number;
+  usdIls: number;
+  fxFeePercent: number;
+  /**
+   * Paid from the categories' cash, as far as it goes, and with new money for the rest. False: all of
+   * it was new money, so no cash changes.
+   */
+  fromCash: boolean;
+  /** ISO timestamp. */
+  date: string;
   note?: string;
 }
 

@@ -213,7 +213,7 @@ function bigNumber(region: Locator, label: string): Locator {
 
 /**
  * New money of each category in "Money in", and what it invests now: the new money plus the cash from
- * before that its line shows ("+₪250.00 cash from before", "−₪300.00 overspent before").
+ * before that its line shows ("+₪250.00 from before", "−₪300.00 overspent before").
  */
 async function readSplit(page: Page): Promise<Record<Name, { newMoney: number; budget: number }>> {
   const out = {} as Record<Name, { newMoney: number; budget: number }>;
@@ -250,7 +250,7 @@ async function skipStock(orders: Locator, ticker: string) {
 
 async function readPlan(page: Page): Promise<ReadPlan> {
   const orders: ReadPlan['orders'] = [];
-  const rows = page.getByRole('region', { name: 'Orders to place' }).locator('tbody tr:not(.excluded-row):not(.skip-confirm)');
+  const rows = page.getByRole('region', { name: 'Orders to place' }).locator('tbody tr.order-row');
   for (let i = 0; i < (await rows.count()); i++) {
     const cells = rows.nth(i).locator('td');
     orders.push({
@@ -278,9 +278,9 @@ async function readPlan(page: Page): Promise<ReadPlan> {
       }
     }
     categories[name] = {
-      budgetIls: await moneyOf('Budget'),
-      spentIls: await moneyOf('Buying'),
-      leftoverIls: await moneyOf('Left as cash'),
+      budgetIls: await moneyOf('To invest'),
+      spentIls: await moneyOf('Orders'),
+      leftoverIls: await moneyOf('Stays as cash'),
       buys,
     };
   }
@@ -335,7 +335,7 @@ function purchaseFromPlan(
 function checkCashIsPlannedLeftover(data: StoredData, plan: ReadPlan) {
   for (const name of NAMES) {
     const c = data.categories.find((x) => x.id === ID[name])!;
-    expect(c.cashIls, `${name}: cash = "Left as cash" in the plan`).toBeCloseTo(plan.categories[name].leftoverIls, 2);
+    expect(c.cashIls, `${name}: cash = "Stays as cash" in the plan`).toBeCloseTo(plan.categories[name].leftoverIls, 2);
   }
 }
 
@@ -357,7 +357,7 @@ async function readPurchaseTable(table: Locator): Promise<{ tickers: string[]; r
     const buys: ShownRow['buys'] = {};
     tickers.forEach((t, i) => (buys[t] = { shares: cells[4 + 2 * i], price: cells[5 + 2 * i] }));
     return {
-      date: cells[0],
+      date: cells[0].replace(/Undo$/, ''),
       moneyIls: cells[1],
       rate: cells[2],
       moneyUsd: cells[3],
@@ -492,14 +492,11 @@ async function checkCategoryPages(page: Page, purchases: Purchase[]) {
     expect(recUsd).toBeCloseTo(spentUsd, 1);
     await expect(bigNumber(totals, 'Money put in')).toHaveText(ils(put, true));
     await expect(bigNumber(totals, 'Spent on stocks')).toHaveText(usd(recUsd, true));
-    await expect(bigNumber(totals, 'Left over')).toHaveText(ils(put - recIls, true));
     expect(round(start[name].cash + put - spentIls, 2), `${name}: cash = before + left over`).toBeCloseTo(c.cash, 1);
     expect(round(start[name].cash + put - recIls, 2), `${name}: stored cash = before + left over`).toBeCloseTo(
       sc.cashIls,
       6,
     );
-    if (Math.abs(sc.cashIls - (put - recIls)) >= 0.5)
-      await expect(totals).toContainText(`Cash now: ${ils(sc.cashIls)}`);
     for (const t of shown.tickers) {
       const n = mine.reduce((s, p) => s + (p.parts[name].buys[t]?.shares ?? 0), 0);
       if (n <= 0) continue;
@@ -537,9 +534,7 @@ async function checkPortfolio(page: Page, purchases: Purchase[]) {
     cash += c.cashIls;
     const card = page.getByRole('region', { name, exact: true });
     await expect(card.locator('.category-totals'), `${name} card: stocks`).toContainText(`Stocks ${usd(value)}`);
-    if (Math.abs(c.cashIls) >= 0.005)
-      await expect(card.locator('.category-totals'), `${name} card: cash`).toContainText(`Cash ${ils(c.cashIls)}`);
-    else await expect(card.locator('.category-totals')).not.toContainText('Cash');
+    await expect(card.locator('.category-totals'), `${name} card: cash`).toContainText(`Cash ${ils(c.cashIls)}`);
   }
   const summary = page.getByRole('region', { name: 'Summary' });
   await expect(bigNumber(summary, 'In stocks')).toHaveText(usd(invested, true));
@@ -559,11 +554,11 @@ async function checkPortfolio(page: Page, purchases: Purchase[]) {
   }
 }
 
-/** "All purchases" on Portfolio: newest first, each with its orders and per-category money. */
+/** The history: newest first, each with its orders and per-category money. */
 async function checkAllPurchases(page: Page, purchases: Purchase[]) {
   await gotoTab(page, 'Portfolio');
-  const list = page.locator('details.all-purchases');
-  if (!(await list.evaluate((d) => (d as HTMLDetailsElement).open))) await list.locator('summary').first().click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
+  const list = page.locator('.all-purchases');
   const cards = list.getByRole('article');
   await expect(cards).toHaveCount(purchases.length);
   const newestFirst = [...purchases].reverse();
@@ -610,7 +605,7 @@ async function checkInvestCash(page: Page) {
     if (Math.abs(c.cashIls) < 0.005) await expect(note, `${name}: no cash from before on Invest`).toHaveCount(0);
     else
       await expect(note, `${name}: cash from before on Invest`).toHaveText(
-        c.cashIls > 0 ? `+${ils(c.cashIls)} cash from before` : `−${ils(-c.cashIls)} overspent before`,
+        c.cashIls > 0 ? `+${ils(c.cashIls)} from before` : `−${ils(-c.cashIls)} overspent before`,
       );
     expect(split[name].budget, `${name}: to invest now, with no new money`).toBeCloseTo(Math.max(0, c.cashIls), 2);
   }
@@ -646,7 +641,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await page.getByRole('button', { name: 'Load sample data' }).click();
     await expect(page.getByRole('region', { name: 'Market data' })).toContainText(RATE.toFixed(4));
     await expect(
-      page.getByRole('region', { name: 'Pension' }).getByRole('button', { name: /\$575\.30/ }),
+      page.getByRole('region', { name: 'Pension' }).getByRole('cell', { name: '$575.30' }),
     ).toBeVisible();
     checkStored(await storedWhen(page, (d) => d.categories.length === 3), []);
   });
@@ -657,7 +652,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await page.getByLabel('New money for Pension', { exact: true }).fill('5000');
     // Investments' rule is "whatever is left", so it takes what Pension's typed ₪5,000 and Kids' rule
     // leave: no "the rest" toggle is offered for it.
-    await expect(page.getByRole('button', { name: 'All the rest to Investments' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Give the rest to Investments' })).toHaveCount(0);
     const split = await readSplit(page);
     // Kids keeps its rule (₪1,000 first) and its ₪250 cash; Investments gets 9,000 − 5,000 − 1,000.
     expect(split.Pension).toEqual({ newMoney: 5000, budget: 5000 });
@@ -689,7 +684,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await expect(orders.getByRole('button', { name: 'Skip BND…', exact: true })).toBeVisible();
     await skipStock(orders, 'BND');
     await expect(orders.locator('tr.excluded-row')).toContainText('BND');
-    await expect(orders.getByRole('button', { name: 'Buy BND again' })).toBeVisible();
+    await expect(orders.getByRole('button', { name: 'Buy again: BND' })).toBeVisible();
     const plan = await readPlan(page);
     expect(plan.orders.map((o) => o.ticker)).not.toContain('BND');
     for (const n of NAMES) expect(plan.categories[n].buys.BND, `${n} buys no BND`).toBeUndefined();
@@ -738,7 +733,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await dialog.getByLabel('Date').fill('2026-08-14');
     await dialog.getByLabel('Note (optional)').fill('August deposit, and SCHD for Investments');
     const totalUsd = executed.reduce((s, o) => s + o.shares * o.priceUsd, 0) + 4 * SCHD_PAID;
-    await expect(dialog.getByText(/^Total \$/)).toHaveText(`Total ${usd(totalUsd)} · ${ils(totalUsd * rate * 1.005)}`);
+    await expect(dialog.locator('.paid-total')).toHaveText(`Total${usd(totalUsd)} ≈ ${ils(totalUsd * rate * 1.005)}`);
     await dialog.getByRole('button', { name: 'Record purchase' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('status').filter({ hasText: 'Purchase recorded' })).toBeVisible();
@@ -790,10 +785,10 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await checkEverything(page, purchases);
   });
 
-  await test.step('undo the middle (July) purchase from "All purchases"', async () => {
+  await test.step('undo the middle (July) purchase from the history', async () => {
     await gotoTab(page, 'Portfolio');
-    const list = page.locator('details.all-purchases');
-    if (!(await list.evaluate((d) => (d as HTMLDetailsElement).open))) await list.locator('summary').first().click();
+    await page.getByRole('button', { name: 'History and undo' }).click();
+    const list = page.locator('.all-purchases');
     const july = list.getByRole('article', { name: `Purchase on ${dateText('2026-07-12')}` });
     await expect(list.getByRole('article').nth(1)).toHaveAttribute(
       'aria-label',
@@ -801,8 +796,10 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     );
     await july.getByRole('button', { name: 'Undo' }).click();
     const dialog = page.getByRole('dialog', { name: 'Undo this purchase?' });
-    // Every category still owns what July gave it: nothing has to be cut to 0.
-    await expect(dialog.locator('.banner.warn')).toHaveCount(0);
+    // Every category still owns what July gave it: nothing has to be cut to 0. The money it left as cash
+    // was spent by the next purchase, though, and that is said.
+    await expect(dialog).not.toContainText('they will be set to 0');
+    await expect(dialog.locator('.banner.warn')).toContainText('was used since, so this cash will go below 0');
     await dialog.getByRole('button', { name: 'Undo purchase' }).click();
     await expect(dialog).toBeHidden();
     await expect(list.getByRole('article')).toHaveCount(2);
@@ -817,7 +814,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Market data' })).toContainText(RATE.toFixed(4));
     await expect(
-      page.getByRole('region', { name: 'Pension' }).getByRole('button', { name: /\$575\.30/ }),
+      page.getByRole('region', { name: 'Pension' }).getByRole('cell', { name: '$575.30' }),
     ).toBeVisible();
     // The price typed by hand is kept (the market has none for SCHD).
     expect((await stored(page)).prices.SCHD.priceUsd).toBe(SCHD_TODAY);
@@ -873,7 +870,7 @@ test('undoing a purchase where a category got one stock from two orders warns wh
 
   // Undo it: the dialog says Kids' holding will be set to 0, as it has less than the purchase added.
   await gotoTab(page, 'Portfolio');
-  await page.locator('details.all-purchases > summary').click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
   await page.getByRole('article').getByRole('button', { name: 'Undo' }).click();
   const dialog = page.getByRole('dialog', { name: 'Undo this purchase?' });
   await expect.soft(dialog.locator('.banner.warn'), 'the warning about Kids is shown').toContainText(`Kids: ${ticker}`);

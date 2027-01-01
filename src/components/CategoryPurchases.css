@@ -4,8 +4,8 @@
 .category-totals-grid .big-number {
   margin: 0.1rem 0;
 }
-.purchases-table .date-cell {
-  white-space: nowrap;
+.purchases-table .date-cell > div {
+  max-width: 14rem;
 }
 @media (max-width: 640px) {
   .grid.category-totals-grid {
@@ -13,5 +13,34 @@
   }
   .category-totals-grid .big-number {
     font-size: 1.3rem;
+  }
+}
+/* A phone's list of purchases, in place of the table. */
+.purchase-list {
+  display: none;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.purchase-list li {
+  padding: 0.6rem 0;
+}
+.purchase-list li + li {
+  border-top: 1px solid var(--border);
+}
+.purchase-list li:first-child {
+  padding-top: 0;
+}
+.purchase-list li:last-child {
+  padding-bottom: 0;
+}
+.purchase-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+@media (max-width: 640px) {
+  .purchase-list {
+    display: block;
   }
 }

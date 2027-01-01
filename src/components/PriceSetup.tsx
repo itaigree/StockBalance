@@ -135,7 +135,7 @@ export function PriceSetup({ when, step = false }: { when: boolean; step?: boole
         {getting ? (
           'Getting prices…'
         ) : asking || chosen === null ? null : chosen === 'typing' ? (
-          'You type the prices yourself now. To change one, tap it on the Portfolio page. Settings has the other ways to get prices.'
+          'You type the prices yourself now. To change one, press its stock on the Portfolio page. Settings has the other ways to get prices.'
         ) : missing.length === 0 ? (
           'Prices are set up. They update each time you open the app.'
         ) : (

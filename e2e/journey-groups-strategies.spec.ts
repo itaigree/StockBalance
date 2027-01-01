@@ -257,7 +257,7 @@ test('group box: equal and own split, move in, take out, rename, remove, reopen 
   await dialog.getByRole('button', { name: 'Remove group 1' }).click();
   await expect(dialog.getByText('Targets add up to 90%')).toBeVisible();
   await dialog.getByRole('button', { name: 'Save category' }).click();
-  await expect(dialog.getByText('Please fix the highlighted fields.')).toBeVisible();
+  await expect(dialog.getByText('Targets add up to 90.00%; they must add up to 100%.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
   expect((await storedCategory(page, 'Investments')).targets).toEqual(investments.targets);
@@ -573,14 +573,14 @@ async function readPlan(page: Page): Promise<ShownPlan> {
       (s) => text(s.querySelector('h2')) === 'Orders to place',
     );
     const orders = ordersSection
-      ? [...ordersSection.querySelectorAll('tbody tr:not(.excluded-row):not(.skip-confirm)')].map((tr) => {
+      ? [...ordersSection.querySelectorAll('tbody tr.order-row')].map((tr) => {
           const td = tr.querySelectorAll('td');
           return {
             ticker: text(td[1].querySelector('.order-ticker')),
             shares: text(td[2]),
             price: text(td[3]),
             cost: text(td[4]),
-            owners: [...td[1].querySelectorAll('.owner-chip')].map((c) => text(c)),
+            owners: [...tr.nextElementSibling!.querySelectorAll('.order-owner')].map((c) => text(c)),
           };
         })
       : [];
@@ -627,9 +627,9 @@ async function readPlan(page: Page): Promise<ShownPlan> {
   for (const c of raw.cats) {
     const part = (label: string) => money(c.money.find((m) => m.startsWith(label))!.slice(label.length));
     plan.cats[c.name] = {
-      budgetIls: part('Budget'),
-      spentIls: part('Buying'),
-      leftoverIls: part('Left as cash'),
+      budgetIls: part('To invest'),
+      spentIls: part('Orders'),
+      leftoverIls: part('Stays as cash'),
       rows: c.rows.map((r) => ({
         ticker: r.ticker,
         group: r.group,
@@ -896,8 +896,8 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
   expect(plan.cats.Pension.spentIls, 'Pension spends its whole budget').toBeCloseTo(plan.cats.Pension.budgetIls, 0);
 
   // Tick them again: the first plan comes back.
-  await orders.getByRole('button', { name: 'Buy VOO again' }).click();
-  await orders.getByRole('button', { name: 'Buy AMZN again' }).click();
+  await orders.getByRole('button', { name: 'Buy again: VOO' }).click();
+  await orders.getByRole('button', { name: 'Buy again: AMZN' }).click();
   await expect(orders.locator('tr.excluded-row')).toHaveCount(0);
   await checkPlan(page, await readPlan(page), o, price);
 
@@ -920,7 +920,7 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
     pensionBuys.map((r) => r.group),
     'Pension buys one stock, in Abroad',
   ).toEqual(['Abroad']);
-  await orders.getByRole('button', { name: 'Buy VOO again' }).click();
+  await orders.getByRole('button', { name: 'Buy again: VOO' }).click();
   await expect(orders.locator('tr.excluded-row')).toHaveCount(0);
 });
 
@@ -957,9 +957,7 @@ async function checkCategoryPage(page: Page, name: string, price: Record<string,
   const usd0 = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 
   const summary = page.getByRole('region', { name: 'Summary' });
-  await expect(summary.locator('.grid > div', { hasText: 'In stocks' }).locator('.big-number')).toHaveText(
-    usd0(invested),
-  );
+  await expect(summary.getByText('In stocks', { exact: true }).locator('xpath=following-sibling::*[1]')).toHaveText(usd0(invested));
 
   // Donuts: same stocks, same order, now and target.
   const shown = tickers.filter((t) => value(t) > 0 || targetPct(t) > 0);
@@ -1041,7 +1039,8 @@ test('merge and split categories with groups: category pages and the plan agree 
 
   // Merge Kids into Pension, keeping Pension's targets (with its group).
   await gotoTab(page, 'Categories');
-  await categoryCard(page, 'Kids').getByRole('button', { name: 'Merge' }).click();
+  await categoryCard(page, 'Kids').getByRole('button', { name: 'More…' }).click();
+  await page.getByRole('button', { name: 'Merge with another category' }).click();
   let dialog = page.getByRole('dialog', { name: 'Merge Kids' });
   await dialog.getByRole('combobox', { name: 'Merge with' }).selectOption({ label: 'Pension' });
   await dialog.getByRole('radio', { name: 'Pension' }).check();
@@ -1049,7 +1048,7 @@ test('merge and split categories with groups: category pages and the plan agree 
   await expect(dialog.getByText('will own 43.5 VOO, 250 VXUS, 65 BND and ₪250.00 cash')).toBeVisible();
   await dialog.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('status')).toHaveText('Kids and Pension were merged into Pension.');
+  await expect(page.getByRole('status')).toContainText('Kids and Pension were merged into Pension.');
   let pension = await storedCategory(page, 'Pension');
   expect((await stored(page)).categories.map((c) => c.name)).toEqual(['Pension', 'Investments']);
   expect(pension.holdings).toEqual({ VOO: 43.5, VXUS: 250, BND: 65 });
@@ -1063,7 +1062,8 @@ test('merge and split categories with groups: category pages and the plan agree 
 
   // Split half of Pension off into "Pension B", with the same targets (the group comes along).
   await gotoTab(page, 'Categories');
-  await categoryCard(page, 'Pension').getByRole('button', { name: 'Split' }).click();
+  await categoryCard(page, 'Pension').getByRole('button', { name: 'More…' }).click();
+  await page.getByRole('button', { name: 'Split into two categories' }).click();
   dialog = page.getByRole('dialog', { name: 'Split Pension' });
   await dialog.getByRole('textbox', { name: 'Name of the new category' }).fill('Pension B');
   await dialog.getByLabel('Percent to move').fill('50');
@@ -1072,7 +1072,7 @@ test('merge and split categories with groups: category pages and the plan agree 
   await expect(dialog.getByLabel('Cash to move')).toHaveValue('125');
   await dialog.getByRole('button', { name: 'Split', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('status')).toHaveText('Pension B was split off from Pension.');
+  await expect(page.getByRole('status')).toContainText('Pension B was split off from Pension.');
   pension = await storedCategory(page, 'Pension');
   const pensionB = await storedCategory(page, 'Pension B');
   expect((await stored(page)).categories.map((c) => c.name)).toEqual(['Pension', 'Pension B', 'Investments']);

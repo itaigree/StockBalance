@@ -24,6 +24,10 @@
 .choose-owners .dot {
   margin-right: 0.35rem;
 }
+.choose-owner {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .choose-sold {
   display: block;
 }
@@ -31,4 +35,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+}
+/* Far enough apart that their tap areas don't cover each other. */
+.row.tick-links {
+  column-gap: 1.75rem;
 }

@@ -50,14 +50,17 @@ describe('AppStateProvider', () => {
     act(() => app.current!.actions.startOver(emptyData()));
     expect(app.current!.data.fx).toBeNull();
     act(() =>
-      app.current!.actions.upsertCategory({
-        id: 'k',
-        name: 'Kids',
-        color: '#000',
-        targets: [{ ticker: 'VOO', percent: 100 }],
-        holdings: { VOO: 2 },
-        cashIls: 0,
-        contribution: { kind: 'remainder' },
+      app.current!.actions.change('Kids was added.', {
+        type: 'upsertCategory',
+        category: {
+          id: 'k',
+          name: 'Kids',
+          color: '#000',
+          targets: [{ ticker: 'VOO', percent: 100 }],
+          holdings: { VOO: 2 },
+          cashIls: 0,
+          contribution: { kind: 'remainder' },
+        },
       }),
     );
     await waitFor(() => expect(app.current!.data.prices.VOO?.priceUsd).toBe(100));
@@ -95,9 +98,11 @@ describe('AppStateProvider', () => {
 
     const d = app.current!.data;
     act(() =>
-      app.current!.actions.replaceData({
-        ...d,
-        categories: [...d.categories, { ...d.categories[0], id: 'extra', name: 'Extra', targets: [{ ticker: 'IAU', percent: 100 }], holdings: {} }],
+      app.current!.actions.change('Extra was added.', {
+        type: 'setBooks',
+        books: {
+          categories: [...d.categories, { ...d.categories[0], id: 'extra', name: 'Extra', targets: [{ ticker: 'IAU', percent: 100 }], holdings: {} }],
+        },
       }),
     );
     await waitFor(() => expect(app.current!.data.prices.IAU?.priceUsd).toBe(100));

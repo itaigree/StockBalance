@@ -32,6 +32,7 @@
 .category-totals {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 0.25rem 1.25rem;
 }
 
@@ -46,43 +47,26 @@
   min-width: 90px;
 }
 
-/* The narrowest phones: all five columns fit, so "3.3 under" isn't cut. */
+/* Narrow phones: all the columns fit, so "3.3 under" isn't cut. */
+@media (max-width: 400px) {
+  .positions th,
+  .positions td {
+    padding-inline: 0.25rem;
+  }
+}
 @media (max-width: 345px) {
   .positions th,
   .positions td {
-    padding-inline: 0.2rem;
     font-size: 0.93rem;
   }
 }
 
-.price-button {
-  background: none;
-  border: none;
-  color: inherit;
-  font-weight: inherit;
-  padding: 0;
-  gap: 0.3rem;
-  border-bottom: 1px dashed var(--muted);
-  border-radius: 0;
-  font-variant-numeric: tabular-nums;
+/* A stock's line opens what can be done with it. */
+.positions .stock-row {
+  cursor: pointer;
 }
-.price-button:hover {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-/* A number of shares is pressed to correct it: on a touch screen the tap area grows over the cell's padding. */
-@media (pointer: coarse) {
-  .shares-cell .price-button {
-    position: relative;
-  }
-  .shares-cell .price-button::after {
-    content: '';
-    position: absolute;
-    inset: 50% -10px auto;
-    min-width: 44px;
-    height: 44px;
-    transform: translateY(-50%);
-  }
+.positions .stock-row:hover td {
+  background: var(--accent-soft);
 }
 .warn-button {
   background: var(--warn-soft);
@@ -90,25 +74,48 @@
   border-color: color-mix(in srgb, var(--warn) 40%, transparent);
 }
 
-.broker-view summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-  cursor: pointer;
-  list-style-position: inside;
-}
-.broker-view summary h2 {
-  display: inline;
-  margin: 0;
-}
-.broker-view[open] summary {
-  margin-bottom: 0.5rem;
-}
 .owners {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.5rem;
+}
+/* A long name breaks, so the number of shares after it stays in sight. */
+.owner-chip.go {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+/* On a phone the owners go under their stock, or the table would run off the screen. */
+@media (max-width: 640px) {
+  .broker-view tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.4fr;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .broker-view th,
+  .broker-view td {
+    border: none;
+  }
+  .broker-view thead th:last-child,
+  .broker-view tfoot td:last-child {
+    display: none;
+  }
+  .broker-view tbody tr:last-child {
+    border-bottom: none;
+  }
+  .broker-view tfoot tr {
+    border-top: 2px solid var(--border);
+    border-bottom: none;
+  }
+  .broker-view tbody td:last-child {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+  .broker-view tfoot td[colspan='3'] {
+    grid-column: 2 / -1;
+  }
 }
 .positions .group-row td {
   background: var(--surface-2);

@@ -9,22 +9,76 @@ import { parseAppData } from '../data/schema';
 import { fetchPrices, priceSource, type PriceSetup } from '../data/prices';
 import { fetchUsdIls } from '../data/fx';
 
-type Action =
+/** What is owned and how it got there. */
+export type Books = Pick<AppData, 'categories' | 'transactions'>;
+
+/** The part of the data a change touched, as it was before or after it; a price is undefined when there was none. */
+type Part = Partial<Books & Pick<AppData, 'fx'>> & { prices?: Record<string, PriceQuote | undefined> };
+
+export type Action =
   | { type: 'replace'; data: AppData }
+  | { type: 'setBooks'; books: Partial<Books> }
+  | { type: 'restore'; part: Part }
   | { type: 'upsertCategory'; category: Category }
   | { type: 'deleteCategory'; id: Id }
   | { type: 'moveCategory'; id: Id; delta: -1 | 1 }
   | { type: 'setPrices'; quotes: Record<string, PriceQuote> }
   | { type: 'setManualPrice'; ticker: string; priceUsd: number; asOf: string }
+  | { type: 'setManualPrices'; prices: Record<string, number>; asOf: string }
   | { type: 'setFx'; fx: FxQuote | null }
   | { type: 'updateSettings'; patch: Partial<Settings> }
   | { type: 'recordTransaction'; tx: Transaction }
   | { type: 'undoTransaction'; id: Id };
 
+/** The changes that can be said and undone: to what is owned, or to a price or the rate typed by hand. */
+export type ChangeAction = Extract<
+  Action,
+  {
+    type:
+      | 'setBooks'
+      | 'upsertCategory'
+      | 'deleteCategory'
+      | 'moveCategory'
+      | 'recordTransaction'
+      | 'undoTransaction'
+      | 'setManualPrice'
+      | 'setManualPrices'
+      | 'setFx';
+  }
+>;
+
+/** What an action touches, taken from the data before or after it. */
+function partOf(data: AppData, action: ChangeAction): Part {
+  if (action.type === 'setManualPrice') return { prices: { [action.ticker]: data.prices[action.ticker] } };
+  if (action.type === 'setManualPrices') {
+    return { prices: Object.fromEntries(Object.keys(action.prices).map((t) => [t, data.prices[t]])) };
+  }
+  if (action.type === 'setFx') return { fx: data.fx };
+  return { categories: data.categories, transactions: data.transactions };
+}
+
+/** Whether that part of the data is still exactly this. */
+function isStill(part: Part, data: AppData): boolean {
+  return (
+    (part.categories === undefined || part.categories === data.categories) &&
+    (part.transactions === undefined || part.transactions === data.transactions) &&
+    (part.fx === undefined || part.fx === data.fx) &&
+    Object.entries(part.prices ?? {}).every(([t, q]) => JSON.stringify(q) === JSON.stringify(data.prices[t]))
+  );
+}
+
 export function reducer(state: AppData, action: Action): AppData {
   switch (action.type) {
     case 'replace':
       return action.data;
+    case 'setBooks':
+      return { ...state, ...action.books };
+    case 'restore': {
+      const { prices, ...rest } = action.part;
+      const all: Record<string, PriceQuote | undefined> = { ...state.prices, ...prices };
+      const known = Object.entries(all).filter((e): e is [string, PriceQuote] => e[1] !== undefined);
+      return { ...state, ...rest, prices: prices ? Object.fromEntries(known) : state.prices };
+    }
     case 'upsertCategory': {
       const exists = state.categories.some((c) => c.id === action.category.id);
       const categories = exists
@@ -48,6 +102,16 @@ export function reducer(state: AppData, action: Action): AppData {
       return {
         ...state,
         prices: { ...state.prices, [action.ticker]: { priceUsd: action.priceUsd, asOf: action.asOf, source: 'manual' } },
+      };
+    case 'setManualPrices':
+      return {
+        ...state,
+        prices: {
+          ...state.prices,
+          ...Object.fromEntries(
+            Object.entries(action.prices).map(([t, priceUsd]) => [t, { priceUsd, asOf: action.asOf, source: 'manual' as const }]),
+          ),
+        },
       };
     case 'setFx':
       return { ...state, fx: action.fx };
@@ -84,24 +148,32 @@ export interface MarketStatus {
   fxError: string | null;
 }
 
+/** The last change, said on every page until the next one, with a way back (and forth). */
+export interface Notice {
+  text: string;
+  undone: boolean;
+}
+
 export interface AppActions {
-  /** Replace the data with an edited version of it (merge, split, import). */
-  replaceData(data: AppData): void;
+  /**
+   * Make a change (to shares, cash, categories, purchases, sales, a price or the rate) and say what was
+   * done, with Undo: for everything a person does from a dialog that then closes.
+   */
+  change(text: string, action: ChangeAction): void;
+  /** Take back the change the notice is about, or do it again when it was just taken back. */
+  undoChange(): void;
+  dismissNotice(): void;
   /**
    * Replace everything with data from elsewhere (a backup, the sample, or nothing): prices and the
    * exchange rate are fetched again for it.
    */
   startOver(data: AppData): void;
-  upsertCategory(category: Category): void;
-  deleteCategory(id: Id): void;
-  moveCategory(id: Id, delta: -1 | 1): void;
   setManualPrice(ticker: string, priceUsd: number): void;
   /** Prices found elsewhere (e.g. checking a stock that is added). */
   addPrices(quotes: Record<string, PriceQuote>): void;
   setManualFx(usdIls: number): void;
   updateSettings(patch: Partial<Settings>): void;
   recordTransaction(tx: Transaction): void;
-  undoTransaction(id: Id): void;
   /** Fetch prices for every held/target ticker (or the given ones) and the USD/ILS rate. */
   refreshMarket(tickers?: string[]): Promise<void>;
 }
@@ -110,6 +182,7 @@ export interface AppContextValue {
   data: AppData;
   actions: AppActions;
   market: MarketStatus;
+  notice: Notice | null;
   /** Problem loading saved data (shown once as a banner). */
   loadError: string | null;
   /** Problem saving data (e.g. storage full or disabled). */
@@ -140,6 +213,21 @@ export function priceMap(prices: Record<string, PriceQuote>): Record<string, num
   return out;
 }
 
+/**
+ * Data another copy saved, keeping this copy's own objects for the categories and the recorded purchases
+ * where they are the same: a price that arrived there is no change to them.
+ */
+function keepSame(mine: AppData, theirs: AppData): AppData {
+  const own = parseAppData(JSON.parse(JSON.stringify(mine)));
+  if (!own.ok) return theirs;
+  const same = (k: keyof Books) => JSON.stringify(own.data[k]) === JSON.stringify(theirs[k]);
+  return {
+    ...theirs,
+    ...(same('categories') ? { categories: mine.categories } : {}),
+    ...(same('transactions') ? { transactions: mine.transactions } : {}),
+  };
+}
+
 /** `source`: the price source asked last; one chosen in another copy counts as asked, since that copy asks it. */
 type LastMarket = Omit<MarketStatus, 'sourceChanged'> & { source: string | null };
 
@@ -164,6 +252,11 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
 
   const dataRef = useRef(data);
   dataRef.current = data;
+
+  /** The last change and what the data was right after it: once anything else changed, it is old news. */
+  const [lastChange, setLastChange] = useState<(Notice & { before: Part; after: Part }) | null>(null);
+  const lastChangeRef = useRef(lastChange);
+  lastChangeRef.current = lastChange;
 
   // Persist every change (except data that just came from storage, which is already saved).
   const fromStorage = useRef<AppData | null>(null);
@@ -198,7 +291,8 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
       }
       const parsed = parseAppData(json);
       if (!parsed.ok) return;
-      fromStorage.current = parsed.data;
+      const incoming = keepSame(dataRef.current, parsed.data);
+      fromStorage.current = incoming;
       // What is saved can be read now (e.g. a backup restored in the other copy).
       setLoadError(null);
       // A price source chosen there (maybe a key still being typed) is that copy's to ask, and the prices
@@ -206,8 +300,8 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
       const source = priceSource(parsed.data.settings);
       if (source !== priceSource(dataRef.current.settings)) setMarket((m) => (m.source === null ? m : asking(m, source)));
       // Known at once, for an answer that arrives before this is drawn.
-      dataRef.current = parsed.data;
-      dispatch({ type: 'replace', data: parsed.data });
+      dataRef.current = incoming;
+      dispatch({ type: 'replace', data: incoming });
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -278,7 +372,22 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
 
   const actions = useMemo<AppActions>(
     () => ({
-      replaceData: (d) => dispatch({ type: 'replace', data: d }),
+      change: (text, action) => {
+        const before = partOf(dataRef.current, action);
+        dataRef.current = reducer(dataRef.current, action);
+        const after = partOf(dataRef.current, action);
+        dispatch({ type: 'restore', part: after });
+        setLastChange({ text, undone: false, before, after });
+      },
+      undoChange: () => {
+        const last = lastChangeRef.current;
+        if (!last || !isStill(last.after, dataRef.current)) return;
+        const restore: Action = { type: 'restore', part: last.before };
+        dataRef.current = reducer(dataRef.current, restore);
+        dispatch(restore);
+        setLastChange({ text: last.text, undone: !last.undone, before: last.after, after: last.before });
+      },
+      dismissNotice: () => setLastChange(null),
       startOver: (d) => {
         // New data: fetch everything again (prices and the exchange rate) once it has stocks.
         requested.current.clear();
@@ -291,9 +400,6 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
         dispatch({ type: 'replace', data: d });
         setGeneration((g) => g + 1);
       },
-      upsertCategory: (category) => dispatch({ type: 'upsertCategory', category }),
-      deleteCategory: (id) => dispatch({ type: 'deleteCategory', id }),
-      moveCategory: (id, delta) => dispatch({ type: 'moveCategory', id, delta }),
       addPrices: (quotes) => dispatch({ type: 'setPrices', quotes }),
       setManualPrice: (ticker, priceUsd) =>
         dispatch({ type: 'setManualPrice', ticker, priceUsd, asOf: new Date().toISOString() }),
@@ -301,7 +407,6 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
         dispatch({ type: 'setFx', fx: { usdIls, asOf: new Date().toISOString(), source: 'manual' } }),
       updateSettings: (patch) => dispatch({ type: 'updateSettings', patch }),
       recordTransaction: (tx) => dispatch({ type: 'recordTransaction', tx }),
-      undoTransaction: (id) => dispatch({ type: 'undoTransaction', id }),
       refreshMarket,
     }),
     [refreshMarket],
@@ -314,9 +419,10 @@ export function AppStateProvider({ children, initialData }: { children: ReactNod
     return { ...m, sourceChanged };
   }, [lastMarket, data.settings]);
 
+  const notice = lastChange && isStill(lastChange.after, data) ? lastChange : null;
   const value = useMemo(
-    () => ({ data, actions, market, loadError, saveError }),
-    [data, actions, market, loadError, saveError],
+    () => ({ data, actions, market, notice, loadError, saveError }),
+    [data, actions, market, notice, loadError, saveError],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

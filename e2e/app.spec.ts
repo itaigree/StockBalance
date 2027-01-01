@@ -7,7 +7,7 @@ test('first run: sample data, live prices and the broker view', async ({ page })
   await page.getByRole('button', { name: 'Load sample data' }).click();
   await expect(page.getByRole('heading', { name: 'Pension' })).toBeVisible();
   // The stubbed "live" price replaced the sample price.
-  await expect(page.getByRole('region', { name: 'Pension' }).getByRole('button', { name: /\$575\.30/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pension' }).getByRole('cell', { name: '$575.30' })).toBeVisible();
   await expect(page.getByText('3.6512')).toBeVisible();
   await page.getByText('Broker view').click();
   const voo = page.locator('.broker-view tr', { hasText: 'VOO' });
@@ -26,7 +26,7 @@ test('create a category, with validation', async ({ page }) => {
   await dialog.getByLabel('Ticker, row 2').fill('BND');
   await dialog.getByLabel('Target percent, row 2').fill('20');
   await dialog.getByRole('button', { name: 'Save category' }).click();
-  await expect(dialog.getByText('Please fix the highlighted fields.')).toBeVisible();
+  await expect(dialog.getByText('Targets add up to 90.00%; they must add up to 100%.')).toBeVisible();
   await dialog.getByLabel('Target percent, row 2').fill('30');
   await dialog.getByRole('button', { name: 'Save category' }).click();
   await expect(dialog).toBeHidden();
@@ -46,7 +46,7 @@ test('invest, record, check holdings and the category page, undo', async ({ page
 
   const orders = page.getByRole('region', { name: 'Orders to place' });
   await expect(orders).toBeVisible();
-  const rows = orders.locator('tbody tr');
+  const rows = orders.locator('tbody tr.order-row');
   const count = await rows.count();
   expect(count).toBeGreaterThan(0);
   const planned: Record<string, number> = {};
@@ -77,13 +77,13 @@ test('invest, record, check holdings and the category page, undo', async ({ page
   await expect(page.getByRole('region', { name: 'Kids purchases' }).locator('tbody tr')).toHaveCount(1);
   await expect(page.getByRole('img', { name: /^Now: VOO/ })).toBeVisible();
 
-  // …and can be undone from "All purchases" on the Portfolio page.
+  // …and can be undone from the history.
   await page.getByRole('link', { name: 'Portfolio' }).click();
-  await page.getByText('All purchases').click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
   await page.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('button', { name: 'Undo purchase' }).click();
-  await expect(page.getByText('None recorded yet')).toBeVisible();
+  await expect(page.getByText(/^Nothing is recorded yet/)).toBeVisible();
   const reverted = await page.evaluate(() => JSON.parse(localStorage.getItem('stockbalance:data')!));
   expect(reverted.categories.find((c: { id: string }) => c.id === 'sample-pension').holdings).toEqual({ VOO: 40, VXUS: 150, BND: 60 });
   expect(reverted.categories.find((c: { id: string }) => c.id === 'sample-kids').cashIls).toBeCloseTo(250, 6);
@@ -102,11 +102,13 @@ test('phone: correct a number of shares, then record a sale, also after a reload
 
   // Only the number changes.
   const card = page.getByRole('region', { name: 'Kids' });
-  await card.getByRole('button', { name: '3.5', exact: true }).click();
+  await card.getByRole('button', { name: 'VOO in Kids' }).click();
+  await noSidewaysScroll();
+  await page.getByRole('button', { name: 'Correct the number of shares' }).click();
   await page.getByLabel('Shares of VOO owned by Kids').fill('6');
   await noSidewaysScroll();
   await page.getByRole('button', { name: 'Save shares' }).click();
-  await expect(card.getByRole('button', { name: '6', exact: true })).toBeVisible();
+  await expect(card.getByRole('cell', { name: '6', exact: true })).toBeVisible();
   expect(await kids()).toMatchObject({ holdings: { VOO: 6, BND: 5 }, cashIls: 250 });
 
   // A sale adds its money to the cash: 2 × $575.30 × 3.6512.
@@ -120,12 +122,13 @@ test('phone: correct a number of shares, then record a sale, also after a reload
   await dialog.getByRole('button', { name: 'Record sale' }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
-  await expect(card.getByRole('button', { name: '4', exact: true })).toBeVisible();
+  await expect(card.getByRole('cell', { name: '4', exact: true })).toBeVisible();
   expect(await kids()).toMatchObject({ holdings: { VOO: 4, BND: 5 }, cashIls: 4451.07 });
 
-  await page.getByText('All purchases and sales').click();
+  await page.getByRole('button', { name: 'History and undo' }).click();
   await expect(page.getByRole('article', { name: /^Sale on/ })).toContainText('$1,150.60 · ₪4,201.07 added to cash');
   await noSidewaysScroll();
+  await page.getByRole('link', { name: '‹ Portfolio' }).click();
   await page.getByRole('link', { name: 'Kids' }).click();
   await expect(page.getByRole('region', { name: 'Kids sales' })).toContainText('2 VOO at $575.30');
   await noSidewaysScroll();
@@ -144,7 +147,7 @@ test('phone: move between categories, sell, and choose what to buy without the s
   await page.getByRole('button', { name: 'Load sample data' }).click();
   await expect(page.getByText('3.6512')).toBeAttached();
 
-  await page.getByRole('button', { name: 'Move between categories' }).click();
+  await page.getByRole('button', { name: 'Move shares or cash' }).click();
   await page.getByLabel('From').selectOption({ label: 'Kids' });
   await page.getByLabel('Shares of VOO to move').fill('1.5');
   await page.getByLabel('Cash to move in ILS').fill('100');
@@ -166,8 +169,8 @@ test('phone: move between categories, sell, and choose what to buy without the s
   await page.getByRole('link', { name: 'Invest', exact: true }).click();
   await page.getByLabel('Amount to invest in ILS').fill('20000');
   const orders = page.getByRole('region', { name: 'Orders to place' });
-  const copy = orders.getByRole('button', { name: /^Copy .* shares of/ });
-  await expect(orders.getByRole('button', { name: 'Buy BND anyway' })).toBeVisible();
+  const copy = orders.getByRole('button', { name: /^Copy .* shares? of/ });
+  await expect(orders.getByRole('button', { name: 'Buy anyway: BND' })).toBeVisible();
   await expect(copy).toHaveText(['7', '17', '1']);
   for (const t of ['VOO', 'VXUS', 'QQQ']) await expect(orders.getByRole('button', { name: `Skip ${t}…` })).toBeVisible();
   await fits();
@@ -328,4 +331,93 @@ test('narrow phone: order lines that do not fit go to two lines inside the recei
   // On a wider phone the same orders fit on one line each again.
   await page.setViewportSize({ width: 430, height: 780 });
   await expect(orders.locator('table.orders-stacked')).toHaveCount(0);
+});
+
+test('phone: Back closes an open dialog, asks when something was typed, and then leaves the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load sample data' }).click();
+  await page.getByRole('link', { name: 'Invest', exact: true }).click();
+  await page.getByLabel('Amount to invest in ILS').fill('10000');
+  const dialog = page.getByRole('dialog');
+  const open = () => page.getByRole('button', { name: 'I made a purchase' }).click();
+
+  await open();
+  await page.evaluate(() => history.back());
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/invest$/);
+
+  await open();
+  await dialog.getByLabel('Price paid for BND').fill('73.33');
+  await page.evaluate(() => history.back());
+  await expect(dialog.getByRole('alert')).toContainText('Close without saving what you typed?');
+  await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog.getByLabel('Price paid for BND')).toHaveValue('73.33');
+  // A reload in the middle brings the dialog back as it was.
+  await page.reload();
+  await expect(dialog.getByLabel('Price paid for BND')).toHaveValue('73.33');
+  await page.evaluate(() => history.back());
+  await dialog.getByRole('button', { name: 'Discard' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/invest$/);
+
+  // One dialog in another one's place, closed by hand: Back then leaves the page at once.
+  await page.getByRole('link', { name: 'Portfolio' }).click();
+  await page.getByRole('button', { name: 'VOO in Pension' }).click();
+  await page.getByRole('button', { name: 'Correct the number of shares' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/#\/invest$/);
+});
+
+test('phone: the confirmation is in sight after recording from further down, and no Back press does nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load sample data' }).click();
+  await page.getByRole('link', { name: 'Invest', exact: true }).click();
+  await page.getByLabel('Amount to invest in ILS').fill('10000');
+  const dialog = page.getByRole('dialog');
+  await page.evaluate(() => scrollBy(0, 400));
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(200);
+  await page.getByRole('button', { name: 'I made a purchase' }).click();
+  await dialog.getByRole('button', { name: 'Record purchase' }).click();
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(400);
+  await expect(page.getByRole('heading', { name: 'Purchase recorded' })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => [scrollY, history.scrollRestoration])).toEqual([0, 'auto']);
+
+  // To another page from inside a dialog, and back: one press.
+  await page.getByLabel('Amount to invest in ILS').fill('10000');
+  await page.getByRole('link', { name: 'Portfolio' }).click();
+  await page.getByRole('button', { name: 'I bought shares' }).click();
+  await dialog.getByRole('button', { name: 'record them there' }).click();
+  await expect(page).toHaveURL(/#\/invest$/);
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/#\/portfolio$/);
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/#\/invest$/);
+
+  // A reload with an untouched dialog open closes it, and leaves nothing behind.
+  await page.getByRole('button', { name: 'I made a purchase' }).click();
+  await expect(dialog).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Amount to invest in ILS')).toHaveValue('10,000');
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(300);
+  await page.evaluate(() => history.back());
+  await expect(page).not.toHaveURL(/#\/invest$/);
+
+  // Deleting a category from its own page goes to Categories in the dialog's place.
+  await page.goto('/#/categories');
+  await page.getByRole('link', { name: /^Kids/ }).click();
+  await expect(page).toHaveURL(/#\/category\//);
+  await page.getByRole('button', { name: 'More…' }).click();
+  await page.getByRole('button', { name: /^Delete category/ }).click();
+  await dialog.getByRole('button', { name: 'Delete category' }).click();
+  await expect(page).toHaveURL(/#\/categories$/);
+  await page.evaluate(() => history.back());
+  await expect(page.getByText(/no longer exists/)).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/#\/categories$/);
 });

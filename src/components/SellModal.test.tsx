@@ -4,19 +4,17 @@ import type { AppData } from '../types';
 import { renderApp, sample, savedData } from '../test-utils';
 
 const category = (data: AppData, name: string) => data.categories.find((c) => c.name === name)!;
-/** The number of shares of a stock in a category's table, which is pressed to correct it. */
-const sharesButton = (region: string, ticker: string) => {
-  const table = within(screen.getByRole('region', { name: region })).getByRole('columnheader', { name: 'Shares' }).closest('table')!;
-  const row = within(table)
-    .getAllByRole('row')
-    .find((r) => r.querySelector('.ticker')?.textContent === ticker)!;
-  return within(row).getByTitle('Correct the number of shares, or record a sale');
+type User = ReturnType<typeof renderApp>['user'];
+/** Presses a stock in a category's table, and "Correct the number of shares". */
+const correct = async (user: User, stock: string) => {
+  await user.click(screen.getByRole('button', { name: stock }));
+  await user.click(screen.getByRole('button', { name: 'Correct the number of shares' }));
 };
 
 describe('correcting the number of shares', () => {
   it('changes only the number: no cash moves and nothing is recorded', async () => {
     const { user } = renderApp('portfolio', sample());
-    await user.click(sharesButton('Kids', 'VOO'));
+    await correct(user, 'VOO in Kids');
     const dialog = screen.getByRole('dialog', { name: 'VOO in Kids' });
     expect(dialog).toHaveTextContent("Kids's cash stays ₪250.00");
     const field = within(dialog).getByLabelText('Shares of VOO owned by Kids');
@@ -34,7 +32,7 @@ describe('correcting the number of shares', () => {
 
   it('removes a stock set to 0, and refuses what is not a number', async () => {
     const { user } = renderApp('category/sample-investments', sample());
-    await user.click(sharesButton('Stocks now and target', 'AAPL'));
+    await correct(user, 'AAPL in Investments');
     const field = screen.getByLabelText('Shares of AAPL owned by Investments');
     await user.clear(field);
     await user.type(field, '0,5');
@@ -71,7 +69,7 @@ describe('recording a sale', () => {
 
   it('adds what was really received when tax was taken off', async () => {
     const { user } = renderApp('category/sample-kids', sample());
-    await user.click(sharesButton('Stocks now and target', 'VOO'));
+    await correct(user, 'VOO in Kids');
     await user.click(screen.getByRole('button', { name: 'Record the sale' }));
     const dialog = screen.getByRole('dialog', { name: 'Record a sale from Kids' });
     expect(within(dialog).getByLabelText('Shares of VOO sold from Kids')).toHaveFocus();
@@ -115,8 +113,8 @@ describe('recording a sale', () => {
     await user.click(screen.getByRole('button', { name: 'Record sale' }));
     await waitFor(() => expect(category(savedData(), 'Investments').cashIls).toBe(6660));
 
-    await user.click(screen.getByText('All purchases and sales'));
-    const card = screen.getByRole('article', { name: /^Sale on/ });
+    await user.click(screen.getByRole('button', { name: 'History and undo' }));
+    const card = await screen.findByRole('article', { name: /^Sale on/ });
     expect(card).toHaveTextContent('$1,800.00 · ₪6,660.00 added to cash');
     await user.click(within(card).getByRole('button', { name: 'Undo' }));
     await user.click(screen.getByRole('button', { name: 'Undo sale' }));

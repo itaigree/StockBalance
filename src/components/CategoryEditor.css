@@ -17,15 +17,23 @@
   flex-wrap: wrap;
   gap: 0.35rem;
 }
-.swatch {
+/* The circle takes its colour from the button's text colour; on a touch screen the button is larger than the circle. */
+.color-choice {
+  padding: 0;
+  border: none;
+  background: none;
+  justify-content: center;
+}
+.color-choice::before {
+  content: '';
   width: 1.7rem;
   height: 1.7rem;
-  padding: 0;
   border-radius: 50%;
   border: 2px solid var(--surface);
+  background: currentColor;
   box-shadow: 0 0 0 1px var(--border);
 }
-.swatch.selected {
+.color-choice.selected::before {
   box-shadow: 0 0 0 2px var(--text);
 }
 .stock-rows td {
@@ -38,6 +46,10 @@
   font-family: var(--mono);
   text-transform: uppercase;
 }
+/* A category's part of an order has up to 6 decimals: "83.795612" has to fit. */
+.modal .stock-rows td:nth-child(3) .number-field.narrow input[type='text'] {
+  width: 8.8rem;
+}
 .stock-rows tr.has-error .ticker-input {
   border-color: var(--bad);
 }
@@ -48,12 +60,54 @@
 .category-form.stack > * + * {
   margin-top: 1.1rem;
 }
+/* Asks before a stock the category owns goes with its line. */
+.remove-ask {
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.remove-ask p {
+  margin: 0 0 0.5rem;
+}
+@media (pointer: coarse) {
+  /* As high as the others; its column has no room to be as wide. */
+  .stock-rows .icon-button {
+    min-width: 28px;
+  }
+  .color-field {
+    flex: 1 1 100%;
+  }
+  .swatches {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .color-choice {
+    flex: 0 1 44px;
+    height: 44px;
+  }
+}
 @media (max-width: 640px) {
   .stock-rows .ticker-input {
-    width: 5.2rem;
+    width: 4.9rem;
   }
-  .stock-rows .number-field.narrow input[type='text'] {
-    width: 3.6rem;
+  .modal .stock-rows .number-field.narrow input[type='text'] {
+    width: 4rem;
+    padding-inline: 0.4rem;
+  }
+  /* The shares get all the room the other columns leave. */
+  .stock-rows td:nth-child(3):not([colspan]) {
+    width: 100%;
+  }
+  .stock-rows td:nth-child(3) .number-field {
+    display: flex;
+  }
+  /* "= 15% of the category" */
+  .stock-rows td .small-text {
+    white-space: normal;
+  }
+  .modal .stock-rows td:nth-child(3) .number-field.narrow input[type='text'] {
+    width: 100%;
+    min-width: 3.5rem;
   }
   .stock-rows th,
   .stock-rows td {

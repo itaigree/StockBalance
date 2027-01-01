@@ -67,8 +67,6 @@ describe('categoryPurchaseSummary', () => {
     expect(s.totals.shares).toEqual({ VTI: 6, VT: 1 });
     expect(s.totals.avgPriceUsd).toEqual({ VTI: 270.52, VT: 103.12 });
     expect(s.totals.spentUsd).toBeCloseTo(1726.24, 9);
-    expect(s.totals.leftoverUsd).toBeCloseTo(5600 / 3.6622 + 800 / 3.7759 - 1726.24, 9);
-    expect(s.totals.leftoverIls).toBeCloseTo(6400 - 5944.19 - 389.37, 9);
   });
 
   it('includes money kept as cash and other tickers bought, and is empty without purchases', () => {
@@ -109,11 +107,9 @@ describe('categoryPurchaseSummary', () => {
     ]);
     expect(s.totals.shares).toEqual(before.totals.shares);
     expect(s.totals.spentIls).toBe(before.totals.spentIls);
-    expect(s.totals.leftoverIls).toBeCloseTo(before.totals.leftoverIls + 2000, 9);
-    expect(s.totals.leftoverUsd).toBeCloseTo(before.totals.leftoverUsd + 2000 / 3.5, 9);
   });
 
-  it('counts the conversion fee in the dollar amounts, so nothing is left over when the cash is 0', () => {
+  it('counts the conversion fee in the dollar amounts', () => {
     // ₪1,010 at 1 ILS/USD with a 1% fee buys exactly $1,000 of stock.
     const tx: Transaction = {
       id: 'fee',
@@ -126,8 +122,6 @@ describe('categoryPurchaseSummary', () => {
     };
     const s = categoryPurchaseSummary(eitan, [tx]);
     expect(s.rows[0].newMoneyUsd).toBeCloseTo(1000, 9);
-    expect(s.totals.leftoverIls).toBe(0);
-    expect(s.totals.leftoverUsd).toBeCloseTo(0, 9);
   });
 
   it('shows the price of the order a category got, when a stock was bought in two orders', () => {

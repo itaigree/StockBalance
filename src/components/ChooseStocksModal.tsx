@@ -40,6 +40,13 @@ export function ChooseStocksModal({ stocks, categories, current, planFor, wholeS
       if (!next.delete(t)) next.add(t);
       return next;
     });
+  /** Not every ticked stock gets an order: the button says how many do. */
+  const buyLabel =
+    !plan || plan.orders.length === ticked.size
+      ? 'Buy these'
+      : plan.orders.length === 0
+        ? 'Use these'
+        : `Buy ${plan.orders.length} of the ${ticked.size} ticked`;
   const blockedBecause = chosen.length === 0 ? 'Tick at least one stock.' : !plan ? "It can't be worked out now." : null;
 
   return (
@@ -54,7 +61,7 @@ export function ChooseStocksModal({ stocks, categories, current, planFor, wholeS
             Cancel
           </button>
           <button type="button" disabled={blockedBecause !== null} onClick={() => onChoose(chosen)}>
-            Buy these
+            {buyLabel}
           </button>
         </>
       }
@@ -77,7 +84,7 @@ export function ChooseStocksModal({ stocks, categories, current, planFor, wholeS
                     {categories
                       .filter((c) => mergedTargets(c).some((x) => x.ticker === t))
                       .map((c) => (
-                        <span key={c.id} className="nowrap">
+                        <span key={c.id} className="choose-owner">
                           <span className="dot" style={{ background: c.color }} />
                           {c.name}
                         </span>
@@ -105,7 +112,7 @@ export function ChooseStocksModal({ stocks, categories, current, planFor, wholeS
             );
           })}
         </fieldset>
-        <div className="row">
+        <div className="row tick-links">
           <button type="button" className="link-button" onClick={() => setTicked(new Set(stocks))}>
             Tick all
           </button>

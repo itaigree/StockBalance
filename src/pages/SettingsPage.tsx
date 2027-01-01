@@ -12,6 +12,8 @@ import { NumberField, UNREADABLE } from '../components/NumberField';
 import { RestoreBackup } from '../components/RestoreBackup';
 import { COFFEE_QR, COFFEE_URL } from '../lib/coffee';
 import { fmtAgo, fmtDateTime } from '../lib/format';
+import { forgetInvest } from '../lib/investDraft';
+import { clearRecordForm } from '../lib/recordForm';
 import './SettingsPage.css';
 
 const PROVIDERS: { id: PriceProviderSetting; label: string; help: string }[] = [
@@ -384,6 +386,8 @@ export function SettingsPage() {
                 disabled={deleteText !== 'DELETE'}
                 onClick={() => {
                   actions.startOver(emptyData());
+                  forgetInvest();
+                  clearRecordForm();
                   // The last backup no longer describes what is here.
                   backup.forget();
                   closeDelete();

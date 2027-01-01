@@ -5,8 +5,8 @@ import { renderApp, sample, savedData } from '../test-utils';
 
 /** "VOO 4" for each order on the Invest page. */
 const orders = () =>
-  screen.queryAllByRole('button', { name: /^Copy \S+ shares of/ }).map((b) => {
-    const [, n, t] = b.getAttribute('aria-label')!.match(/^Copy (\S+) shares of (.+)$/)!;
+  screen.queryAllByRole('button', { name: /^Copy \S+ shares? of/ }).map((b) => {
+    const [, n, t] = b.getAttribute('aria-label')!.match(/^Copy (\S+) shares? of (.+)$/)!;
     return `${t} ${n}`;
   });
 const invest = async (data: AppData = sample(), amount = '20000') => {
@@ -109,7 +109,7 @@ describe('choosing what to buy', () => {
     await user.click(screen.getByRole('button', { name: 'Skip VXUS…' }));
     await user.click(screen.getByRole('button', { name: 'Skip VXUS' }));
     expect(orders().map((o) => o.split(' ')[0]).sort()).toEqual(['BND', 'QQQ', 'VOO']);
-    await user.click(screen.getByRole('button', { name: 'Buy VXUS again' }));
+    await user.click(screen.getByRole('button', { name: 'Buy again: VXUS' }));
     expect(orders()).toEqual(chosen);
   });
 });

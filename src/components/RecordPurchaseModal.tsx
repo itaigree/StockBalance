@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Id } from '../types';
 import { transactionFromPlan, type PlanResult } from '../engine';
 import { useApp } from '../state/AppState';
 import { newId } from '../lib/ids';
-import { dateFieldIso, fmtIls, fmtOrderShares, fmtRate, fmtUsd, isTicker, listWords, normalizeTicker, todayLocal } from '../lib/format';
+import { dateFieldIso, fmtIls, fmtOrderShares, fmtUsd, isTicker, listWords, normalizeTicker, todayLocal } from '../lib/format';
 import { soldNear } from '../lib/washSale';
 import { Modal } from './Modal';
-import { placedShares } from './PlanResultView';
+import { placedShares } from '../lib/placed';
+import { clearRecordForm, loadRecordForm, saveRecordForm, type ExtraRow, type RecordForm } from '../lib/recordForm';
 import { NumberField } from './NumberField';
 import { TickerCheckNote, useTickerChecks } from './TickerCheckNote';
 import { BoughtBackNote } from './WashSaleNote';
@@ -24,14 +25,8 @@ interface Props {
   placed?: string[];
 }
 
-/** A stock bought that wasn't in the plan; it goes entirely to one category. */
-interface ExtraRow {
-  key: string;
-  ticker: string;
-  shares: number | null;
-  price: number | null;
-  categoryId: string;
-}
+/** Marks the added stocks filled in from ticks. */
+const GONE = 'gone:';
 
 /** Record the purchase: exactly as recommended, or with what was actually bought instead. */
 export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, onClose, onRecorded, placed = [] }: Props) {
@@ -41,59 +36,82 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
   const [start] = useState(() => {
     const ticked = placedShares(placed);
     const inPlan = (t: string) => plan.orders.some((o) => o.ticker === t);
-    const any = plan.orders.some((o) => ticked.has(o.ticker));
+    const any = ticked.size > 0;
     const shares = plan.orders.map((o) => (any ? (ticked.get(o.ticker) ?? 0) : o.shares));
     return {
       shares,
       unticked: plan.orders.filter((o) => any && !ticked.has(o.ticker)).map((o) => o.ticker),
       changed: plan.orders.flatMap((o, i) => (shares[i] > 0 && shares[i] !== o.shares ? [`${fmtOrderShares(shares[i])} ${o.ticker}`] : [])),
-      /** Ticked, and no longer in the plan. */
+      /** Ticked, and no longer in the plan: filled in as added stocks. */
       gone: [...ticked].filter(([t]) => !inPlan(t)).map(([t, n]) => `${fmtOrderShares(n)} ${t}`),
+      extras: [...ticked]
+        .filter(([t]) => !inPlan(t))
+        .map(([t, n]): ExtraRow => {
+          const owners = data.categories.filter((c) => c.targets.some((x) => x.ticker === t));
+          // Which category it was for isn't known when several have it: the person says.
+          return { key: `${GONE}${t}`, ticker: t, shares: n, price: null, categoryId: owners.length === 1 ? owners[0].id : '' };
+        }),
     };
   });
-  const startMode = start.unticked.length + start.changed.length + start.gone.length > 0 ? 'different' : 'exact';
-  const [mode, setMode] = useState<'exact' | 'different'>(startMode);
+  const startMode = plan.orders.length === 0 || start.unticked.length + start.changed.length + start.gone.length > 0 ? 'different' : 'exact';
+  /** What was typed before the app was reloaded, or before the purchase was undone. */
+  const [typed] = useState(() => loadRecordForm(plan));
+  // Ticks changed since are newer than that form: a stock whose own tick changed starts from it again. The
+  // prices, the rate, the date, the stocks added by hand and the shares of the other stocks are kept.
+  const [from] = useState<Pick<RecordForm, 'mode' | 'extras'> & { shares: (number | null)[] }>(() => {
+    if (!typed) return { mode: startMode, shares: start.shares, extras: start.extras };
+    const then = placedShares(typed.placed);
+    const now = placedShares(placed);
+    const sameTicks = then.size === now.size && [...now].every(([t, n]) => then.get(t) === n);
+    if (sameTicks) return { mode: typed.mode, shares: typed.rows.map((r) => r.shares), extras: typed.extras };
+    const kept = (t: string) => typed.mode === 'different' && then.size > 0 === now.size > 0 && then.get(t) === now.get(t);
+    const shares = plan.orders.map((o, i) => (kept(o.ticker) && typed.rows[i] ? typed.rows[i].shares : start.shares[i]));
+    const extras = [
+      // (one that was filled in from the same tick and then removed stays removed)
+      ...start.extras.flatMap((x) => (kept(x.ticker) ? typed.extras.filter((y) => y.key === x.key) : [x])),
+      ...typed.extras.filter((x) => !x.key.startsWith(GONE)),
+    ];
+    const asPlanned = extras.length === 0 && plan.orders.length > 0 && shares.every((n, i) => n === plan.orders[i].shares);
+    return { mode: asPlanned ? 'exact' : 'different', shares, extras };
+  });
+  const [mode, setMode] = useState<'exact' | 'different'>(from.mode);
   const [rows, setRows] = useState(() =>
     plan.orders.map((o, i) => ({
       ticker: o.ticker,
       planned: o.shares,
-      shares: start.shares[i] as number | null,
-      price: o.priceUsd as number | null,
+      shares: from.shares[i] as number | null,
+      price: (typed?.rows[i] ? typed.rows[i].price : o.priceUsd) as number | null,
     })),
   );
-  const [extras, setExtras] = useState<ExtraRow[]>([]);
+  const [extras, setExtras] = useState<ExtraRow[]>(from.extras);
   /** Added stocks whose ticker field was left (or that were filled in): only then show their problems. */
-  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const [touched, setTouched] = useState<Set<string>>(() => new Set(from.extras.map((x) => x.key)));
   const touch = (key: string) => setTouched((s) => (s.has(key) ? s : new Set(s).add(key)));
-  const [rate, setRate] = useState<number | null>(usdIls);
-  const [fee, setFee] = useState<number | null>(fxFeePercent);
+  const [rate, setRate] = useState<number | null>(typed?.rate !== undefined ? typed.rate : usdIls);
+  const [fee, setFee] = useState<number | null>(typed?.fee !== undefined ? typed.fee : fxFeePercent);
   const [initialDate] = useState(todayLocal);
-  const [date, setDate] = useState(initialDate);
-  const [note, setNote] = useState('');
+  const [date, setDate] = useState(typed?.date ?? initialDate);
+  const [note, setNote] = useState(typed?.note ?? '');
   const [error, setError] = useState<string | null>(null);
   /** Stocks added here with no price known are checked by getting their price. */
   const tickerChecks = useTickerChecks();
   const needsCheck = (t: string) => isTicker(t) && data.settings.priceProvider !== 'manual' && !(t in data.prices);
-  /** Added stocks whose typed price can't be read (not replaced by the market price meanwhile). */
-  const [unreadablePrice, setUnreadablePrice] = useState<Set<string>>(new Set());
-  const trackPrice = (key: string) => (valid: boolean) =>
-    setUnreadablePrice((s) => {
-      if (valid !== s.has(key)) return s;
-      const next = new Set(s);
-      if (valid) next.delete(key);
-      else next.add(key);
-      return next;
+  /** A price that can't be read stays with its stock, also while the added stocks are out of sight. */
+  const trackPrice = (key: string) => (valid: boolean, text: string) =>
+    setExtras((xs) => {
+      const priceText = valid ? undefined : text;
+      return xs.some((x) => x.key === key && x.priceText !== priceText) ? xs.map((x) => (x.key === key ? { ...x, priceText } : x)) : xs;
     });
 
   const exact = mode === 'exact';
   const knownPrice = (t: string) => data.prices[normalizeTicker(t)]?.priceUsd ?? null;
-  const extraPrice = (x: ExtraRow) => (unreadablePrice.has(x.key) ? null : (x.price ?? knownPrice(x.ticker)));
+  const extraPrice = (x: ExtraRow) => (x.priceText !== undefined ? null : (x.price ?? knownPrice(x.ticker)));
   const extraError = (x: ExtraRow): string | null => {
     const t = normalizeTicker(x.ticker);
     if (!t) return 'Enter the ticker.';
     if (!isTicker(t)) return 'Use letters, digits, "." or "-".';
     if (!(x.shares !== null && x.shares > 0)) return 'Enter the shares bought.';
-    if (unreadablePrice.has(x.key)) return 'Enter the price in numbers only (e.g. 27.50).';
+    if (x.priceText !== undefined) return 'Enter the price in numbers only (e.g. 27.50).';
     const p = extraPrice(x);
     if (!(p !== null && p > 0)) return 'Enter the price paid.';
     if (!data.categories.some((c) => c.id === x.categoryId)) return 'Choose the category.';
@@ -101,19 +119,19 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
   };
 
   /** With the recommended shares, only the prices paid are entered (filled in from the plan). */
-  const pricesValid = rows.every((r) => r.price !== null && r.price > 0);
-  const rowsValid = exact
-    ? pricesValid
-    : rows.every((r) => r.shares !== null && r.shares >= 0 && (r.shares === 0 || (r.price !== null && r.price > 0)));
+  const wrongShares = (r: (typeof rows)[number]) => !exact && !(r.shares !== null && r.shares >= 0);
+  const wrongPrice = (r: (typeof rows)[number]) => (exact || (r.shares ?? 0) > 0) && !(r.price !== null && r.price > 0);
+  const firstWrong = rows.find((r) => wrongShares(r) || wrongPrice(r));
+  const rowsValid = firstWrong === undefined;
   const extrasValid = exact || extras.every((x) => !extraError(x));
   const anyBought = exact ? plan.orders.length > 0 : rows.some((r) => (r.shares ?? 0) > 0) || extras.length > 0;
-  const rateValid = exact || (rate !== null && rate > 0);
-  const feeValid = exact || (fee !== null && fee >= 0 && fee <= 100);
+  const rateValid = rate !== null && rate > 0;
+  const feeValid = fee !== null && fee >= 0 && fee <= 100;
   const isoDate = dateFieldIso(date);
   const valid = rowsValid && extrasValid && anyBought && rateValid && feeValid && isoDate !== null;
 
-  const usedRate = exact ? usdIls : (rate ?? 0);
-  const usedFee = exact ? fxFeePercent : (fee ?? 0);
+  const usedRate = rate ?? 0;
+  const usedFee = fee ?? 0;
   const totalUsd = exact
     ? plan.orders.reduce((s, o, i) => s + o.shares * (rows[i]?.price ?? 0), 0)
     : rows.reduce((s, r) => s + (r.shares ?? 0) * (r.price ?? 0), 0) +
@@ -121,13 +139,33 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
   const totalIls = usedRate > 0 && usedFee >= 0 ? totalUsd * usedRate * (1 + usedFee / 100) : null;
   /** Anything typed that closing the dialog would throw away. */
   const edited =
-    mode !== startMode ||
-    extras.length > 0 ||
+    JSON.stringify(extras) !== JSON.stringify(start.extras) ||
     note !== '' ||
     date !== initialDate ||
     rate !== usdIls ||
     fee !== fxFeePercent ||
     rows.some((r, i) => r.shares !== start.shares[i] || r.price !== plan.orders[i]?.priceUsd);
+  // Kept while it is typed: a phone may reload the app on the way to the broker's and back.
+  const form: RecordForm = {
+    mode,
+    rows: rows.map(({ ticker, shares, price }) => ({ ticker, shares, price })),
+    extras,
+    ...(rate !== usdIls && { rate }),
+    ...(fee !== fxFeePercent && { fee }),
+    ...(date !== initialDate && { date }),
+    note,
+    placed,
+  };
+  const formKey = JSON.stringify(form);
+  useEffect(() => {
+    if (edited) saveRecordForm(plan, form, true);
+    else clearRecordForm();
+    // The form is all in its key.
+  }, [formKey, edited]);
+  const close = () => {
+    clearRecordForm();
+    onClose();
+  };
   const bought = exact
     ? plan.orders.map((o) => o.ticker)
     : [
@@ -138,10 +176,10 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
   const firstExtraError = extras.filter((x) => touched.has(x.key)).map(extraError).find((e) => e !== null);
   const blockedBecause = valid
     ? null
-    : !rowsValid
-      ? exact
-        ? 'Enter the price you paid for each stock.'
-        : 'Check the shares and prices above.'
+    : firstWrong
+      ? wrongShares(firstWrong)
+        ? `Enter how many shares of ${firstWrong.ticker} you bought (0 if none).`
+        : `Enter the price you paid for ${firstWrong.ticker}.`
       : !extrasValid
         ? firstExtraError
           ? `Finish the added stock: ${firstExtraError}`
@@ -186,7 +224,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
     <Modal
       wide
       title="Record the purchase"
-      onClose={onClose}
+      onClose={close}
       keepOpen={edited}
       footer={
         <>
@@ -195,7 +233,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
               {blockedBecause}
             </span>
           )}
-          <button type="button" className="secondary" onClick={onClose}>
+          <button type="button" className="secondary" onClick={close}>
             Cancel
           </button>
           <button type="submit" form="record-form" disabled={!valid}>
@@ -212,6 +250,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
           record();
         }}
       >
+        {plan.orders.length > 0 && (
         <fieldset className="plain-fieldset record-mode">
           <legend className="visually-hidden">What did you buy?</legend>
           <label className="checkbox">
@@ -223,14 +262,15 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
             I bought something different
           </label>
         </fieldset>
+        )}
 
         {!exact && startMode === 'different' && (
           <div className="banner info">
             {start.gone.length > 0 && (
               <p>
                 You ticked {listWords(start.gone)} as placed, but {start.gone.length === 1 ? "it isn't" : "they aren't"} in the
-                plan any more. If you bought {start.gone.length === 1 ? 'it' : 'them'}, add {start.gone.length === 1 ? 'it' : 'them'}{' '}
-                below.
+                plan any more. {start.gone.length === 1 ? 'It is' : 'They are'} added below: check the category and the price, or
+                remove {start.gone.length === 1 ? 'it' : 'them'} if you didn't buy {start.gone.length === 1 ? 'it' : 'them'}.
               </p>
             )}
             {start.changed.length > 0 && (
@@ -255,83 +295,81 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
         )}
 
         {exact ? (
-          <div className="banner info">
-            <p className="exact-hint">
-              The prices are the ones the plan used. Change any to the price you actually paid, so each category's cash
-              stays right.
-            </p>
-            <ul className="exact-list">
+          <div className="paid-list">
+            <p className="muted">Correct what was different from the plan, so each category's cash stays right.</p>
+            <fieldset className="plain-fieldset amount-lines">
+              <legend>Price you paid per share</legend>
               {plan.orders.map((o, i) => (
-                <li key={o.ticker}>
-                  {fmtOrderShares(o.shares)} × <span className="ticker">{o.ticker}</span> at{' '}
+                <div key={o.ticker} className="amount-line-row">
+                  <span className="amount-line-name">
+                    {fmtOrderShares(o.shares)} <span className="ticker">{o.ticker}</span>
+                  </span>
                   <NumberField
                     className="narrow"
                     prefix="$"
                     decimals={2}
                     value={rows[i]?.price ?? null}
+                    wrong={wrongPrice(rows[i])}
                     aria-label={`Price paid for ${o.ticker}`}
                     onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, price: v } : x)))}
                   />
-                </li>
+                </div>
               ))}
-            </ul>
-            <div>
-              Total {fmtUsd(totalUsd)}
-              {totalIls !== null && ` · ${fmtIls(totalIls)} (rate ${fmtRate(usedRate)}${usedFee > 0 ? ` + ${usedFee}% fee` : ''})`}
-            </div>
+            </fieldset>
           </div>
         ) : (
           <>
-            <p className="muted">
-              Correct the shares and prices to what your broker executed (0 if you didn't buy a stock), and add any stock you
-              bought instead. Recommended stocks are split between the categories as planned; an added stock goes to the
-              category you choose.
-            </p>
-            <div className="table-wrap">
-              <table className="record-table record-planned">
-                <thead>
-                  <tr>
-                    <th>Stock</th>
-                    <th className="num">Planned</th>
-                    <th className="num">Shares bought</th>
-                    <th className="num">Price paid (USD)</th>
-                    <th className="num">Cost</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={r.ticker}>
-                      <td className="ticker rt-ticker">{r.ticker}</td>
-                      <td className="num muted rt-planned" data-label="Planned">
-                        {fmtOrderShares(r.planned)}
-                      </td>
-                      <td className="num rt-shares" data-label="Shares bought">
-                        <NumberField
-                          className="narrow"
-                          value={r.shares}
-                          aria-label={`Shares of ${r.ticker} bought`}
-                          onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, shares: v } : x)))}
-                        />
-                      </td>
-                      <td className="num rt-price" data-label="Price paid">
-                        <NumberField
-                          className="narrow"
-                          prefix="$"
-                          decimals={2}
-                          value={r.price}
-                          aria-label={`Price paid for ${r.ticker}`}
-                          onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, price: v } : x)))}
-                        />
-                      </td>
-                      <td className="num rt-cost" data-label="Cost">
-                        {fmtUsd((r.shares ?? 0) * (r.price ?? 0))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!rowsValid && <p className="error-text">Enter the shares bought (0 if none) and a price above 0 for each stock.</p>}
+            {rows.length > 0 && (
+              <>
+                <p className="muted">Type what your broker really bought: 0 for a stock you didn't buy.</p>
+                <div className="table-wrap">
+                  <table className="record-table record-planned">
+                    <thead>
+                      <tr>
+                        <th>Stock</th>
+                        <th className="num">Planned</th>
+                        <th className="num">Shares bought</th>
+                        <th className="num">Price paid (USD)</th>
+                        <th className="num">Cost</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={r.ticker}>
+                          <td className="ticker rt-ticker">{r.ticker}</td>
+                          <td className="num muted rt-planned" data-label="Planned">
+                            {fmtOrderShares(r.planned)}
+                          </td>
+                          <td className="num rt-shares" data-label="Shares bought">
+                            <NumberField
+                              className="narrow"
+                              value={r.shares}
+                              wrong={wrongShares(r)}
+                              aria-label={`Shares of ${r.ticker} bought`}
+                              onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, shares: v } : x)))}
+                            />
+                          </td>
+                          <td className="num rt-price" data-label="Price paid">
+                            <NumberField
+                              className="narrow"
+                              prefix="$"
+                              decimals={2}
+                              value={r.price}
+                              wrong={wrongPrice(r)}
+                              aria-label={`Price paid for ${r.ticker}`}
+                              onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, price: v } : x)))}
+                            />
+                          </td>
+                          <td className="num rt-cost" data-label="Cost">
+                            {fmtUsd((r.shares ?? 0) * (r.price ?? 0))}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
 
             {extras.length > 0 && (
               <div className="table-wrap">
@@ -387,6 +425,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                               aria-label={`Category for added stock ${i + 1}`}
                               onChange={(e) => updateExtra(x.key, { categoryId: e.target.value })}
                             >
+                              {x.categoryId === '' && <option value="">Choose…</option>}
                               {data.categories.map((c) => (
                                 <option key={c.id} value={c.id}>
                                   {c.name}
@@ -414,6 +453,7 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                               placeholder={known !== null ? known.toFixed(2) : ''}
                               aria-label={`Price of added stock ${i + 1}`}
                               onChange={(v) => updateExtra(x.key, { price: v })}
+                              initialText={x.priceText}
                               onValidityChange={trackPrice(x.key)}
                             />
                           </td>
@@ -445,26 +485,27 @@ export function RecordPurchaseModal({ plan, newMoneyIls, usdIls, fxFeePercent, o
                 + Add a stock I bought instead
               </button>
             </div>
-            <p className="muted">
-              Total {fmtUsd(totalUsd)}
-              {totalIls !== null && ` · ${fmtIls(totalIls)}`}
-            </p>
-            {rowsValid && !anyBought && <p className="error-text">At least one stock must have shares bought.</p>}
-
-            <div className="row align-start">
-              <label className="field">
-                USD/ILS rate you got
-                <NumberField value={rate} onChange={setRate} aria-label="USD/ILS rate you got" />
-                {!rateValid && <span className="error-text">Enter the rate.</span>}
-              </label>
-              <label className="field">
-                Conversion fee
-                <NumberField className="narrow" value={fee} onChange={setFee} suffix="%" aria-label="Conversion fee percent" />
-                {!feeValid && <span className="error-text">Between 0 and 100.</span>}
-              </label>
-            </div>
           </>
         )}
+
+        <div className={`paid-total${exact ? ' short' : ''}`}>
+          <span>Total</span>
+          <span className="num">
+            {fmtUsd(totalUsd)}
+            {totalIls !== null && <span className="muted"> ≈ {fmtIls(totalIls)}</span>}
+          </span>
+        </div>
+
+        <div className="row align-start rate-and-fee">
+          <label className="field">
+            USD/ILS rate you got
+            <NumberField className="narrow" value={rate} onChange={setRate} wrong={!rateValid} aria-label="USD/ILS rate you got" />
+          </label>
+          <label className="field">
+            Conversion fee
+            <NumberField className="narrow" value={fee} onChange={setFee} wrong={!feeValid} suffix="%" aria-label="Conversion fee percent" />
+          </label>
+        </div>
 
         <div className="row align-start">
           <label className="field">

@@ -167,7 +167,8 @@ limits (`maxTickers`, `minOrderUsd`) apply as before.
 
 ## Recording a purchase (`transactionFromPlan`, `applyTransaction`, `revertTransaction`)
 
-The user confirms or edits the executed shares and price of each planned order and the FX rate.
+The user confirms or edits the executed shares and price of each planned order, and the FX rate and fee
+they got (also when the recommended shares were bought).
 For each ticker the executed shares are split between categories in proportion to the planned
 category shares (`q_ct`), rounded to 6 decimals with largest-remainder so they add up exactly.
 A category's cost is its exact proportion of the order's cost (not the rounded shares × price, which
@@ -187,45 +188,93 @@ orders: the new money is added to each category's cash and is included next time
 
 The plan shown on the Invest page is saved in the browser (with its inputs, and a fingerprint of
 what it depends on in the categories: ids, targets, money rules, holdings and cash) until it is
-recorded or the inputs are cleared. It is saved again whenever anything in it changes. When prices or
-the exchange rate change while there are orders on the page, the orders and the saved plan both stay
-as they were until the user chooses to recalculate. It also keeps a fingerprint of all the purchases, so a purchase recorded or undone
+recorded or the inputs are cleared. It is saved again whenever anything in it changes. When prices
+change while there are orders on the page, the orders and the saved plan both stay as they were until the
+user chooses to use the newer ones (the page says whether the prices, the rate or the options differ). Two
+kinds of prices are followed at once: the ones typed on this page (*Update prices*, also when that is undone),
+and, while nothing is ticked as placed, the ones that were still on their way when the amount was typed or
+that were asked for above the orders. Only what that one refresh brings is followed, not a later one. A rate typed on this page is for this purchase only: the orders follow it, and a later
+refresh doesn't replace it. The plan also keeps a fingerprint of all the purchases, so a purchase recorded or undone
 since (also an older one) means nothing is restored. After a reload — which also refreshes prices — that saved plan is shown and recorded
-as it was, instead of a recalculation with new prices; the user can choose to recalculate. If the
+as it was, instead of a recalculation with new prices; when it differs from what would be worked out now,
+or is from another day, the page says so. Settings changed meanwhile don't make it another round. If the
 categories changed since (edited, deleted, merged, a backup restored…), the saved plan is not used:
 the inputs come back and the plan is made again for the categories as they are. If a purchase was
 recorded or undone since (e.g. in another tab), nothing is restored, and an open Invest page starts
 over, so the same money isn't planned and recorded twice. Plans saved by older versions (without
 these fingerprints) are restored when all their categories still exist.
+
+What was typed is also saved by itself, so it is still there after leaving the page while there is no plan
+(a price is missing, the amounts don't add up yet). *Start over* clears it all, and the cash from before
+counts again. So does typing a new amount on a later day than the last change, which is a new round, unless
+orders were ticked as placed.
+
+**Ticked orders.** A tick says that a number of shares of a stock was placed in the broker ("22 BND"),
+whatever the plan is now. When the plan changes, that order says how many more to buy ("You already placed
+22. Buy 2 more."), or that more was placed than it buys; a stock that isn't in the plan any more is
+listed too, also when the plan buys nothing at all, and can then still be recorded. A later tick is for all of
+the order's shares.
+
+Shares that were placed beyond what the plan buys now (all of a stock that left it, or the surplus of one it buys
+less of) cost money that the plan doesn't count. Their cost, at today's price with the fee, is taken off what
+stays as cash, and when that isn't enough the page says by how much the orders would cost more than there is.
+The planner itself doesn't buy around them. When recording, ticks say what was bought: an order that isn't ticked starts at 0 shares,
+and a ticked stock that left the plan is filled in as an added one. Without any tick, all the orders are.
+
+**Money that no category gets.** When the categories' amounts don't add up to the amount to invest, typed
+or by their rules, nothing is planned. One press gives the difference to a category, or takes it off one.
+
+**Undo right after recording** takes the purchase back and brings back its amounts, orders and ticks, saved as
+before it. What was typed in the record dialog is still there, except the shares of a stock whose own tick changed
+since. Undoing that undo and redoing it brings them back too; a purchase undone in another tab doesn't.
+
 An empty fee means no fee; a negative amount (the total or a category's), minimum order or fee
 stops planning with a message, and so does a number that can't be read ("0,5", "1000..") in the
 amount, a category's amount (unless it gets "the rest") or an option: it isn't read as empty, it
-stays as typed when the field is left (until "Reset to rules" or starting over), no plan is offered
-(not even a restored one), and the saved plan is kept while it is being corrected; emptying the total
-of the saved plan forgets it. An amount of 0 plans with the cash carried over from
+stays as typed when the field is left (until "Undo my changes" or starting over), no plan is offered
+(not even a restored one), the other categories' amounts stay as they were, and the saved plan is kept while it
+is being corrected; emptying the total of the saved plan forgets it. An amount of 0 plans with the cash carried over from
 earlier purchases (only an empty amount means "not started"; the page suggests 0 only when some
 category has cash left).
 The record dialog records the plan as it was when "I made a purchase" was pressed, even if prices
 or the rate change while it is open; it closes when any purchase is recorded or undone elsewhere,
-and an added stock's price that can't be read isn't replaced by the market price. The
+and an added stock's price that can't be read isn't replaced by the market price. What is typed in it is
+kept in the browser with the orders it is for: after a reload the dialog opens again with it, and it is
+forgotten when it is discarded or the orders change. The
 "Purchase recorded" banner's Undo undoes the purchase this page recorded, and goes away once another
 purchase is the newest. Undoing warns about each stock a category now owns less of than the purchase
 gave it, adding up all the parts the purchase gave that category.
 
 ## Correcting the number of shares
 
-Pressing a stock's number of shares in a category's table opens a dialog that sets what the category
-owns of it. Nothing else changes: not the category's cash, and nothing is added to the list of purchases
+*Correct the number of shares*, in the list of actions a stock opens when it is pressed, sets what the
+category owns of it. Nothing else changes: not the category's cash, and nothing is added to the list of purchases
 and sales. 0 removes the stock from the holdings (it stays in the table while it has a target). The
 category editor's *Shares owned* does the same for several stocks at once.
 
 ## Moving between categories (`moveBetweenCategories`)
 
-*Move between categories* on the Portfolio page, on a category's page and in the dialog above takes shares
-and cash, up to what the category has, and adds them to another. A category whose cash is below 0 has none
+*Move shares or cash* on the Portfolio page and in a category's *More…* (or *Move to another category* on a
+stock) takes shares and cash, up to what the category has, and adds them to another. A category whose cash is below 0 has none
 to give, but can get some. Nothing is bought or sold, so nothing is added to the list of purchases and
 sales, past purchases stay where they were recorded, and moving the same back undoes it. The amounts typed
 on the Invest page stay, and the plan is made again.
+
+## Recording a purchase made without a plan (`transactionFromBuy`)
+
+*I bought shares* on the Portfolio page, on a category's page or in a stock's list of actions records
+shares bought in the broker app that the Invest page didn't suggest. It is one stock, one price and one
+rate, with the shares each category got. A category's part costs
+`shares × price × usdIls × (1 + fxFeePercent / 100)`, with the fee from Settings, rounded to 0.01 ₪.
+
+Each category pays for its own part. When one of them has cash, the user says where the money came from:
+
+- **New money:** `newMoneyIls` is the whole cost, so no cash changes.
+- **Cash that was waiting:** the cost comes off the category's cash as far as it goes, and the rest is
+  `newMoneyIls`. The cash never goes below 0 (or below what it was, when it was already below 0).
+
+It is a purchase like any other: it is listed, undone and counted by the wash sale rule in the same way,
+and recording it starts the Invest page over.
 
 ## Recording a sale (`transactionFromSale`)
 
@@ -241,7 +290,7 @@ A sale is kept with the purchases, as a transaction with `kind: 'sale'`: its sha
 leave the categories, and its `spentIls` is below 0 (money received), so the cash rule
 `cashIls += newMoneyIls − spentIls` is the same for both. Undoing it gives the shares back and takes the
 money off the cash, with a warning when that leaves a category's cash below 0. On a category's page
-sales have their own table; *Left over* counts their money, while *Money put in*, *Spent on stocks* and
+sales have their own table with its own total; *Money put in*, *Spent on stocks* and
 *Shares bought* are of purchases only.
 
 A sale doesn't start the Invest page over, as a purchase does: the amounts typed there stay, and the
@@ -445,9 +494,23 @@ is) or "I bought something different": shares and prices of the recommended orde
 
 ## Pages
 
-Portfolio (all categories, the broker view and all purchases and sales with undo), Invest, Categories (the
+Portfolio (all categories and the broker view), Invest, Categories (the
 list and their setup) and Settings. Each category also has its own page (`#/category/<id>`): its
 value and cash, its stocks now vs target as two donuts (now and target, same color per stock, at
 most six slices with the smallest folded into "Other") with a legend and the full table, and its
-purchases and sales. There is no separate history page: they show per category, and the full list is on
-the Portfolio page.
+purchases and sales. All of them, of every category, are on the history page (`#/history`), opened by
+*History and undo* on the Portfolio page. A purchase or sale can be undone in either place.
+
+## Undo
+
+Every change to shares, cash, categories, purchases or sales, and a price or rate typed over another, is
+said in a notice with *Undo* (and then *Redo*). It puts back exactly what that change touched: the
+categories, the purchases and the sales as they were just before, or that one price, or the rate. The
+rest stays as it is. It is offered only while what it touched is still as the change left it: once
+anything else changed that, here or in another window, the notice goes away.
+
+## Stopping to buy a stock (`targetsWithout`)
+
+*Stop buying it* on a stock takes its target away and keeps its shares. The other targets take its part, so
+they still add up to 100%: in a group, the group keeps its target and the other stocks share it in the
+proportions they had; otherwise every other target (a group as one) grows in proportion, rounded to 0.01%.

@@ -3,6 +3,7 @@ import type { Category, Transaction } from '../types';
 import { revertTransaction } from '../engine';
 import { useApp } from '../state/AppState';
 import { fmtDate, fmtIls, fmtRate, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
+import { navigateTo } from '../lib/router';
 import { Modal } from './Modal';
 import './AllPurchases.css';
 
@@ -14,42 +15,35 @@ const receivedIls = (tx: Transaction) => 0 - tx.cash.reduce((s, c) => s + c.spen
 
 /** Every recorded purchase and sale, newest first (on the same day: the last one recorded first), each with its orders, per-category details and Undo. */
 export function AllPurchases() {
-  const { data, actions } = useApp();
+  const { data } = useApp();
   const [undoing, setUndoing] = useState<Transaction | null>(null);
   const byId = new Map(data.categories.map((c) => [c.id, c]));
   const transactions = [...data.transactions].reverse().sort((a, b) => dayOf(b) - dayOf(a));
 
+  if (transactions.length === 0) {
+    return (
+      <section className="card empty">
+        <p>Nothing is recorded yet. What you buy and sell shows here once you record it, and can be undone.</p>
+        <button type="button" onClick={() => navigateTo('portfolio')}>
+          Back to Portfolio
+        </button>
+      </section>
+    );
+  }
   return (
-    <details className="card all-purchases">
-      <summary>
-        <h2>All purchases and sales</h2>
-        <span className="muted small-text">
-          {transactions.length === 0
-            ? 'None recorded yet'
-            : `${transactions.length} recorded, newest first — check them or undo a mistake`}
-        </span>
-      </summary>
-      {transactions.length === 0 ? (
-        <p className="muted">After you buy, record the purchase on the Invest page and it will show up here. So will sales you record on this page.</p>
-      ) : (
-        transactions.map((tx) => {
+    <>
+      <p className="muted">
+        {transactions.length} recorded, newest first. If one is wrong, undo it and record it again. Moves and
+        corrections aren't listed: move the shares or cash back, or correct the number again.
+      </p>
+      <section className="card all-purchases">
+        {transactions.map((tx) => {
           const Card = tx.kind === 'sale' ? SaleCard : TransactionCard;
           return <Card key={tx.id} tx={tx} byId={byId} onUndo={() => setUndoing(tx)} />;
-        })
-      )}
-
-      {undoing && (
-        <UndoModal
-          tx={undoing}
-          categories={data.categories}
-          onClose={() => setUndoing(null)}
-          onConfirm={() => {
-            actions.undoTransaction(undoing.id);
-            setUndoing(null);
-          }}
-        />
-      )}
-    </details>
+        })}
+        {undoing && <UndoModal tx={undoing} onClose={() => setUndoing(null)} />}
+      </section>
+    </>
   );
 }
 
@@ -209,23 +203,54 @@ function TransactionCard({ tx, byId, onUndo }: CardProps) {
   );
 }
 
-export function UndoModal({
-  tx,
-  categories,
-  onClose,
-  onConfirm,
-}: {
-  tx: Transaction;
-  categories: Category[];
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
+/** Asks before taking a purchase or a sale back, says what that changes, and does it. */
+export function UndoModal({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
+  const { data, actions } = useApp();
+  const { categories } = data;
+  const sale = tx.kind === 'sale';
+  /** What it did in each category, since it is undone in all of them, also from the page of one. */
+  const parts = [...new Set(tx.allocations.map((a) => a.categoryId))].map((id) => {
+    const stocks = tx.allocations.filter((a) => a.categoryId === id).map((a) => `${fmtShares(a.shares)} ${a.ticker}`);
+    return `${categories.find((c) => c.id === id)?.name ?? '(deleted category)'}: ${stocks.join(', ')}`;
+  });
+  const what = parts.length > 0 && (
+    <>
+      <p>
+        <strong>{fmtDate(tx.date)}</strong>, {sale ? 'sold from' : 'bought for'} {parts.length === 1 ? 'one category' : `${parts.length} categories`}
+        {parts.length > 1 && '. It is undone in all of them'}:
+      </p>
+      <ul className="undo-parts">
+        {parts.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+    </>
+  );
+  // The money it left may have been used since.
+  const overspent = revertTransaction(categories, tx).filter(
+    (c, i) => c.cashIls < 0 && !isZeroMoney(c.cashIls) && c.cashIls < categories[i].cashIls,
+  );
+  const overspentNote = overspent.length > 0 && (
+    <div className="banner warn">
+      Some of {sale ? 'that money' : 'the money it left'} was used since, so this cash will go below 0:
+      <ul>
+        {overspent.map((c) => (
+          <li key={c.id}>
+            {c.name}: {fmtIls(c.cashIls)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  const onConfirm = () => {
+    actions.change(`The ${sale ? 'sale' : 'purchase'} of ${fmtDate(tx.date)} was removed.`, {
+      type: 'undoTransaction',
+      id: tx.id,
+    });
+    onClose();
+  };
   const missing = new Set(tx.allocations.map((a) => a.categoryId).filter((id) => !categories.some((c) => c.id === id))).size;
-  if (tx.kind === 'sale') {
-    // The money may have been invested since.
-    const overspent = revertTransaction(categories, tx).filter(
-      (c, i) => c.cashIls < 0 && !isZeroMoney(c.cashIls) && c.cashIls < categories[i].cashIls,
-    );
+  if (sale) {
     return (
       <Modal
         title="Undo this sale?"
@@ -241,22 +266,12 @@ export function UndoModal({
           </>
         }
       >
+        {what}
         <p>
           The shares go back to your categories, the {fmtIls(receivedIls(tx))} it added comes off their cash, and it is
           deleted from this list. Use this if you recorded something by mistake.
         </p>
-        {overspent.length > 0 && (
-          <div className="banner warn">
-            Some of that money was used since, so this cash will go below 0:
-            <ul>
-              {overspent.map((c) => (
-                <li key={c.id}>
-                  {c.name}: {fmtIls(c.cashIls)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {overspentNote}
         {missing > 0 && <p className="muted small-text">Categories that were deleted since are skipped.</p>}
       </Modal>
     );
@@ -293,10 +308,12 @@ export function UndoModal({
         </>
       }
     >
+      {what}
       <p>
         The shares it added will be removed from your categories, its cash changes reversed, and it will be deleted from
         the list of purchases. Use this if you recorded something by mistake.
       </p>
+      {overspentNote}
       {short.length > 0 && (
         <div className="banner warn">
           These categories now own fewer shares than the purchase gave them, so they will be set to 0:

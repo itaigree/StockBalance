@@ -3,6 +3,8 @@ import { fingerprint } from './fingerprint';
 import type { PlanResult } from '../engine';
 
 const KEY = 'stockbalance:invest-draft';
+const TYPED_KEY = 'stockbalance:invest-typed';
+const LAST_TOTAL_KEY = 'stockbalance:invest-last-total';
 
 /** The options of a round; each starts as it is in Settings. */
 export interface InvestOptions {
@@ -42,6 +44,10 @@ export interface SavedPlan {
   newMoneyIls: Record<string, number>;
   usdIls: number;
   fxFeePercent: number;
+  /** When the oldest price behind the plan was fetched or typed (missing in older drafts). */
+  pricesAsOf?: string;
+  /** A fingerprint of the prices behind the plan (missing in older drafts). */
+  pricesKey?: string;
   /** `categoriesKey` of the categories the plan was made for (missing in older drafts). */
   categoriesKey?: string;
   /** Id of the newest purchase when the plan was made (missing in older drafts). */
@@ -98,7 +104,7 @@ export function categoriesKey(categories: Category[]): string {
  * The options to open the Invest page with: those changed for this round stay as in the draft, the
  * others follow Settings, which may have changed since. (Older drafts don't know which were changed.)
  */
-export function startingOptions(draft: InvestDraft | null, settings: InvestOptions): InvestOptions {
+export function startingOptions(draft: Pick<InvestDraft, 'inputs' | 'settings'> | null, settings: InvestOptions): InvestOptions {
   if (!draft) return settings;
   const { inputs, settings: before } = draft;
   const kept = Object.fromEntries(
@@ -107,6 +113,19 @@ export function startingOptions(draft: InvestDraft | null, settings: InvestOptio
       .map((k) => [k, inputs[k]]),
   );
   return { ...settings, ...kept };
+}
+
+const OPTIONS = ['wholeShares', 'minOrder', 'maxTickers', 'feePercent', 'strategy'] as const;
+const ENTERED = ['total', 'overrides', 'restId', 'useCash', 'rateOverride', 'excluded', 'chosen', 'buyBack'] as const;
+
+/**
+ * Whether two saved copies are of the same round: the person entered the same. An option that only follows
+ * Settings isn't something they entered, so Settings changed in between don't make it another round.
+ */
+export function sameRound(a: Pick<InvestDraft, 'inputs' | 'settings'>, b: Pick<InvestDraft, 'inputs' | 'settings'>): boolean {
+  const equal = (k: keyof InvestInputs) => JSON.stringify(a.inputs[k] ?? null) === JSON.stringify(b.inputs[k] ?? null);
+  const follows = (x: typeof a, k: (typeof OPTIONS)[number]) => x.settings !== undefined && x.inputs[k] === x.settings[k];
+  return ENTERED.every(equal) && OPTIONS.every((k) => equal(k) || (follows(a, k) && follows(b, k)));
 }
 
 export interface InvestDraft {
@@ -118,10 +137,88 @@ export interface InvestDraft {
   placed?: string[];
 }
 
-/** Remember which orders are placed, in the draft that is already saved (if any). */
+/**
+ * What was typed on the Invest page, kept also while there is no plan to keep with it (a price is missing,
+ * the amounts don't add up yet), so it is still there after a visit to another page.
+ */
+export interface TypedRound {
+  savedAt: string;
+  inputs: InvestInputs;
+  /** The options as they were in Settings then. */
+  settings: InvestOptions;
+  placed: string[];
+  /** `purchasesKey` then: once a purchase was recorded or undone, this round is over. */
+  purchasesKey: string;
+}
+
+export function loadTyped(transactions: Recorded[], storage: Storage | null = safeStorage()): TypedRound | null {
+  const t = readTyped(storage);
+  return t?.purchasesKey === purchasesKey(transactions) ? t : null;
+}
+
+function readTyped(storage: Storage | null): TypedRound | null {
+  try {
+    const t = JSON.parse(storage?.getItem(TYPED_KEY) ?? 'null') as TypedRound | null;
+    const looksValid =
+      t !== null &&
+      typeof t.savedAt === 'string' &&
+      typeof t.inputs === 'object' &&
+      t.inputs !== null &&
+      typeof t.inputs.overrides === 'object' &&
+      typeof t.settings === 'object' &&
+      Array.isArray(t.placed);
+    return looksValid ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveTyped(typed: TypedRound, storage: Storage | null = safeStorage()): void {
+  write(TYPED_KEY, JSON.stringify(typed), storage);
+}
+
+export function clearTyped(storage: Storage | null = safeStorage()): void {
+  write(TYPED_KEY, null, storage);
+}
+
+/** The amount of the last round that was recorded, to offer it again. */
+export function loadLastTotal(storage: Storage | null = safeStorage()): number | null {
+  try {
+    const n = Number(storage?.getItem(LAST_TOTAL_KEY) ?? 0);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastTotal(total: number | null, storage: Storage | null = safeStorage()): void {
+  if (total !== null && total > 0) write(LAST_TOTAL_KEY, String(total), storage);
+}
+
+/** Forget everything typed on the Invest page: all the data was deleted. */
+export function forgetInvest(storage: Storage | null = safeStorage()): void {
+  for (const key of [KEY, TYPED_KEY, LAST_TOTAL_KEY]) write(key, null, storage);
+}
+
+/** Only conveniences are kept here, so problems with the storage are ignored. */
+function write(key: string, value: string | null, storage: Storage | null): void {
+  try {
+    if (value === null) storage?.removeItem(key);
+    else storage?.setItem(key, value);
+  } catch {
+    // Ignore.
+  }
+}
+
+/**
+ * Remember which orders are placed, in what is already saved: also while something else on the page can't be
+ * saved (a number that can't be read), since these are facts about the broker.
+ */
 export function savePlaced(placed: string[], storage: Storage | null = safeStorage()): void {
   const draft = loadDraft(storage);
   if (draft) saveDraft({ ...draft, placed }, storage);
+  const typed = readTyped(storage);
+  if (typed) saveTyped({ ...typed, placed }, storage);
 }
 
 /**
@@ -151,19 +248,11 @@ export function loadDraft(storage: Storage | null = safeStorage()): InvestDraft 
 }
 
 export function saveDraft(draft: InvestDraft, storage: Storage | null = safeStorage()): void {
-  try {
-    storage?.setItem(KEY, JSON.stringify(draft));
-  } catch {
-    // Only a convenience; ignore storage problems.
-  }
+  write(KEY, JSON.stringify(draft), storage);
 }
 
 export function clearDraft(storage: Storage | null = safeStorage()): void {
-  try {
-    storage?.removeItem(KEY);
-  } catch {
-    // Ignore.
-  }
+  write(KEY, null, storage);
 }
 
 function safeStorage(): Storage | null {

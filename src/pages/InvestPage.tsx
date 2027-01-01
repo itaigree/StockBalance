@@ -28,6 +28,7 @@ import {
   type SavedPlan,
 } from '../lib/investDraft';
 import { notPlaced, placedState, togglePlaced } from '../lib/placed';
+import { clearRecordForm, loadRecordForm, saveRecordForm, takeAskToRecord, wasRecording, type RecordForm } from '../lib/recordForm';
 import { useClock } from '../lib/useClock';
 import { soldNear } from '../lib/washSale';
 import { MarketBar } from '../components/MarketBar';
@@ -51,6 +52,8 @@ interface Round {
   placed: string[];
   saved: SavedPlan;
   draft: InvestDraft | null;
+  /** What was typed when it was recorded, if anything. */
+  form: RecordForm | null;
 }
 
 export function InvestPage() {
@@ -121,7 +124,10 @@ export function InvestPage() {
   /** Typing the prices of this round's stocks. */
   const [pricing, setPricing] = useState(false);
   /** The plan being recorded, as it was when "I made a purchase" was pressed (prices may change meanwhile). */
-  const [recording, setRecording] = useState<SavedPlan | null>(null);
+  const [recording, setRecording] = useState<SavedPlan | null>(() => {
+    const asked = takeAskToRecord();
+    return frozen && (asked || wasRecording(frozen.plan)) ? frozen : null;
+  });
   /** What this page just recorded, for the banner and its Undo. */
   const [recorded, setRecorded] = useState<{ kind: 'purchase' | 'cash'; txId: string } | null>(null);
   /** The round just recorded, and the same while its undo is on the way, to bring back its plan and ticks. */
@@ -186,9 +192,10 @@ export function InvestPage() {
     roundFrom.current = null;
     clearDraft();
     clearTyped();
+    clearRecordForm();
   };
   /** The round as it was when it was recorded: its amounts, choices, plan and ticks. */
-  const restoreRound = ({ inputs: i, placed: ticks, saved, draft: stored }: Round) => {
+  const restoreRound = ({ inputs: i, placed: ticks, saved, draft: stored, form }: Round) => {
     setTotal(i.total);
     setOverrides(i.overrides);
     setRestId(i.restId ?? null);
@@ -207,6 +214,7 @@ export function InvestPage() {
     setFrozenBy('undo');
     setFrozen(planStillFits(saved, categories) ? saved : null);
     if (stored) saveDraft(stored);
+    if (form) saveRecordForm(saved.plan, form, false);
   };
   const backup = useBackup();
   const [backedUp, setBackedUp] = useState(false);
@@ -503,7 +511,7 @@ export function InvestPage() {
 
   const afterRecording = (kind: 'purchase' | 'cash', txId: string) => {
     const saved = recording ?? shown;
-    lastRound.current = saved && { inputs, placed, saved, draft: loadDraft() };
+    lastRound.current = saved && { inputs, placed, saved, draft: loadDraft(), form: loadRecordForm(saved.plan) };
     saveLastTotal(total);
     startOver();
     setRecorded({ kind, txId });

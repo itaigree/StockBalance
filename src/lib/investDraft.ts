@@ -175,6 +175,11 @@ export function saveLastTotal(total: number | null, storage: Storage | null = sa
   if (total !== null && total > 0) write(LAST_TOTAL_KEY, String(total), storage);
 }
 
+/** Forget everything typed on the Invest page: all the data was deleted. */
+export function forgetInvest(storage: Storage | null = safeStorage()): void {
+  for (const key of [KEY, TYPED_KEY, LAST_TOTAL_KEY]) write(key, null, storage);
+}
+
 /** Only conveniences are kept here, so problems with the storage are ignored. */
 function write(key: string, value: string | null, storage: Storage | null): void {
   try {

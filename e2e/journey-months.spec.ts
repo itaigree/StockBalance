@@ -733,7 +733,7 @@ test('months of investing on a desktop: "The rest", an unticked stock, a differe
     await dialog.getByLabel('Date').fill('2026-08-14');
     await dialog.getByLabel('Note (optional)').fill('August deposit, and SCHD for Investments');
     const totalUsd = executed.reduce((s, o) => s + o.shares * o.priceUsd, 0) + 4 * SCHD_PAID;
-    await expect(dialog.getByText(/^Total \$/)).toHaveText(`Total ${usd(totalUsd)} · ${ils(totalUsd * rate * 1.005)}`);
+    await expect(dialog.locator('.paid-total')).toHaveText(`Total${usd(totalUsd)} ≈ ${ils(totalUsd * rate * 1.005)}`);
     await dialog.getByRole('button', { name: 'Record purchase' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('status').filter({ hasText: 'Purchase recorded' })).toBeVisible();

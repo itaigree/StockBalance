@@ -3,6 +3,9 @@ import type { Category } from '../types';
 import { unpricedHoldings, valueCategory, type CategoryValuation } from '../engine';
 import { sampleData } from '../data/sample';
 import { allTickers, missingPrices, priceMap, useApp } from '../state/AppState';
+import { loadDraft, loadTyped, usableDraft } from '../lib/investDraft';
+import { placedShares } from '../lib/placed';
+import { askToRecord } from '../lib/recordForm';
 import { categoryHref, navigateTo } from '../lib/router';
 import { focusPageTitle } from '../lib/focus';
 import { fmtAgo, fmtIls, fmtPercent, fmtShares, fmtUsd, isZeroMoney } from '../lib/format';
@@ -76,6 +79,7 @@ export function PortfolioPage() {
           History and undo
         </button>
       </div>
+      <UnrecordedOrders />
       <BackupReminder />
 
       {data.categories.length === 0 && (
@@ -100,6 +104,30 @@ export function PortfolioPage() {
       {doing === 'sell' && <SellModal onClose={() => setDoing(null)} />}
       {doing === 'move' && <MoveModal onClose={() => setDoing(null)} />}
     </>
+  );
+}
+
+/** Orders ticked as placed on the Invest page and not recorded yet: until they are, every number here is without them. */
+function UnrecordedOrders() {
+  const { data } = useApp();
+  const placed = loadTyped(data.transactions)?.placed ?? usableDraft(loadDraft(), data.transactions)?.placed ?? [];
+  const count = placedShares(placed).size;
+  if (count === 0) return null;
+  return (
+    <div className="banner info" role="status">
+      You ticked {count === 1 ? 'an order' : `${count} orders`} as placed on the Invest page. Once {count === 1 ? 'it is' : 'they are'} bought,{' '}
+      <button
+        type="button"
+        className="link-button"
+        onClick={() => {
+          askToRecord();
+          navigateTo('invest');
+        }}
+      >
+        record the purchase
+      </button>
+      , so the numbers here count {count === 1 ? 'it' : 'them'}.
+    </div>
   );
 }
 

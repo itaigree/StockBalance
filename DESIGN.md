@@ -315,6 +315,7 @@ The Invest page's answer is one card read top to bottom: Money in (the amount, t
 - **The › mark:** text that opens something when pressed ends with a Slate Note "›": a category's name, a stock's ticker, a category's cash, an owner in the broker view. A dashed underline means only "tap to copy", on the Invest page.
 - **Stock line:** the whole line of a stock is pressed, and washes in Order Blue Wash under a pointer. On a phone the price is under the ticker and the target under the weight now ("of 60.0%"), so the columns fit.
 - **Action list:** a dialog with one line per action: its name (600), what it does in a Slate Note line under it, and a chevron. Pressing one puts that action's dialog in its place. A destructive action is last, in Stop Red.
+- **Closing a dialog:** ×, Escape and the browser's or phone's Back all close it. When something was typed, they ask in its button bar first ("Close without saving what you typed?", Keep editing / Discard), and a press outside does nothing. The button bar stays in sight while a long dialog is scrolled, and says what is missing by name ("Enter the price you paid for BND.") while that field is marked in Stop Red.
 - **Notice:** after a change, a Done Green Wash bar at the bottom of the screen says what was done, with an Undo button (then Redo) and ×. It stays until the next change.
 
 **The No Memory Rule.** An action that can only be found by knowing where to press doesn't exist. Give it a labelled button where the person looks for it, and link to a place instead of describing how to get there.

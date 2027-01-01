@@ -168,7 +168,8 @@ describe('InvestPage', () => {
     await user.clear(price);
     // The button says why it can't be pressed.
     expect(within(dialog).getByRole('button', { name: 'Record purchase' })).toBeDisabled();
-    expect(within(dialog).getByText('Enter the price you paid for each stock.')).toBeInTheDocument();
+    expect(within(dialog).getByText(`Enter the price you paid for ${ticker}.`)).toBeInTheDocument();
+    expect(price).toHaveAttribute('aria-invalid', 'true');
     await user.type(price, '50.25');
     await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
     await waitFor(() => expect(savedData().transactions).toHaveLength(1));
@@ -181,6 +182,7 @@ describe('InvestPage', () => {
     await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
     const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
     await user.click(within(dialog).getByLabelText('I bought something different'));
+    await user.type(within(dialog).getByLabelText('Note (optional)'), 'x');
     await user.click(document.querySelector('.modal-backdrop')!);
     expect(screen.getByRole('dialog', { name: 'Record the purchase' })).toBeInTheDocument();
     // Tab from the last control goes round to the first, never to the page behind.

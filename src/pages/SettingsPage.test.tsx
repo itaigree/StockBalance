@@ -119,6 +119,9 @@ describe('SettingsPage', () => {
   });
 
   it('deletes everything only after typing DELETE', async () => {
+    const invest = renderApp('invest', sample());
+    await invest.user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
+    invest.unmount();
     const { user } = renderApp('settings', sample());
     await user.click(screen.getByRole('button', { name: 'Delete all data' }));
     const confirm = screen.getByRole('button', { name: 'Delete everything' });
@@ -126,6 +129,8 @@ describe('SettingsPage', () => {
     await user.type(screen.getByLabelText('Type DELETE to confirm'), 'DELETE');
     await user.click(confirm);
     await waitFor(() => expect(savedData().categories).toEqual([]));
+    // Also what was typed on the Invest page.
+    expect(Object.keys(window.localStorage).filter((k) => k.includes('invest'))).toEqual([]);
   });
 });
 

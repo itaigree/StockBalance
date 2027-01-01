@@ -332,3 +332,41 @@ test('narrow phone: order lines that do not fit go to two lines inside the recei
   await page.setViewportSize({ width: 430, height: 780 });
   await expect(orders.locator('table.orders-stacked')).toHaveCount(0);
 });
+
+test('phone: Back closes an open dialog, asks when something was typed, and then leaves the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load sample data' }).click();
+  await page.getByRole('link', { name: 'Invest', exact: true }).click();
+  await page.getByLabel('Amount to invest in ILS').fill('10000');
+  const dialog = page.getByRole('dialog');
+  const open = () => page.getByRole('button', { name: 'I made a purchase' }).click();
+
+  await open();
+  await page.evaluate(() => history.back());
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/invest$/);
+
+  await open();
+  await dialog.getByLabel('Price paid for BND').fill('73.33');
+  await page.evaluate(() => history.back());
+  await expect(dialog.getByRole('alert')).toContainText('Close without saving what you typed?');
+  await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog.getByLabel('Price paid for BND')).toHaveValue('73.33');
+  // A reload in the middle brings the dialog back as it was.
+  await page.reload();
+  await expect(dialog.getByLabel('Price paid for BND')).toHaveValue('73.33');
+  await page.evaluate(() => history.back());
+  await dialog.getByRole('button', { name: 'Discard' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/invest$/);
+
+  // One dialog in another one's place, closed by hand: Back then leaves the page at once.
+  await page.getByRole('link', { name: 'Portfolio' }).click();
+  await page.getByRole('button', { name: 'VOO in Pension' }).click();
+  await page.getByRole('button', { name: 'Correct the number of shares' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/#\/invest$/);
+});

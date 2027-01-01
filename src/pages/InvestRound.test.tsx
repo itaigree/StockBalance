@@ -228,3 +228,63 @@ describe('before and after a round', () => {
     expect(orders()).not.toEqual(before);
   });
 });
+
+describe('recording the purchase', () => {
+  const openRecord = async (user: User) => {
+    await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
+    return screen.getByRole('dialog', { name: 'Record the purchase' });
+  };
+
+  it('takes the rate the broker gave also for the recommended shares', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(amount(), '10000');
+    const dialog = await openRecord(user);
+    await retype(user, within(dialog).getByLabelText('USD/ILS rate you got'), '3.6');
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    expect(savedData().transactions[0].usdIls).toBe(3.6);
+  });
+
+  it('opens again after a reload with what was typed, and not once it was discarded', async () => {
+    const first = renderApp('invest', sample());
+    await first.user.type(amount(), '10000');
+    await retype(first.user, within(await openRecord(first.user)).getByLabelText('Price paid for BND'), '73.33');
+    first.unmount();
+
+    const second = renderApp('invest', sample());
+    const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
+    expect(within(dialog).getByLabelText('Price paid for BND')).toHaveValue('73.33');
+    await second.user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await second.user.click(within(dialog).getByRole('button', { name: 'Discard' }));
+    second.unmount();
+    const { user } = renderApp('invest', sample());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(await openRecord(user)).getByLabelText('Price paid for BND')).toHaveValue('73.00');
+  });
+
+  it('has the prices typed before ready again after an undo', async () => {
+    const { user } = renderApp('invest', sample());
+    await user.type(amount(), '10000');
+    const dialog = await openRecord(user);
+    await retype(user, within(dialog).getByLabelText('Price paid for BND'), '7.33');
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(await openRecord(user)).getByLabelText('Price paid for BND')).toHaveValue('7.33');
+  });
+
+  it('is asked for on the Portfolio page while orders are ticked and not recorded', async () => {
+    const first = renderApp('invest', sample());
+    await first.user.type(amount(), '10000');
+    await first.user.click(screen.getByRole('button', { name: 'Placed BND' }));
+    first.unmount();
+    const { user } = renderApp('portfolio', sample());
+    await user.click(screen.getByRole('button', { name: 'record the purchase' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Record the purchase' });
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    await waitFor(() => expect(savedData().transactions).toHaveLength(1));
+    window.location.hash = '#/portfolio';
+    expect(await screen.findByRole('heading', { level: 1, name: 'Portfolio' })).toBeInTheDocument();
+    expect(screen.queryByText(/You ticked/)).not.toBeInTheDocument();
+  });
+});

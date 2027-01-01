@@ -19,6 +19,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
   onValidityChange?: (valid: boolean, text: string) => void;
   /** Text to show at first instead of the value, e.g. unreadable text the form kept while the field was hidden. */
   initialText?: string;
+  /** What is in it (or that it is empty) has to be corrected: marked like text that can't be read. */
+  wrong?: boolean;
 };
 
 /** Shown under a field whose text can't be read as a number. */
@@ -45,6 +47,7 @@ export function NumberField({
   onFocus,
   onValidityChange,
   initialText,
+  wrong = false,
   ...rest
 }: Props) {
   const [text, setText] = useState(() => initialText ?? (value === null ? '' : format(value, decimals)));
@@ -67,7 +70,7 @@ export function NumberField({
   }, [invalid, text]);
 
   return (
-    <span className={`number-field${invalid ? ' invalid' : ''}${className ? ` ${className}` : ''}`}>
+    <span className={`number-field${invalid || wrong ? ' invalid' : ''}${className ? ` ${className}` : ''}`}>
       {prefix && <span className="affix">{prefix}</span>}
       <input
         {...rest}
@@ -75,7 +78,7 @@ export function NumberField({
         inputMode="decimal"
         autoComplete="off"
         value={text}
-        aria-invalid={invalid || undefined}
+        aria-invalid={invalid || wrong || undefined}
         onChange={(e) => {
           setText(e.target.value);
           const n = parseNumber(e.target.value);

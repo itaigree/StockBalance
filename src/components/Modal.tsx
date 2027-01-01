@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { enterDialog, stayInDialog } from '../lib/dialogHistory';
 import { focusPageTitle } from '../lib/focus';
 
 /** Chrome's way to hear Android's Back button (and Escape) while something is open; missing in other browsers. */
@@ -19,8 +20,8 @@ interface Props {
   footer?: ReactNode;
   wide?: boolean;
   /**
-   * Something typed in the dialog would be lost: a click outside it, Escape or a phone's Back button
-   * doesn't close it (Cancel and × still do), so a stray tap can't throw the edits away.
+   * Something typed in the dialog would be lost: ×, Escape and Back ask before closing it, and a click
+   * outside it does nothing, so a stray tap can't throw the edits away. (Cancel still closes it.)
    */
   keepOpen?: boolean;
 }
@@ -28,7 +29,7 @@ interface Props {
 /** Where each open dialog gives the focus back to, for a dialog that takes its place. */
 const returnsTo = new WeakMap<Element, HTMLElement | null>();
 
-/** Simple accessible modal dialog. Closes on Escape, Android's Back or backdrop click; Tab stays inside it. */
+/** Simple accessible modal dialog. Closes on Escape, the browser's or phone's Back or a backdrop click; Tab stays inside it. */
 export function Modal({ title, onClose, children, footer, wide, keepOpen = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -43,6 +44,22 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
     const replaced = active?.closest('.modal');
     return replaced ? (returnsTo.get(replaced) ?? null) : active;
   });
+  /** Asking whether to throw away what was typed. */
+  const [asking, setAsking] = useState(false);
+  /** Where the focus was when it asked. */
+  const askedFrom = useRef<HTMLElement | null>(null);
+  const keepButton = useRef<HTMLButtonElement>(null);
+  const requestClose = () => {
+    if (!keepOpenRef.current) return onCloseRef.current();
+    askedFrom.current = ref.current?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    setAsking(true);
+  };
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+  const askingNow = asking && keepOpen;
+  useEffect(() => {
+    if (askingNow) keepButton.current?.focus();
+  }, [askingNow]);
   /** The field inside the dialog that took focus on opening (autoFocus), to keep it there. */
   const initialFocus = useRef<HTMLElement | null>(null);
   /** Whether the last press started on the backdrop itself (not on its scrollbar, not in the dialog). */
@@ -59,7 +76,11 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
   useEffect(() => {
     // In development React runs this twice, and the first cleanup has given focus back to `previous`.
     if (!ref.current?.contains(document.activeElement)) (initialFocus.current ?? ref.current)?.focus();
-    // Back closes the dialog (or does nothing while it is kept open) instead of leaving the page with it.
+    // Back closes the dialog (or asks, when something was typed) instead of leaving the page with it.
+    const leave = enterDialog(() => {
+      if (keepOpenRef.current) stayInDialog();
+      requestCloseRef.current();
+    });
     let watcher: CloseWatcher | null = null;
     const watch = () => {
       if (!window.CloseWatcher) return;
@@ -67,13 +88,13 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
       watcher.addEventListener('close', () => {
         // A watcher works once. Kept open: the next Back needs a new one.
         if (keepOpenRef.current) watch();
-        else onCloseRef.current();
+        requestCloseRef.current();
       });
     };
     watch();
     const onKey = (e: KeyboardEvent) => {
       // (with a watcher, Escape comes through it)
-      if (e.key === 'Escape' && !watcher && !keepOpenRef.current) onCloseRef.current();
+      if (e.key === 'Escape' && !watcher) requestCloseRef.current();
       // Tab and Shift+Tab go round the dialog's own controls, never to the page behind it.
       if (e.key === 'Tab' && ref.current) {
         const focusable = [
@@ -98,6 +119,7 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
     return () => {
       document.removeEventListener('keydown', onKey);
       watcher?.destroy();
+      leave();
       if (previous?.isConnected) previous.focus();
       // (another dialog may have opened in its place and taken the focus)
       else if (document.activeElement === document.body) focusPageTitle();
@@ -135,12 +157,32 @@ export function Modal({ title, onClose, children, footer, wide, keepOpen = false
       >
         <header className="modal-header">
           <h2 id="modal-title">{title}</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-button" aria-label="Close" onClick={requestClose}>
             ×
           </button>
         </header>
         <div className="modal-body">{children}</div>
-        {footer && <footer className="modal-footer">{footer}</footer>}
+        {askingNow ? (
+          <footer className="modal-footer" role="alert">
+            <span className="footer-reason">Close without saving what you typed?</span>
+            <button
+              type="button"
+              className="secondary"
+              ref={keepButton}
+              onClick={() => {
+                setAsking(false);
+                (askedFrom.current ?? ref.current)?.focus();
+              }}
+            >
+              Keep editing
+            </button>
+            <button type="button" className="danger" onClick={onClose}>
+              Discard
+            </button>
+          </footer>
+        ) : (
+          footer && <footer className="modal-footer">{footer}</footer>
+        )}
       </div>
     </div>
   );

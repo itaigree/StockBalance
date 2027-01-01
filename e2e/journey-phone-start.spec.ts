@@ -479,7 +479,7 @@ async function recordExactly(page: Page, plan: ReadPlan) {
   await expect(record.getByRole('radio', { name: 'I bought the recommended shares' })).toBeChecked();
   // Each order's shares, and the price paid filled in from the plan (it could be changed here).
   for (const o of plan.orders) {
-    await expect(record).toContainText(`${o.shares} × ${o.ticker} at`);
+    await expect(record).toContainText(`${o.shares} ${o.ticker}`);
     await expect(record.getByLabel(`Price paid for ${o.ticker}`)).toHaveValue(
       o.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 10 }),
     );

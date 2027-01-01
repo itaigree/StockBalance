@@ -813,7 +813,8 @@ main:has(+ .notice) {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 4vh 1rem;
+  --edge: 4vh;
+  padding: var(--edge) 1rem;
   overflow-y: auto;
   z-index: 100;
 }
@@ -844,13 +845,25 @@ main:has(+ .notice) {
 .modal-body {
   padding: 0.5rem 1rem 1rem;
 }
+/* In sight also while a long dialog is scrolled (not on a phone on its side, which has little height). */
 .modal-footer {
+  position: sticky;
+  /* Down to the edge of the screen: nothing of the dialog shows under it. */
+  bottom: calc(-1 * var(--edge, 0px));
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--surface);
+}
+@media (max-height: 500px) {
+  .modal-footer {
+    position: static;
+  }
 }
 
 /* ---------- Empty states ---------- */
@@ -961,7 +974,8 @@ main:has(+ .notice) {
     font-size: 0.93rem;
   }
   .modal-backdrop {
-    padding: 0.5rem;
+    --edge: 0.5rem;
+    padding: var(--edge);
   }
   .modal-footer .error-text,
   .modal-footer .warn-text,
@@ -1083,9 +1097,6 @@ main:has(+ .notice) {
     grid-area: price;
   }
 }
-.exact-hint {
-  margin: 0 0 0.5rem;
-}
 /* The sale dialog: one line per category that owns the stock. */
 .stack > .amount-lines {
   margin-top: 0.75rem;
@@ -1116,13 +1127,27 @@ main:has(+ .notice) {
   margin-right: auto;
   align-self: center;
 }
-.exact-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 0.4rem;
+/* The recommended shares, each with the price paid on the right edge, and what they come to. */
+.paid-list .amount-line-row {
+  grid-template-columns: 1fr auto;
+}
+.paid-list,
+.paid-total.short {
+  max-width: 24rem;
+}
+.rate-and-fee {
+  column-gap: 1.25rem;
+}
+.paid-total {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 1.25rem;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+  font-weight: 700;
+}
+.paid-total .muted {
+  font-weight: 400;
 }
 
 .back-link {

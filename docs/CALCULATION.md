@@ -167,7 +167,8 @@ limits (`maxTickers`, `minOrderUsd`) apply as before.
 
 ## Recording a purchase (`transactionFromPlan`, `applyTransaction`, `revertTransaction`)
 
-The user confirms or edits the executed shares and price of each planned order and the FX rate.
+The user confirms or edits the executed shares and price of each planned order, and the FX rate and fee
+they got (also when the recommended shares were bought).
 For each ticker the executed shares are split between categories in proportion to the planned
 category shares (`q_ct`), rounded to 6 decimals with largest-remainder so they add up exactly.
 A category's cost is its exact proportion of the order's cost (not the rounded shares × price, which
@@ -226,7 +227,9 @@ earlier purchases (only an empty amount means "not started"; the page suggests 0
 category has cash left).
 The record dialog records the plan as it was when "I made a purchase" was pressed, even if prices
 or the rate change while it is open; it closes when any purchase is recorded or undone elsewhere,
-and an added stock's price that can't be read isn't replaced by the market price. The
+and an added stock's price that can't be read isn't replaced by the market price. What is typed in it is
+kept in the browser with the orders it is for: after a reload the dialog opens again with it, and it is
+forgotten when it is discarded or the orders change. The
 "Purchase recorded" banner's Undo undoes the purchase this page recorded, and goes away once another
 purchase is the newest. Undoing warns about each stock a category now owns less of than the purchase
 gave it, adding up all the parts the purchase gave that category.

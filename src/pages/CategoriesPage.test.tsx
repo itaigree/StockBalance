@@ -46,10 +46,16 @@ describe('CategoriesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Add category' }));
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'House');
-    await user.keyboard('{Escape}');
     await user.click(dialog.parentElement!);
-    expect(within(screen.getByRole('dialog')).getByLabelText('Name')).toHaveValue('House');
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    // Escape, × and Back ask first; the focus goes back to the field when it is kept.
+    await user.click(within(dialog).getByLabelText('Name'));
+    await user.keyboard('{Escape}');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Close without saving what you typed?');
+    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    expect(within(dialog).getByLabelText('Name')).toHaveFocus();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('House');
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Discard' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

@@ -9,6 +9,7 @@ colors:
   paper-white: "#ffffff"
   quiet-panel: "#f1f3f6"
   hairline: "#dde1e7"
+  field-edge: "#848e9c"
   ink: "#1b1f24"
   slate-note: "#5f6b7a"
   done-green: "#15803d"
@@ -184,7 +185,8 @@ A restrained, cool palette: neutral greys carry the page, one clear blue marks w
 - **Cool Ground** (#f6f7f9; #0f1216 in dark): the page behind the cards.
 - **Paper White** (#ffffff; #171b21 in dark): cards, fields, the header and dialogs.
 - **Quiet Panel** (#f1f3f6; #1f242c in dark): number-field affixes, neutral badges, the skip confirmation, empty bar tracks.
-- **Hairline** (#dde1e7; #2d343e in dark): card and field borders, table row rules, dashed subtotal rules.
+- **Hairline** (#dde1e7; #2d343e in dark): card borders, table row rules, dashed subtotal rules.
+- **Field Edge** (#848e9c; #64707f in dark): the border of text fields, dates and lists, at 3:1 on a card and on the page, so a field can be found at a glance.
 - **Ink** (#1b1f24; #e6e9ee in dark): all body text and figures, and the heavy rule above a grand total.
 - **Slate Note** (#5f6b7a; #9aa5b4 in dark): secondary text, rule notes, hints, table headings, inactive tabs.
 
@@ -258,7 +260,7 @@ Nearly flat. Cards lift off the ground with a barely visible two-layer shadow in
 
 Gently rounded and consistent. Three corners cover almost everything: 8px for controls (buttons, fields), 10px for containers (cards, banners, dialogs) and full pills for badges, category chips and the toast. Small inline targets such as copyable numbers and quiet toggles use 6px. Circles are reserved for the category dot and the "placed" check.
 
-Borders are 1px hairlines. Rules inside a card carry structure: a solid hairline between rows, a dashed hairline above a subtotal, and a 2px ink rule above a grand total.
+Borders are 1px hairlines, except a field's, which is a Field Edge. Rules inside a card carry structure: a solid hairline between rows, a dashed hairline above a subtotal, and a 2px ink rule above a grand total.
 
 **The Three Corners Rule.** Controls 8px, containers 10px, badges pill. A new radius needs a reason.
 
@@ -271,7 +273,7 @@ Standard and confident; one primary action per view.
 - **Hover / Focus:** hover brightens slightly (brightness 1.07); keyboard focus shows a 2px Order Blue outline offset 2px; disabled drops to 50% opacity.
 - **Secondary:** white fill, ink text, hairline border.
 - **Danger:** Stop Red fill, white text, for destructive confirmations only.
-- **Link button:** Order Blue underlined text with no box, for in-line actions such as "Undo", "Start over", "Back up now". On the amber wash it is a step nearer the text colour, for contrast.
+- **Link button:** Order Blue underlined text with no box, for in-line actions such as "Undo", "Start over", "Back up now". On a blue, green or amber wash it is a step nearer the text colour (`--accent-on-wash`), for contrast.
 
 ### Badges and chips
 - **Style:** full pill at the Label size (0.93rem, 600); neutral on Quiet Panel with Slate Note text ("edited"), green or amber washes for state.
@@ -286,7 +288,7 @@ Standard and confident; one primary action per view.
 - Never nest a card inside a card; inside a card, use rules and section headings instead.
 
 ### Inputs / Fields
-- **Style:** Paper White, 1px Hairline, 8px corners, padding 0.45rem 0.6rem, right-aligned tabular numbers, 16px text on phones. Money fields carry a Quiet Panel affix (₪, $ or %) joined to the field; a price shows its cents ("72.90"). An amount the app works out in a field's place ("gets the rest") is shown the same way, "₪ 2,800", as plain text.
+- **Style:** Paper White, 1px Field Edge, 8px corners, padding 0.45rem 0.6rem, right-aligned tabular numbers, 16px text on phones. Money fields carry a Quiet Panel affix (₪, $ or %) joined to the field; a price shows its cents ("72.90"). An amount the app works out in a field's place ("gets the rest") is shown the same way, "₪ 2,800", as plain text.
 - **Focus:** the whole field takes a 2px Order Blue outline.
 - **Error:** Stop Red border with a plain-language message under the field that says how to fix it ("Use digits and a dot for decimals, e.g. 2.5"). Text that can't be read is kept as typed, never silently treated as empty.
 - **Hints:** Slate Note under the field.
@@ -306,6 +308,8 @@ The Invest page's answer is one card read top to bottom: Money in (the amount, t
 - **The orders' head:** the title with how many are placed, one line on what to do with the orders and when their prices are from, and column headings ("Placed", "Shares", "Price", "Cost"). Prices more than a day old are said in Heed Amber above the orders, with a link to newer ones.
 - **Under each order:** whose it is (category dots with their names) and a *Skip* link on the right edge. When part of it was placed before the plan changed, an amber line says how many more to buy, and only that number can be copied.
 - **Placed check:** a 44px circle target drawing a 1.75rem ring in Slate Note (3:1 or better, so it reads in sunlight); when pressed, it fills Done Green with a white check and the row takes the Done Green Wash.
+- **The way to record:** "I made a purchase" is the page's one main button, right under the receipt. On a phone, where the orders are longer than the screen, it stays at the bottom of the screen until its place is reached.
+- **Amount fields** grow with their number, so no digit is ever cut.
 - **Choosing the stocks:** a link under the orders opens the one dialog of the receipt: a line per stock, pressed anywhere to tick it, with what it would get on the right, updated as stocks are ticked.
 - **Skip:** opens an inline confirmation on Quiet Panel that lists what the other orders change to, never a dialog.
 - **The rest:** the quiet toggle sits before a category's amount field, so every amount ends on the receipt's right edge.

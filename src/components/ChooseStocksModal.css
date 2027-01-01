@@ -32,3 +32,7 @@
   flex-direction: column;
   align-items: flex-end;
 }
+/* Far enough apart that their tap areas don't cover each other. */
+.row.tick-links {
+  column-gap: 1.75rem;
+}

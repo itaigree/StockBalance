@@ -272,7 +272,7 @@ export function ReceiptOrders({
               {allPlaced
                 ? 'Now record the purchase, so your shares and cash are right.'
                 : firstTime
-                  ? "Buy these in your broker's app. Tap a number to copy it, and tick each order once it is placed."
+                  ? "Buy these in your broker's app and tick each one. Tap a number to copy it."
                   : 'Tap a number to copy it.'}{' '}
               {pricesNote}
             </p>

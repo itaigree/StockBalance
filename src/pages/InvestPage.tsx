@@ -952,9 +952,11 @@ export function InvestPage() {
       </div>
 
       {canRecord && (
-        <button type="button" className="record-button" onClick={() => setRecording(shown)}>
-          I made a purchase
-        </button>
+        <div className="record-bar">
+          <button type="button" className="record-button" onClick={() => setRecording(shown)}>
+            I made a purchase
+          </button>
+        </div>
       )}
 
       <MarketBar

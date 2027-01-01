@@ -146,6 +146,7 @@
 .copy-num.flash {
   filter: none;
   background: var(--accent-soft);
+  color: var(--accent-on-wash);
 }
 .order-shares .copy-num {
   font-size: 1.15rem;

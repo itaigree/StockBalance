@@ -497,7 +497,7 @@
       "refersTo": "input",
       "description": "A number field with its currency affix joined on; right-aligned tabular digits.",
       "html": "<label class=\"ds-money\"><span class=\"ds-money-affix\">₪</span><input class=\"ds-money-input\" type=\"text\" inputmode=\"decimal\" value=\"5,000\" aria-label=\"Amount to invest in ILS\"></label>",
-      "css": ".ds-money { display: inline-flex; align-items: stretch; border: 1px solid var(--border, #dde1e7); border-radius: 8px; background: var(--surface, #fff); overflow: hidden; } .ds-money:focus-within { outline: 2px solid var(--accent, #2563eb); outline-offset: 1px; } .ds-money-affix { display: flex; align-items: center; padding: 0 0.5rem; background: var(--surface-2, #f1f3f6); color: var(--muted, #5f6b7a); } .ds-money-input { font: inherit; border: none; width: 8.5rem; padding: 0.45rem 0.6rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--text, #1b1f24); background: transparent; } .ds-money-input:focus { outline: none; }"
+      "css": ".ds-money { display: inline-flex; align-items: stretch; border: 1px solid var(--field-border, #848e9c); border-radius: 8px; background: var(--surface, #fff); overflow: hidden; } .ds-money:focus-within { outline: 2px solid var(--accent, #2563eb); outline-offset: 1px; } .ds-money-affix { display: flex; align-items: center; padding: 0 0.5rem; background: var(--surface-2, #f1f3f6); color: var(--muted, #5f6b7a); } .ds-money-input { font: inherit; border: none; width: 8.5rem; padding: 0.45rem 0.6rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--text, #1b1f24); background: transparent; } .ds-money-input:focus { outline: none; }"
     },
     {
       "name": "Tabs",

@@ -207,7 +207,7 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
       )}
       <button
         type="button"
-        className="secondary"
+        className="secondary small"
         onClick={() => void actions.refreshMarket()}
         disabled={market.loading}
         title={data.settings.priceProvider === 'manual' ? 'Prices are manual (see Settings); only the exchange rate is fetched' : undefined}

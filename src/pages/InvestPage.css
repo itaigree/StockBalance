@@ -110,7 +110,7 @@
   min-height: 44px;
 }
 .category-line .number-field input[type='text'] {
-  width: 6rem;
+  width: 6.6rem;
 }
 .number-field.big input[type='text'] {
   font-size: 1.5rem;
@@ -146,6 +146,7 @@
 .rest-toggle:hover {
   filter: none;
   background: var(--accent-soft);
+  color: var(--accent-on-wash);
 }
 .rest-toggle[aria-pressed='true'] {
   background: var(--good-soft);
@@ -154,6 +155,15 @@
 .receipt-check {
   margin: 0.35rem 0 0.25rem;
   font-size: 0.93rem;
+}
+/* Its tap area grows into the space around it. */
+@media (pointer: coarse) {
+  .receipt-check {
+    margin-block: -0.2rem -0.4rem;
+  }
+}
+.invest-page .market-bar {
+  column-gap: 0.75rem;
 }
 .receipt-subtotal {
   display: flex;
@@ -189,12 +199,31 @@
 .receipt-empty p {
   margin: 0.4rem 0 0;
 }
+.record-bar {
+  margin: -0.25rem 0 1.25rem;
+}
 .record-button {
   display: block;
   width: 100%;
   min-height: 48px;
-  margin: -0.25rem 0 1.25rem;
   font-size: 1.05rem;
+}
+/* On a phone the orders are longer than the screen: the way to record them stays at its bottom until it is reached. */
+@media (max-width: 640px) and (min-height: 501px) {
+  .record-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: -0.75rem -0.75rem 0.75rem;
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+  html:has(.record-bar) {
+    scroll-padding-bottom: 6rem;
+  }
+  body:has(.record-bar) .notice {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* ---------- After recording ---------- */
@@ -257,23 +286,26 @@
   min-width: 4rem;
 }
 
-/* Fields grow with the amount where the browser can size a field to its content. */
-@supports (field-sizing: content) {
-  .category-line .number-field input[type='text'] {
-    field-sizing: content;
-    min-width: 5rem;
-    max-width: 8rem;
-  }
-}
 @media (max-width: 640px) {
-  .category-line .number-field input[type='text'] {
-    width: 6rem;
-  }
   .category-line .number-field .affix {
     padding: 0 0.35rem;
   }
   .rest-amount {
     min-width: 5.5rem;
     font-size: 16px;
+  }
+}
+/* Fields grow with the amount where the browser can size a field to its content, so no digit is cut. */
+@supports (field-sizing: content) {
+  .category-line .number-field input[type='text'],
+  .number-field.big input[type='text'] {
+    field-sizing: content;
+    width: auto;
+    min-width: 6rem;
+    max-width: 9.5rem;
+  }
+  .number-field.big input[type='text'] {
+    min-width: 8rem;
+    max-width: 13rem;
   }
 }

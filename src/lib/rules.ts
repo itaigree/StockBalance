@@ -15,13 +15,13 @@ export function describeRule(rule: ContributionRule): string {
   }
 }
 
-/** The same rule in a few words, for a line that has no room for a sentence ("70% after fixed"). */
+/** The same rule in a few words, for a line that has no room for a sentence ("70% of what's left"). */
 export function shortRule(rule: ContributionRule): string {
   switch (rule.kind) {
     case 'fixed':
       return `${fmtIls(rule.amountIls, true)} first`;
     case 'percent':
-      return `${fmtPercent(rule.percent, rule.percent % 1 === 0 ? 0 : 1)} after fixed`;
+      return `${fmtPercent(rule.percent, rule.percent % 1 === 0 ? 0 : 1)} of what's left`;
     case 'remainder':
       return 'whatever is left';
     case 'none':

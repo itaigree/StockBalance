@@ -178,7 +178,7 @@ function SplitPreview() {
             {split.unassignedIls > 0 && (
               <tr>
                 <td colSpan={2} className="warn-text">
-                  Not assigned to any category
+                  Not assigned: no category is set to get whatever is left
                 </td>
                 <td className="num warn-text">{fmtIls(split.unassignedIls)}</td>
               </tr>

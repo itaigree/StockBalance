@@ -187,22 +187,41 @@ orders: the new money is added to each category's cash and is included next time
 
 The plan shown on the Invest page is saved in the browser (with its inputs, and a fingerprint of
 what it depends on in the categories: ids, targets, money rules, holdings and cash) until it is
-recorded or the inputs are cleared. It is saved again whenever anything in it changes. When prices or
-the exchange rate change while there are orders on the page, the orders and the saved plan both stay
-as they were until the user chooses to recalculate. It also keeps a fingerprint of all the purchases, so a purchase recorded or undone
+recorded or the inputs are cleared. It is saved again whenever anything in it changes. When prices
+change while there are orders on the page, the orders and the saved plan both stay as they were until the
+user chooses to use today's prices. Two kinds of prices are followed at once: the ones typed on this page
+(*Update prices*), and, while nothing is ticked as placed, the ones that were still on their way when the
+amount was typed. A rate typed on this page is for this purchase only: the orders follow it, and a later
+refresh doesn't replace it. The plan also keeps a fingerprint of all the purchases, so a purchase recorded or undone
 since (also an older one) means nothing is restored. After a reload — which also refreshes prices — that saved plan is shown and recorded
-as it was, instead of a recalculation with new prices; the user can choose to recalculate. If the
+as it was, instead of a recalculation with new prices; when it differs from what would be worked out now,
+or is from another day, the page says so. If the
 categories changed since (edited, deleted, merged, a backup restored…), the saved plan is not used:
 the inputs come back and the plan is made again for the categories as they are. If a purchase was
 recorded or undone since (e.g. in another tab), nothing is restored, and an open Invest page starts
 over, so the same money isn't planned and recorded twice. Plans saved by older versions (without
 these fingerprints) are restored when all their categories still exist.
+
+What was typed is also saved by itself, so it is still there after leaving the page while there is no plan
+(a price is missing, the amounts don't add up yet). *Start over* clears it all. So does typing a new amount
+on another day, which is a new round, unless orders were ticked as placed.
+
+**Ticked orders.** A tick says that a number of shares of a stock was placed in the broker ("22 BND"),
+whatever the plan is now. When the plan changes, that order says how many more to buy ("You already placed
+22. Buy 2 more."), or that more was placed than it buys; a stock that isn't in the plan any more is
+listed too. A later tick is for all of the order's shares.
+
+**Money that no category gets.** When the categories' amounts don't add up to the amount to invest, typed
+or by their rules, nothing is planned. One press gives the difference to a category, or takes it off one.
+
+**Undo right after recording** takes the purchase back and brings back its amounts, orders and ticks.
+
 An empty fee means no fee; a negative amount (the total or a category's), minimum order or fee
 stops planning with a message, and so does a number that can't be read ("0,5", "1000..") in the
 amount, a category's amount (unless it gets "the rest") or an option: it isn't read as empty, it
-stays as typed when the field is left (until "Reset to rules" or starting over), no plan is offered
-(not even a restored one), and the saved plan is kept while it is being corrected; emptying the total
-of the saved plan forgets it. An amount of 0 plans with the cash carried over from
+stays as typed when the field is left (until "Undo my changes" or starting over), no plan is offered
+(not even a restored one), the other categories' amounts stay as they were, and the saved plan is kept while it
+is being corrected; emptying the total of the saved plan forgets it. An amount of 0 plans with the cash carried over from
 earlier purchases (only an empty amount means "not started"; the page suggests 0 only when some
 category has cash left).
 The record dialog records the plan as it was when "I made a purchase" was pressed, even if prices

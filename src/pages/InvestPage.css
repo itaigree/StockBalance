@@ -23,6 +23,14 @@
   gap: 0.5rem;
   margin-bottom: 0.15rem;
 }
+.head-links {
+  display: flex;
+  gap: 1.5rem;
+  font-size: 0.93rem;
+}
+.receipt-head:focus {
+  outline: none;
+}
 .receipt-head {
   margin: 0;
   font-size: 0.93rem;
@@ -30,6 +38,7 @@
   color: var(--muted);
 }
 .receipt-hint {
+  margin: 0;
   font-size: 0.93rem;
   color: var(--muted);
 }
@@ -47,6 +56,26 @@
 }
 .amount-line .line-name {
   font-weight: 700;
+}
+.see-orders {
+  font-size: 0.93rem;
+}
+.amount-line label {
+  display: block;
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .see-orders.show-sm {
+    display: block;
+  }
+  /* The tab above says where this is: the room goes to the receipt. */
+  .invest-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
 }
 .line-note {
   font-size: 0.93rem;
@@ -151,6 +180,12 @@
 .receipt-empty {
   color: var(--muted);
 }
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
 .receipt-empty p {
   margin: 0.4rem 0 0;
 }
@@ -168,8 +203,33 @@
   background: var(--good-soft);
   border-color: color-mix(in srgb, var(--good) 35%, transparent);
 }
+.recap h2,
+.recap h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+.recap h3 {
+  margin-top: 0.6rem;
+  font-size: 1rem;
+}
+.banner .recap-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recap-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.recap-total {
+  font-weight: 700;
+}
 .recap-actions {
-  margin-top: 0.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.6rem;
 }
 
 /* ---------- Options ---------- */

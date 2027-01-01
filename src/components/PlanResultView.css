@@ -62,17 +62,67 @@
 .orders tr.placed .order-cost {
   color: var(--muted);
 }
-/* The ticker and its ⋯ always share one line; the category chips under them may wrap. */
-.orders .order-stock {
-  white-space: nowrap;
+/* The line under an order: whose it is, Skip, and what was placed before the plan changed. */
+.receipt .orders tbody tr.order-more td {
+  padding-top: 0;
+  padding-bottom: 0.45rem;
+  border-top: none;
+}
+.order-more-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.93rem;
 }
 .order-owners {
-  display: block;
-  white-space: normal;
-  margin-top: 0.15rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.75rem;
+  color: var(--muted);
 }
-.order-owners .owner-chip + .owner-chip {
-  margin-left: 0.25rem;
+.order-owner {
+  overflow-wrap: anywhere;
+}
+.order-more-line .link-button {
+  flex: none;
+}
+.placed-before {
+  margin-top: 0.15rem;
+  color: var(--warn);
+}
+.placed-before .copy-num {
+  position: relative;
+  min-width: 0;
+  margin-block: -0.5rem;
+  font-size: 1.15rem;
+}
+.placed-before .copy-num::after {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
+}
+/* A number that isn't for the broker: part of it was placed already. */
+.order-number {
+  padding: 0 0.3rem;
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+.receipt .orders thead th {
+  padding: 0.35rem 0.3rem 0;
+  border-bottom: none;
+}
+.receipt .orders thead th.placed-col {
+  padding-left: 0;
+}
+.receipt .orders thead th:last-child {
+  padding-right: 0;
+}
+.orders-how {
+  margin: 0;
+}
+.old-prices {
+  margin: 0.25rem 0 0;
 }
 .copy-num {
   display: inline-flex;
@@ -119,6 +169,10 @@
   padding-right: 0;
   vertical-align: top;
 }
+.receipt .orders-stacked thead th:nth-child(4) {
+  padding-right: 0;
+}
+.receipt .orders-stacked thead th.order-cost,
 .receipt .orders-stacked tbody td.order-cost {
   position: absolute;
   width: 1px;
@@ -131,9 +185,197 @@
 .orders-stacked .order-shares .copy-num {
   font-size: 1.05rem;
 }
-/* On two lines the price sits over its cost, so the "×" between shares and price goes. */
-.orders-stacked .order-price::before {
-  content: none;
+.order-cost-under::before {
+  content: '= ';
+  font-weight: 400;
+  color: var(--muted);
+}
+.order-cost-under {
+  display: block;
+  margin: -0.4rem 0 0.35rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.orders tr.placed .order-cost-under {
+  color: var(--muted);
+}
+.skip-confirm td {
+  border-top: none;
+}
+.orders .placed-col {
+  width: 44px;
+  padding-left: 0;
+}
+.placed-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -0.5rem;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 50%;
+}
+.placed-toggle:hover {
+  filter: none;
+}
+.placed-toggle svg {
+  box-sizing: border-box;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.25rem;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+.placed-toggle:hover svg {
+  border-color: var(--good);
+}
+.placed-toggle[aria-pressed='true'] svg {
+  background: var(--good);
+  border-color: var(--good);
+  stroke: var(--surface);
+}
+.orders .ticker {
+  font-size: 1.05rem;
+}
+.orders tr.placed td {
+  background: var(--good-soft);
+}
+.orders tr.placed .ticker,
+.orders tr.placed .order-cost {
+  color: var(--muted);
+}
+/* The line under an order: whose it is, Skip, and what was placed before the plan changed. */
+.receipt .orders tbody tr.order-more td {
+  padding-top: 0;
+  padding-bottom: 0.45rem;
+  border-top: none;
+}
+.order-more-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.93rem;
+}
+.order-owners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.75rem;
+  color: var(--muted);
+}
+.order-owner {
+  overflow-wrap: anywhere;
+}
+.order-more-line .link-button {
+  flex: none;
+}
+.placed-before {
+  margin-top: 0.15rem;
+  color: var(--warn);
+}
+.placed-before .copy-num {
+  font-size: 1.15rem;
+  min-height: 44px;
+  margin-block: -0.5rem;
+}
+/* A number that isn't for the broker: part of it was placed already. */
+.order-number {
+  padding: 0 0.3rem;
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+.receipt .orders thead th {
+  padding: 0.35rem 0.3rem 0;
+  border-bottom: none;
+}
+.receipt .orders thead th.placed-col {
+  padding-left: 0;
+}
+.receipt .orders thead th:last-child {
+  padding-right: 0;
+}
+.orders-how {
+  margin: 0;
+}
+.old-prices {
+  margin: 0.25rem 0 0;
+}
+.copy-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.25rem 0.3rem;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline dashed;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+.copy-num:hover,
+.copy-num.flash {
+  filter: none;
+  background: var(--accent-soft);
+}
+.order-shares .copy-num {
+  font-size: 1.15rem;
+}
+.orders .order-price {
+  white-space: nowrap;
+}
+.orders .order-price::before {
+  content: '×';
+  color: var(--muted);
+}
+.orders .order-cost {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.receipt .orders td:last-child {
+  padding-right: 0;
+}
+/* Narrow phone, long order: two lines per order, the cost under the price on the receipt's right edge. */
+.receipt .orders-stacked tbody td.order-price {
+  padding-right: 0;
+  vertical-align: top;
+}
+.receipt .orders-stacked thead th:nth-child(4) {
+  padding-right: 0;
+}
+.receipt .orders-stacked thead th.order-cost,
+.receipt .orders-stacked tbody td.order-cost {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+/* Two-line rows are for long text: the shares step down to the subhead size so long fractions fit. */
+.orders-stacked .order-shares .copy-num {
+  font-size: 1.05rem;
+}
+.order-cost-under::before {
+  content: '= ';
+  font-weight: 400;
+  color: var(--muted);
 }
 .order-cost-under {
   display: block;
@@ -184,10 +426,16 @@
   margin: 0 0 0.5rem;
 }
 .orders .excluded-row .ticker {
+  margin-right: 0.35rem;
   color: var(--muted);
   text-decoration: line-through;
 }
-.orders .excluded-row td {
+.orders .excluded-row.placed-gone .ticker {
+  text-decoration: none;
+}
+.receipt .orders .excluded-row td {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
   font-size: 0.93rem;
 }
 .receipt .orders tfoot td {
@@ -216,8 +464,30 @@
 }
 
 .receipt-grand-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: 0.93rem;
   color: var(--muted);
+}
+.receipt-grand-sub li {
+  white-space: nowrap;
+}
+.receipt-grand-sub.bad-text {
+  color: var(--bad);
+}
+/* With many categories each has its line, its money on the receipt's right edge. */
+.receipt-grand-sub.one-each {
+  display: block;
+}
+.receipt-grand-sub.one-each li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  white-space: normal;
 }
 .receipt-empty + button,
 .receipt-grand > button {
@@ -335,22 +605,6 @@ details[open] > summary .chevron {
 }
 
 @media (max-width: 640px) {
-  .order-owners {
-    display: flex;
-    gap: 3px;
-    margin-top: 1px;
-  }
-  .order-owners .owner-chip {
-    padding: 0;
-    background: none;
-    font-size: 0;
-    line-height: 0;
-  }
-  .order-owners .dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    margin: 0;
-  }
   /* The card is 0.8rem in on phones: the folded headers follow. */
   .fold > summary,
   .per-category summary {

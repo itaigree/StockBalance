@@ -24,6 +24,7 @@ export type Action =
   | { type: 'moveCategory'; id: Id; delta: -1 | 1 }
   | { type: 'setPrices'; quotes: Record<string, PriceQuote> }
   | { type: 'setManualPrice'; ticker: string; priceUsd: number; asOf: string }
+  | { type: 'setManualPrices'; prices: Record<string, number>; asOf: string }
   | { type: 'setFx'; fx: FxQuote | null }
   | { type: 'updateSettings'; patch: Partial<Settings> }
   | { type: 'recordTransaction'; tx: Transaction }
@@ -41,6 +42,7 @@ export type ChangeAction = Extract<
       | 'recordTransaction'
       | 'undoTransaction'
       | 'setManualPrice'
+      | 'setManualPrices'
       | 'setFx';
   }
 >;
@@ -48,6 +50,9 @@ export type ChangeAction = Extract<
 /** What an action touches, taken from the data before or after it. */
 function partOf(data: AppData, action: ChangeAction): Part {
   if (action.type === 'setManualPrice') return { prices: { [action.ticker]: data.prices[action.ticker] } };
+  if (action.type === 'setManualPrices') {
+    return { prices: Object.fromEntries(Object.keys(action.prices).map((t) => [t, data.prices[t]])) };
+  }
   if (action.type === 'setFx') return { fx: data.fx };
   return { categories: data.categories, transactions: data.transactions };
 }
@@ -97,6 +102,16 @@ export function reducer(state: AppData, action: Action): AppData {
       return {
         ...state,
         prices: { ...state.prices, [action.ticker]: { priceUsd: action.priceUsd, asOf: action.asOf, source: 'manual' } },
+      };
+    case 'setManualPrices':
+      return {
+        ...state,
+        prices: {
+          ...state.prices,
+          ...Object.fromEntries(
+            Object.entries(action.prices).map(([t, priceUsd]) => [t, { priceUsd, asOf: action.asOf, source: 'manual' as const }]),
+          ),
+        },
       };
     case 'setFx':
       return { ...state, fx: action.fx };

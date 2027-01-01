@@ -1,5 +1,5 @@
 import type { Category } from '../types';
-import { fmtIls, fmtPercent } from '../lib/format';
+import { fmtIls, fmtPercent, listWords } from '../lib/format';
 import { apportion } from './apportion';
 import type { SplitResult } from './types';
 
@@ -33,8 +33,11 @@ export function splitContribution(
   // Small tolerances: sums of decimals like 17.6 + 48.2 + 34.2 can land a hair above 100.
   const fixedScale = fixedSum > totalIls + 1e-9 ? totalIls / fixedSum : 1;
   if (fixedScale < 1) {
+    const names = listWords(categories.filter((c) => c.contribution.kind === 'fixed').map((c) => c.name));
     warnings.push(
-      `The fixed amounts (${fmtIls(fixedSum)}) are more than the total (${fmtIls(totalIls)}), so they were scaled down.`,
+      fixed.length === 1
+        ? `${names} gets ${fmtIls(fixedSum)} first, and you entered ${fmtIls(totalIls)}, so all of it goes to ${names}.`
+        : `${names} get ${fmtIls(fixedSum)} first, and you entered ${fmtIls(totalIls)}, so it is shared between them in proportion.`,
     );
   }
   for (const f of fixed) raw.set(f.id, f.amount * fixedScale);
@@ -47,7 +50,8 @@ export function splitContribution(
   const percentSum = percent.reduce((a, p) => a + p.percent, 0);
   const percentScale = percentSum > 100 + 1e-9 ? 100 / percentSum : 1;
   if (percentScale < 1) {
-    warnings.push(`The percentages add up to ${fmtPercent(percentSum)}, so they were scaled down to 100%.`);
+    const names = listWords(categories.filter((c) => c.contribution.kind === 'percent').map((c) => c.name));
+    warnings.push(`${names} are set to get ${fmtPercent(percentSum)} in all, so what is left is shared between them in proportion.`);
   }
   let percentTotal = 0;
   for (const p of percent) {
@@ -64,11 +68,6 @@ export function splitContribution(
     for (const c of remainder) raw.set(c.id, rest / remainder.length);
   } else {
     unassigned = rest;
-    if (rest >= 0.005) {
-      warnings.push(
-        `${fmtIls(rest)} isn't assigned to any category (no category is set to get "whatever is left").`,
-      );
-    }
   }
 
   // Round to agorot so that everything adds up exactly to the total.

@@ -118,7 +118,7 @@ describe('splitContribution', () => {
     const r = splitContribution(1000, [c('a', { kind: 'percent', percent: 60 })]);
     expect(r.amounts).toEqual({ a: 600 });
     expect(r.unassignedIls).toBe(400);
-    expect(r.warnings[0]).toMatch(/isn't assigned/);
+    expect(r.warnings).toEqual([]);
   });
 
   it('does not scale percentages that add up to exactly 100', () => {
@@ -266,7 +266,7 @@ describe('planPurchase', () => {
     const small = plan.categories.find((c) => c.categoryId === 'small')!;
     expect(small.spentUsd).toBe(0);
     expect(small.leftoverIls).toBe(50);
-    expect(plan.warnings.some((w) => w.startsWith('small:'))).toBe(true);
+    expect(plan.cashNotes!.some((n) => n.why === 'tooLittle' && n.text.startsWith('small:'))).toBe(true);
   });
 
   it('drops a whole-share order that rounding left below the minimum', () => {
@@ -285,7 +285,7 @@ describe('planPurchase', () => {
     // VOO keeps the only slot but $500 can't buy a $550 share; BND can use the money instead.
     const a = planPurchase(rate37([cat('p', { VOO: 60, BND: 40 })], { VOO: 550, BND: 72 }, { p: 1850 }, { maxTickers: 1 }));
     expect(orderMap(a)).toEqual({ BND: 3 });
-    expect(a.warnings.join(' ')).not.toMatch(/isn't enough/);
+    expect(a.cashNotes).toEqual([]);
 
     const b = planPurchase(
       rate37([cat('p', { VOO: 40, VXUS: 30, BND: 30 })], { VOO: 550, VXUS: 65, BND: 72 }, { p: 2000 }, { maxTickers: 2 }),
@@ -333,7 +333,7 @@ describe('planPurchase', () => {
     const plan = planPurchase(input([cat('p', { A: 100 }), cat('q', { B: 100 })], { A: 1, B: 1 }, { p: 100, q: 100 }, { excludeTickers: ['A'] }));
     expect(orderMap(plan)).toEqual({ B: 100 });
     expect(plan.categories[0].leftoverIls).toBe(100);
-    expect(plan.warnings.join(' ')).toMatch(/p: all its stocks are skipped/);
+    expect(plan.cashNotes).toEqual([{ why: 'leftOut', text: expect.stringMatching(/^p: all its stocks are skipped/) }]);
   });
 
   describe('fewest orders', () => {

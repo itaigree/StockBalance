@@ -271,7 +271,7 @@ Standard and confident; one primary action per view.
 - **Hover / Focus:** hover brightens slightly (brightness 1.07); keyboard focus shows a 2px Order Blue outline offset 2px; disabled drops to 50% opacity.
 - **Secondary:** white fill, ink text, hairline border.
 - **Danger:** Stop Red fill, white text, for destructive confirmations only.
-- **Link button:** Order Blue underlined text with no box, for in-line actions such as "Undo", "Reset to rules", "Back up now". On the amber wash it is a step nearer the text colour, for contrast.
+- **Link button:** Order Blue underlined text with no box, for in-line actions such as "Undo", "Start over", "Back up now". On the amber wash it is a step nearer the text colour, for contrast.
 
 ### Badges and chips
 - **Style:** full pill at the Label size (0.93rem, 600); neutral on Quiet Panel with Slate Note text ("edited"), green or amber washes for state.
@@ -303,9 +303,12 @@ Standard and confident; one primary action per view.
 ### The Receipt (signature)
 The Invest page's answer is one card read top to bottom: Money in (the amount, then one line per category with its amount field, its rule in a note and any cash from before), a dashed rule and the To invest subtotal, the orders, the orders total with its shekel cost, and a 2px ink rule above Stays as cash. Every figure ends on one right edge; the main action sits directly below the card.
 - **Copyable number:** Order Blue, 700 weight, dashed underline; a 44px target. Tapping copies the bare number, washes it in Order Blue Wash and shows a "Copied 13" toast at the top of the screen, clear of the main action.
+- **The orders' head:** the title with how many are placed, one line on what to do with the orders and when their prices are from, and column headings ("Placed", "Shares", "Price", "Cost"). Prices more than a day old are said in Heed Amber above the orders, with a link to newer ones.
+- **Under each order:** whose it is (category dots with their names) and a *Skip* link on the right edge. When part of it was placed before the plan changed, an amber line says how many more to buy, and only that number can be copied.
 - **Placed check:** a 44px circle target drawing a 1.75rem ring in Slate Note (3:1 or better, so it reads in sunlight); when pressed, it fills Done Green with a white check and the row takes the Done Green Wash.
-- **Choosing the stocks:** a small secondary button under the orders opens the one dialog of the receipt: a line per stock, pressed anywhere to tick it, with what it would get on the right, updated as stocks are ticked.
-- **Row menu (⋯):** a quiet icon button beside the ticker that opens an inline confirmation on Quiet Panel, never a dialog.
+- **Choosing the stocks:** a link under the orders opens the one dialog of the receipt: a line per stock, pressed anywhere to tick it, with what it would get on the right, updated as stocks are ticked.
+- **Skip:** opens an inline confirmation on Quiet Panel that lists what the other orders change to, never a dialog.
+- **The rest:** the quiet toggle sits before a category's amount field, so every amount ends on the receipt's right edge.
 
 ### What can be done (recognise, don't remember)
 - **Page actions:** under a page's summary, one labelled button for each thing that can be done there. On a phone they sit two in a row at 44px, with the page's main action across the full width above them.

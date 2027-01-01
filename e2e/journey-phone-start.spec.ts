@@ -154,7 +154,7 @@ async function openCategoryDetails(page: Page) {
 
 async function readPlan(page: Page, categoryNames: string[]): Promise<ReadPlan> {
   const orders: ReadPlan['orders'] = [];
-  const rows = page.getByRole('region', { name: 'Orders to place' }).locator('tbody tr:not(.excluded-row):not(.skip-confirm)');
+  const rows = page.getByRole('region', { name: 'Orders to place' }).locator('tbody tr.order-row');
   const n = await rows.count();
   for (let i = 0; i < n; i++) {
     const cells = rows.nth(i).locator('td');
@@ -181,9 +181,9 @@ async function readPlan(page: Page, categoryNames: string[]): Promise<ReadPlan> 
       if (buy !== '—') buys[ticker] = Number(buy.replace(/,/g, ''));
     }
     categories[name] = {
-      budgetIls: await moneyOf('Budget'),
-      spentIls: await moneyOf('Buying'),
-      leftoverIls: await moneyOf('Left as cash'),
+      budgetIls: await moneyOf('To invest'),
+      spentIls: await moneyOf('Orders'),
+      leftoverIls: await moneyOf('Stays as cash'),
       buys,
     };
   }
@@ -593,7 +593,6 @@ test('phone, first run by hand: a 60/40 group made in the group box, ₪15,000 i
   // On a phone the browser often reloads the tab while the user places the orders in the broker's
   // app: the same plan comes back, to be recorded as it was.
   await page.reload();
-  await expect(page.getByRole('status').filter({ hasText: 'This is the plan you made' })).toBeVisible();
   await expect(page.getByLabel('Amount to invest in ILS')).toHaveValue('15,000');
   expect(await readPlan(page, ['Pension', 'Kids'])).toEqual(plan);
 

@@ -197,6 +197,7 @@ export function planPurchase(input: PlanInput): PlanResult {
     );
   }
 
+  const cashNotes: NonNullable<PlanResult['cashNotes']> = [];
   const categoryPlans: CategoryPlan[] = cats.map((c, i) => {
     const buys: PlannedBuy[] = [...shares[i]]
       .filter(([, n]) => n > EPS * EPS)
@@ -208,12 +209,16 @@ export function planPurchase(input: PlanInput): PlanResult {
     if (leftoverIls < 0 && leftoverIls > -1e-6) leftoverIls = 0;
 
     if (budgetsIlsList[i] > 0 && c.weights.size === 0 && mergedTargets(c.category).length > 0) {
-      warnings.push(`${c.category.name}: all its stocks are skipped this round, so its ${fmtIls(budgetsIlsList[i])} stays as cash.`);
+      cashNotes.push({
+        why: 'leftOut',
+        text: `${c.category.name}: all its stocks are skipped this round, so its ${fmtIls(budgetsIlsList[i])} stays as cash.`,
+      });
     }
     if (budgetsIlsList[i] > 0 && buys.length === 0 && c.weights.size > 0) {
-      warnings.push(
-        `${c.category.name}: ${fmtIls(budgetsIlsList[i])} stays as cash for next time — it isn't enough for a share or an order this time.`,
-      );
+      cashNotes.push({
+        why: 'tooLittle',
+        text: `${c.category.name}: ${fmtIls(budgetsIlsList[i])} stays as cash for next time — it isn't enough for a share or an order this time.`,
+      });
     }
 
     const holdings = { ...c.category.holdings };
@@ -242,6 +247,7 @@ export function planPurchase(input: PlanInput): PlanResult {
       leftoverIls: sum(categoryPlans.map((c) => c.leftoverIls)),
     },
     warnings,
+    cashNotes,
     errors: [],
   };
 }

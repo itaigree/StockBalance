@@ -46,7 +46,7 @@ test('invest, record, check holdings and the category page, undo', async ({ page
 
   const orders = page.getByRole('region', { name: 'Orders to place' });
   await expect(orders).toBeVisible();
-  const rows = orders.locator('tbody tr');
+  const rows = orders.locator('tbody tr.order-row');
   const count = await rows.count();
   expect(count).toBeGreaterThan(0);
   const planned: Record<string, number> = {};
@@ -169,8 +169,8 @@ test('phone: move between categories, sell, and choose what to buy without the s
   await page.getByRole('link', { name: 'Invest', exact: true }).click();
   await page.getByLabel('Amount to invest in ILS').fill('20000');
   const orders = page.getByRole('region', { name: 'Orders to place' });
-  const copy = orders.getByRole('button', { name: /^Copy .* shares of/ });
-  await expect(orders.getByRole('button', { name: 'Buy BND anyway' })).toBeVisible();
+  const copy = orders.getByRole('button', { name: /^Copy .* shares? of/ });
+  await expect(orders.getByRole('button', { name: 'Buy anyway: BND' })).toBeVisible();
   await expect(copy).toHaveText(['7', '17', '1']);
   for (const t of ['VOO', 'VXUS', 'QQQ']) await expect(orders.getByRole('button', { name: `Skip ${t}…` })).toBeVisible();
   await fits();

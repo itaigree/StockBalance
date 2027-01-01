@@ -6,7 +6,7 @@ import { newId } from '../lib/ids';
 import { dateFieldIso, fmtIls, fmtOrderShares, fmtRate, fmtUsd, isTicker, listWords, normalizeTicker, todayLocal } from '../lib/format';
 import { soldNear } from '../lib/washSale';
 import { Modal } from './Modal';
-import { placedShares } from './PlanResultView';
+import { placedShares } from '../lib/placed';
 import { NumberField } from './NumberField';
 import { TickerCheckNote, useTickerChecks } from './TickerCheckNote';
 import { BoughtBackNote } from './WashSaleNote';

@@ -573,14 +573,14 @@ async function readPlan(page: Page): Promise<ShownPlan> {
       (s) => text(s.querySelector('h2')) === 'Orders to place',
     );
     const orders = ordersSection
-      ? [...ordersSection.querySelectorAll('tbody tr:not(.excluded-row):not(.skip-confirm)')].map((tr) => {
+      ? [...ordersSection.querySelectorAll('tbody tr.order-row')].map((tr) => {
           const td = tr.querySelectorAll('td');
           return {
             ticker: text(td[1].querySelector('.order-ticker')),
             shares: text(td[2]),
             price: text(td[3]),
             cost: text(td[4]),
-            owners: [...td[1].querySelectorAll('.owner-chip')].map((c) => text(c)),
+            owners: [...tr.nextElementSibling!.querySelectorAll('.order-owner')].map((c) => text(c)),
           };
         })
       : [];
@@ -627,9 +627,9 @@ async function readPlan(page: Page): Promise<ShownPlan> {
   for (const c of raw.cats) {
     const part = (label: string) => money(c.money.find((m) => m.startsWith(label))!.slice(label.length));
     plan.cats[c.name] = {
-      budgetIls: part('Budget'),
-      spentIls: part('Buying'),
-      leftoverIls: part('Left as cash'),
+      budgetIls: part('To invest'),
+      spentIls: part('Orders'),
+      leftoverIls: part('Stays as cash'),
       rows: c.rows.map((r) => ({
         ticker: r.ticker,
         group: r.group,
@@ -896,8 +896,8 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
   expect(plan.cats.Pension.spentIls, 'Pension spends its whole budget').toBeCloseTo(plan.cats.Pension.budgetIls, 0);
 
   // Tick them again: the first plan comes back.
-  await orders.getByRole('button', { name: 'Buy VOO again' }).click();
-  await orders.getByRole('button', { name: 'Buy AMZN again' }).click();
+  await orders.getByRole('button', { name: 'Buy again: VOO' }).click();
+  await orders.getByRole('button', { name: 'Buy again: AMZN' }).click();
   await expect(orders.locator('tr.excluded-row')).toHaveCount(0);
   await checkPlan(page, await readPlan(page), o, price);
 
@@ -920,7 +920,7 @@ test('unticking stocks: a grouped stock leaves its part to the group, a single s
     pensionBuys.map((r) => r.group),
     'Pension buys one stock, in Abroad',
   ).toEqual(['Abroad']);
-  await orders.getByRole('button', { name: 'Buy VOO again' }).click();
+  await orders.getByRole('button', { name: 'Buy again: VOO' }).click();
   await expect(orders.locator('tr.excluded-row')).toHaveCount(0);
 });
 

@@ -109,6 +109,11 @@ export interface PlanResult {
     leftoverIls: number;
   };
   warnings: string[];
+  /**
+   * Categories that buy nothing although they have money: all their stocks are left out, or it isn't
+   * enough for a share. (Missing in plans saved before it was kept apart from the warnings.)
+   */
+  cashNotes?: { why: 'leftOut' | 'tooLittle'; text: string }[];
   /** Blocking problems; when non-empty, `orders` is empty. */
   errors: string[];
 }

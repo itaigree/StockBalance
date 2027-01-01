@@ -40,6 +40,8 @@ interface RoundRate {
   onRate: (rate: number | null) => void;
   /** Opens the prices of this round's stocks, to type them (missing when there is nothing to price). */
   onUpdatePrices?: () => void;
+  /** The page asks for a missing rate or missing prices itself: that isn't said twice. */
+  asked: boolean;
 }
 
 /**
@@ -99,6 +101,10 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
   const [editingFx, setEditingFx] = useState(false);
   const shownRate = round?.rate ?? data.fx?.usdIls ?? null;
   const [fxDraft, setFxDraft] = useState<number | null>(shownRate);
+  const editRate = () => {
+    setFxDraft(shownRate);
+    setEditingFx(true);
+  };
 
   return (
     <>
@@ -139,6 +145,9 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
         ) : round?.rate != null ? (
           <>
             <strong>{fmtRate(round.rate)}</strong> <span className="muted small-text">(typed for this purchase)</span>{' '}
+            <button type="button" className="link-button" onClick={editRate}>
+              Change
+            </button>{' '}
             <button type="button" className="link-button" onClick={() => round.onRate(null)}>
               Use the latest rate
             </button>
@@ -160,10 +169,7 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
             <button
               type="button"
               className="link-button"
-              onClick={() => {
-                setFxDraft(shownRate);
-                setEditingFx(true);
-              }}
+              onClick={editRate}
             >
               {round ? 'Change' : 'edit'}
             </button>
@@ -197,12 +203,12 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
             </ul>
           </details>
         )}
-        {market.fxError && <div className="warn-text small-text">Exchange rate: {market.fxError}</div>}
-        <PriceSetup when={!folded || missing.length === 0} />
+        {market.fxError && !round?.asked && <div className="warn-text small-text">Exchange rate: {market.fxError}</div>}
+        <PriceSetup when={round ? !round.asked : !folded || missing.length === 0} />
       </div>
-      {round?.onUpdatePrices && data.settings.priceProvider === 'manual' && (
-        <button type="button" className="secondary" onClick={round.onUpdatePrices}>
-          Update prices
+      {round?.onUpdatePrices && !round.asked && (
+        <button type="button" className="secondary small" onClick={round.onUpdatePrices}>
+          {data.settings.priceProvider === 'manual' ? 'Update prices' : 'Type prices'}
         </button>
       )}
       <button

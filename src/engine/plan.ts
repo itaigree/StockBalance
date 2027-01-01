@@ -211,12 +211,14 @@ export function planPurchase(input: PlanInput): PlanResult {
     if (budgetsIlsList[i] > 0 && c.weights.size === 0 && mergedTargets(c.category).length > 0) {
       cashNotes.push({
         why: 'leftOut',
+        categoryId: c.category.id,
         text: `${c.category.name}: all its stocks are skipped this round, so its ${fmtIls(budgetsIlsList[i])} stays as cash.`,
       });
     }
     if (budgetsIlsList[i] > 0 && buys.length === 0 && c.weights.size > 0) {
       cashNotes.push({
         why: 'tooLittle',
+        categoryId: c.category.id,
         text: `${c.category.name}: ${fmtIls(budgetsIlsList[i])} stays as cash for next time — it isn't enough for a share or an order this time.`,
       });
     }

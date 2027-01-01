@@ -1,4 +1,5 @@
 import type { PlanResult } from '../engine';
+import { readTicks, type Tick } from './placed';
 
 /*
  * What was typed in "Record the purchase", kept until it is recorded or discarded: a phone often reloads the
@@ -15,8 +16,12 @@ export interface ExtraRow {
   price: number | null;
   /** What is in the price field when it can't be read as a number: kept, and not replaced by the market price. */
   priceText?: string;
+  /** The price was typed: another ticker doesn't replace it. */
+  priceTyped?: boolean;
   /** '' until the person says which category it was for. */
   categoryId: string;
+  /** The category was chosen: another ticker doesn't replace it. */
+  categoryChosen?: boolean;
 }
 
 export interface RecordForm {
@@ -30,7 +35,7 @@ export interface RecordForm {
   date?: string;
   note: string;
   /** The orders ticked as placed then. Once the ticks change, they say what was bought, not this form. */
-  placed: string[];
+  placed: Tick[];
 }
 
 /** The plan the form is for: with other orders, what was typed no longer fits. */
@@ -55,7 +60,10 @@ function load(plan: PlanResult): Saved | null {
   }
 }
 
-export const loadRecordForm = (plan: PlanResult): RecordForm | null => load(plan)?.form ?? null;
+export function loadRecordForm(plan: PlanResult): RecordForm | null {
+  const form = load(plan)?.form;
+  return form ? { ...form, placed: readTicks(form.placed) } : null;
+}
 
 /** Whether the app was closed or reloaded with something typed in the dialog. */
 export const wasRecording = (plan: PlanResult): boolean => load(plan)?.open === true;

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BuyStrategy } from '../types';
-import { mergedTargets, planPurchase, splitContribution, transactionFromPlan, type PlanResult } from '../engine';
+import { mergedTargets, planAround, splitContribution, transactionFromPlan, type PlannedOrder, type PlanResult } from '../engine';
 import { allTickers, priceMap, useApp } from '../state/AppState';
 import { navigateTo } from '../lib/router';
-import { focusPageTitle } from '../lib/focus';
+import { focusPageTitle, focusSoon } from '../lib/focus';
 import { fmtAgo, fmtDate, fmtDateTime, fmtIls, fmtOrderShares, fmtUsd, isZeroMoney, listWords } from '../lib/format';
 import { newId } from '../lib/ids';
 import {
@@ -28,14 +28,14 @@ import {
   type InvestOptions,
   type SavedPlan,
 } from '../lib/investDraft';
-import { notPlaced, placedBeyond, placedShares, togglePlaced } from '../lib/placed';
+import { boughtByCategory, notPlaced, placedAt, placedBeyond, placedShares, placedState, togglePlaced, type Tick } from '../lib/placed';
 import { clearRecordForm, loadRecordForm, saveRecordForm, takeAskToRecord, wasRecording, type RecordForm } from '../lib/recordForm';
 import { useClock } from '../lib/useClock';
 import { soldNear } from '../lib/washSale';
 import { MarketBar } from '../components/MarketBar';
-import { CategoryLine, Mismatch, MissingPrices, MissingRate } from '../components/MoneyIn';
+import { CategoryLine, Mismatch, MissingNumbers } from '../components/MoneyIn';
 import { NumberField, UNREADABLE } from '../components/NumberField';
-import { CategoryDetails, Chevron, ReceiptOrders } from '../components/PlanResultView';
+import { CategoryDetails, Chevron, orderChanges, ReceiptOrders } from '../components/PlanResultView';
 import { ChooseStocksModal } from '../components/ChooseStocksModal';
 import { RecordPurchaseModal } from '../components/RecordPurchaseModal';
 import { BuyStrategyChoice } from '../components/BuyStrategyChoice';
@@ -50,12 +50,16 @@ const sameDay = (a: string | Date, b: string | Date) => new Date(a).toDateString
 /** What was recorded: a purchase, money kept as cash, or money that only covered what was overspent before. */
 type Recorded = 'purchase' | 'cash' | 'debt';
 
+/** What a round that was brought back was ended by. */
+type Ended = Recorded | 'start over';
+
 /** A round as it was when it was recorded, to bring it back on Undo. */
 interface Round {
-  kind: Recorded;
+  kind: Ended;
   inputs: InvestInputs;
-  placed: string[];
-  draft: InvestDraft;
+  placed: Tick[];
+  /** Its plan (null when it had none yet). */
+  draft: InvestDraft | null;
   /** What was typed when it was recorded, if anything. */
   form: RecordForm | null;
 }
@@ -106,21 +110,27 @@ export function InvestPage() {
   const [buyBack, setBuyBack] = useState<string[]>(restored?.buyBack ?? []);
   const [strategy, setStrategy] = useState<BuyStrategy>(opened.strategy);
   /** Orders ticked as placed in the broker (`lib/placed`); kept with the saved plan, not an input. */
-  const [placed, setPlaced] = useState<string[]>(typed?.placed ?? draft?.placed ?? []);
+  const [placed, setPlaced] = useState<Tick[]>(typed?.placed ?? draft?.placed ?? []);
   /**
    * The restored plan, shown instead of recalculating until the user changes something — only if
    * the categories are still as they were when it was made.
    */
   const catsKey = categoriesKey(categories);
   /** Why the shown plan is kept as it was: brought back (after a reload, or an undo), or prices changed while it was shown. */
-  const [frozenBy, setFrozenBy] = useState<'reload' | 'prices' | `undo ${Recorded}`>('reload');
+  const [frozenBy, setFrozenBy] = useState<'reload' | 'prices' | `undo ${Ended}`>('reload');
   const [frozen, setFrozen] = useState<SavedPlan | null>(() =>
     draft && planStillFits(draft.saved, categories) && (!typed || sameRound(typed, draft)) ? draft.saved : null,
   );
   /** When this round was last changed: a new amount on another day is a new round. */
   const roundFrom = useRef<string | null>(typed?.savedAt ?? draft?.saved.savedAt ?? null);
-  /** Said after a new round cleared what was changed in the last one. */
-  const [clearedNote, setClearedNote] = useState<string | null>(null);
+  /** Said after a new round began, with what was there before it, to go back to. */
+  const [cleared, setCleared] = useState<{ text: string; round: Round } | null>(null);
+  /** The day the person said that older ticks are of this round. */
+  const sameRoundOn = useRef<string | null>(null);
+  /** The orders from before newer prices, a newer rate or other options were used, to go back to. */
+  const [swapped, setSwapped] = useState<{ from: SavedPlan; by: typeof frozenBy; text: string; ordersKey: string } | null>(null);
+  /** An amount typed on another day, while orders ticked as placed wait to be recorded: first, what about those? */
+  const [nextTotal, setNextTotal] = useState<{ total: number | null } | null>(null);
   /** Asks before starting over forgets orders ticked as placed. */
   const [askStartOver, setAskStartOver] = useState(false);
   /** Typing the prices of this round's stocks. */
@@ -139,12 +149,17 @@ export function InvestPage() {
   // is open: start over, so the same money isn't planned — and recorded — twice.
   const txKey = purchases.map((t) => t.id).join('\u0000');
   const seenTxKey = useRef(txKey);
-  useEffect(() => {
+  /** The change is what was just recorded here: this page started over already. */
+  const recordedHere = useRef(false);
+  useLayoutEffect(() => {
     if (seenTxKey.current === txKey) return;
     seenTxKey.current = txKey;
+    const own = recordedHere.current;
+    recordedHere.current = false;
+    if (own) return;
     const back = lastRound.current;
     const undoneHere = notice !== null && !notice.undone && notice.text === undoText.current;
-    if (back && undoneHere && back.draft.saved.purchasesKey === purchasesKey(data.transactions)) restoreRound(back);
+    if (back && undoneHere && back.draft?.saved.purchasesKey === purchasesKey(data.transactions)) restoreRound(back);
     else startOver({ elsewhere: true });
     // The banner's Undo is for the purchase recorded here, while it is still the newest one.
     if (recorded?.txId !== latestTxId) setRecorded(null);
@@ -188,7 +203,9 @@ export function InvestPage() {
     setFeePercent(settingsOptions.feePercent);
     setStrategy(settingsOptions.strategy);
     forgetAmountText();
-    setClearedNote(null);
+    setCleared(null);
+    setNextTotal(null);
+    setSwapped(null);
     setAskStartOver(false);
     roundFrom.current = null;
     if (elsewhere) {
@@ -203,7 +220,9 @@ export function InvestPage() {
   };
   /** The round as it was when it was recorded: its amounts, choices, plan and ticks. */
   const restoreRound = ({ kind, inputs: i, placed: ticks, draft: stored, form }: Round) => {
-    const { saved } = stored;
+    const saved = stored?.saved ?? null;
+    setCleared(null);
+    setNextTotal(null);
     setTotal(i.total);
     setOverrides(i.overrides);
     setRestId(i.restId ?? null);
@@ -220,9 +239,9 @@ export function InvestPage() {
     setPlaced(ticks);
     frozenFor.current = JSON.stringify(i);
     setFrozenBy(`undo ${kind}`);
-    setFrozen(planStillFits(saved, categories) ? saved : null);
-    if (saved.plan.orders.length > 0) saveDraft(stored);
-    if (form) saveRecordForm(saved.plan, form, false);
+    setFrozen(saved && planStillFits(saved, categories) ? saved : null);
+    if (stored && stored.saved.plan.orders.length > 0) saveDraft(stored);
+    if (saved && form) saveRecordForm(saved.plan, form, false);
   };
   /** Renders left in which this page only catches up with a change made elsewhere, and saves nothing. */
   const resetting = useRef(0);
@@ -249,13 +268,18 @@ export function InvestPage() {
   const inputsOnly = JSON.stringify(inputs);
   const inputsKey = inputsOnly + catsKey;
   const lastInputsKey = useRef(inputsKey);
+  /** The same without the rate typed for this purchase. */
+  const withoutRate = JSON.stringify({ ...inputs, rateOverride: null }) + catsKey;
+  const lastWithoutRate = useRef(withoutRate);
   /** The inputs of a plan being brought back: until they are in place, the changes on the way don't unfreeze it. */
   const frozenFor = useRef<string | null>(null);
   /** The amounts were typed while the prices were still on their way: the orders follow them when they arrive. */
   const plannedWhileLoading = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lastInputsKey.current === inputsKey) return;
     lastInputsKey.current = inputsKey;
+    const onlyRate = lastWithoutRate.current === withoutRate;
+    lastWithoutRate.current = withoutRate;
     // (A round that is brought back wasn't typed now: late prices leave its orders alone.)
     plannedWhileLoading.current = market.loading && frozenFor.current === null;
     if (frozenFor.current !== null) {
@@ -263,6 +287,8 @@ export function InvestPage() {
       if (frozenFor.current === inputsOnly) frozenFor.current = null;
       return;
     }
+    // The broker's rate is often known only after placing: like a fetched one, it leaves placed orders alone.
+    if (onlyRate && placed.length > 0 && (frozen || keepShown())) return;
     setFrozen(null);
   }, [inputsKey]);
 
@@ -373,7 +399,8 @@ export function InvestPage() {
     ].sort();
   const planWith = (skipped: string[], only: string[] | null, without = leaveOut(skipped, only)): PlanResult | null =>
     usdIls !== null && usdIls > 0 && optionsValid && amountsValid && missingPrices.length === 0
-      ? planPurchase({
+      ? planAround(
+          {
           categories,
           prices,
           usdIls,
@@ -387,27 +414,59 @@ export function InvestPage() {
               ? { minOrderUsd: 0, maxTickers: null, spendAll: true }
               : { minOrderUsd: minOrder ?? 0, maxTickers, strategy }),
           },
-        })
+          },
+          boughtByCategory(placed, categories, budgets, prices),
+        )
       : null;
   const livePlan = started ? planWith(excluded, chosen) : null;
   /** When the oldest price of the stocks it buys was fetched or typed (of all that count, when it buys none). */
   const pricesAsOf = oldest(livePlan?.orders.length ? livePlan.orders.map((o) => o.ticker) : priced);
   // No plan (not even the restored one) while a number can't be read.
-  const shown: SavedPlan | null =
+  const roundPlan: SavedPlan | null =
     unreadableShown.length > 0 || mismatch
       ? null
       : (frozen ??
         (livePlan && usdIls !== null
           ? { savedAt: '', plan: livePlan, newMoneyIls: newMoney, usdIls, fxFeePercent: feePercent ?? 0, pricesAsOf, pricesKey }
           : null));
+  // While it asks about the orders of an older round, they aren't mixed with the new amount.
+  const shown = nextTotal ? null : roundPlan;
   const plan = shown?.plan ?? null;
+  const allPlaced = plan !== null && plan.orders.length > 0 && plan.orders.every((o) => placedState(o, placed).done);
+  /** What is different now from when the kept orders were worked out. (That more of them are placed isn't.) */
+  const pricesChanged = frozen !== null && (frozen.pricesKey === undefined || frozen.pricesKey !== pricesKey);
+  const rateChanged = frozen !== null && frozen.usdIls !== usdIls;
+  const optionsChanged = frozen !== null && ((frozenBy === 'reload' && optionsChangedSince) || frozen.fxFeePercent !== (feePercent ?? 0));
+  /** Keeps the orders that were on the screen as they were (if there were any, for these categories). */
+  const keepShown = (): boolean => {
+    // (another tab may change the categories together with the prices: that plan no longer fits)
+    const kept = lastShownCats.current === catsKey ? lastShown.current : null;
+    if (!kept || kept.plan.errors.length > 0 || kept.plan.orders.length === 0) return false;
+    freezing.current = true;
+    setFrozenBy('prices');
+    setFrozen({ ...kept, savedAt: new Date().toISOString() });
+    return true;
+  };
+  /** Ticks an order, or unticks it. From the first tick on the orders stay as they are, until something is changed. */
+  const toggleOrder = (o: PlannedOrder) => {
+    const split = Object.fromEntries(
+      (plan?.categories ?? []).flatMap((c) => c.buys.filter((b) => b.ticker === o.ticker).map((b) => [c.categoryId, b.shares])),
+    );
+    const next = togglePlaced(placed, o, split);
+    setPlaced(next);
+    // An order that is only there because it was placed goes away with its tick.
+    if (plan?.around?.includes(o.ticker) && !placedShares(next).has(o.ticker)) setFrozen(null);
+    else if (!frozen && shown) {
+      setFrozenBy('prices');
+      setFrozen({ ...shown, savedAt: new Date().toISOString() });
+    }
+  };
   /** The kept plan is no longer what would be worked out now: its prices, rate or options are from then. */
   const outdated =
     frozen !== null &&
     (!livePlan ||
-      JSON.stringify(livePlan.orders) !== JSON.stringify(frozen.plan.orders) ||
-      frozen.usdIls !== usdIls ||
-      frozen.fxFeePercent !== (feePercent ?? 0));
+      rateChanged ||
+      ((pricesChanged || optionsChanged) && JSON.stringify(livePlan.orders) !== JSON.stringify(frozen.plan.orders)));
 
   // Prices or the rate changed (e.g. "Refresh prices") while orders are on screen: keep the plan the
   // person may be placing, and offer to recalculate, instead of changing the orders under them. Not when
@@ -427,7 +486,7 @@ export function InvestPage() {
   /** What the notice said about them: its Undo and Redo change the prices the same way. */
   const typedText = useRef<string | null>(null);
   const lastNotice = useRef(notice);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const before = lastNotice.current;
     lastNotice.current = notice;
     if (lastMarketKey.current === marketKey) return;
@@ -436,28 +495,22 @@ export function InvestPage() {
     if (typedNow) typedText.current = notice?.text ?? null;
     typedPrices.current = false;
     const undone = notice !== null && notice.text === typedText.current && before?.text === notice.text && before.undone !== notice.undone;
-    // Another tab may change the categories together with the prices: that plan no longer fits.
-    const kept = lastShownCats.current === catsKey ? lastShown.current : null;
     // Orders ticked as placed don't change under the person, except for prices they typed themselves.
     const fetched = (followPrices.current || plannedWhileLoading.current) && placed.length === 0;
     if (fetched || typedNow || undone) {
       setFrozen(null);
       return;
     }
-    if (!frozen && kept && kept.plan.errors.length === 0 && kept.plan.orders.length > 0) {
-      freezing.current = true;
-      setFrozenBy('prices');
-      setFrozen({ ...kept, savedAt: new Date().toISOString() });
-    }
+    if (!frozen) keepShown();
   }, [marketKey, notice]);
   // That refresh is over, whatever it brought: a later one is not what was asked for. (After the check above.)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (market.loading) return;
     followPrices.current = false;
     plannedWhileLoading.current = false;
   }, [market.loading]);
   // After the check above, so it still sees the plan from before the prices changed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     lastShown.current = shown;
     lastShownCats.current = catsKey;
   });
@@ -482,7 +535,7 @@ export function InvestPage() {
     // And in the one where a round is brought back, its inputs aren't in place yet.
     const keep = frozen !== null || freezing.current || frozenFor.current !== null;
     freezing.current = false;
-    if (keep || resetting.current > 0) return;
+    if (keep || resetting.current > 0 || nextTotal) return;
     // Emptying the total of the saved plan forgets it; an amount being corrected (unreadable or below
     // 0) doesn't, also when the plan was made from the categories' amounts alone.
     const clearedTotal = total === null && !unreadable.has('total') && savedTotal.current !== null;
@@ -559,17 +612,22 @@ export function InvestPage() {
     if (recorded) recapRef.current?.focus();
   }, [recorded?.txId]);
 
+  /** This round as it is now, with this plan, to bring it back later. */
+  const roundNow = (kind: Ended, saved: SavedPlan | null): Round => ({
+    kind,
+    inputs,
+    placed,
+    draft: saved && { inputs, settings: settingsOptions, placed, saved: toKeep(saved) },
+    form: saved && loadRecordForm(saved.plan),
+  });
   const afterRecording = (kind: Recorded, txId: string) => {
-    const saved = recording ?? shown;
-    lastRound.current = saved && {
-      kind,
-      inputs,
-      placed,
-      draft: { inputs, settings: settingsOptions, placed, saved: toKeep(saved) },
-      form: loadRecordForm(saved.plan),
-    };
+    lastRound.current = roundNow(kind, recording ?? shown);
     saveLastTotal(total);
+    const next = nextTotal?.total ?? null;
+    recordedHere.current = true;
     startOver();
+    // The amount that was typed before the last round was recorded is for the new one.
+    setTotal(next);
     setRecorded({ kind, txId });
     setBackedUp(false);
     window.scrollTo?.(0, 0);
@@ -654,10 +712,7 @@ export function InvestPage() {
       .filter(([t, n]) => plan && plan.orders.find((o) => o.ticker === t)?.shares !== n)
       .map(([t, n]) => ` You already placed ${fmtOrderShares(n)} ${t}.`)
       .join('') + (beyond.length > 0 ? ` With what these orders don't count, ${staysIls < 0 ? `this is ${fmtIls(-staysIls)} more than you have` : `${fmtIls(staysIls)} stays as cash`}.` : '');
-  /** What is different now from when the kept orders were worked out. */
-  const pricesChanged = frozen !== null && outdated && (frozen.pricesKey === undefined || frozen.pricesKey !== pricesKey);
-  const rateChanged = frozen !== null && frozen.usdIls !== usdIls;
-  const optionsChanged = frozenBy === 'reload' && optionsChangedSince;
+  const undone = ['undo purchase', 'undo cash', 'undo debt'].includes(frozenBy);
   const fromThen = [pricesChanged && 'prices', rateChanged && 'rate', optionsChanged && 'options'].filter((x) => x !== false);
   const newer = [
     pricesChanged
@@ -696,18 +751,29 @@ export function InvestPage() {
     setRestId(null);
     setOverrides(Object.fromEntries(categories.map((c) => [c.id, Math.round((newMoney[c.id] + (c.id === id ? off : 0)) * 100) / 100])));
   };
+  const placedDay = placedAt(placed) ?? roundFrom.current;
+  /** Starts over, and says so with a way back. */
+  const beginAnew = (text: string) => {
+    const round = roundNow('start over', roundPlan);
+    startOver();
+    setCleared({ text, round });
+  };
   const changeTotal = (v: number | null) => {
-    const from = roundFrom.current;
-    // A new amount on another day is a new round: what was changed for the last one doesn't come along.
-    // Not when orders of it were ticked as placed: they may still have to be recorded.
-    if (from && !sameDay(from, new Date()) && placed.length === 0) {
-      const changes = edited || !useCash || excluded.length > 0 || chosen !== null || buyBack.length > 0 || rateOverride !== null || settingsDiffer;
-      startOver();
-      if (changes) setClearedNote(`A new round: what you changed on ${fmtDate(from)} was cleared.`);
+    setRecorded(null);
+    if (nextTotal) return setNextTotal(v === total ? null : { total: v });
+    const from = placed.length > 0 ? placedDay : roundFrom.current;
+    if (from && !sameDay(from, new Date()) && !(sameRoundOn.current && sameDay(sameRoundOn.current, new Date()))) {
+      // Orders of it were ticked as placed and never recorded: first, what about those?
+      if (placed.length > 0) return setNextTotal({ total: v });
+      // A new amount on another day is a new round: what was changed for the last one doesn't come along.
+      if (edited || !useCash || excluded.length > 0 || chosen !== null || buyBack.length > 0 || rateOverride !== null || settingsDiffer) {
+        beginAnew(`A new round: what you changed on ${fmtDate(from)} was cleared.`);
+      } else startOver();
     }
     setTotal(v);
-    setRecorded(null);
   };
+  /** What the newer prices, rate or options would change in the orders that are kept. */
+  const newerChanges = outdated && frozen && livePlan ? orderChanges(frozen.plan.orders, livePlan.orders, placed).map((c) => c.text) : [];
   const seeOrders = () => {
     const title = document.getElementById('orders-title');
     (document.activeElement as HTMLElement | null)?.blur();
@@ -759,8 +825,9 @@ export function InvestPage() {
       </div>,
     );
   }
-  if (started && (usdIls === null || !(usdIls > 0))) blockers.push(<MissingRate key="rate" />);
-  if (started && missingPrices.length > 0) blockers.push(<MissingPrices key="prices" tickers={missingPrices} />);
+  const noRate = usdIls === null || !(usdIls > 0);
+  const numbersMissing = started && (noRate || missingPrices.length > 0);
+  if (numbersMissing) blockers.push(<MissingNumbers key="numbers" rate={noRate} tickers={missingPrices} />);
 
   return (
     <div className="invest-page">
@@ -836,7 +903,11 @@ export function InvestPage() {
                 </button>
               )}
               {begun && (
-                <button type="button" className="link-button" onClick={() => (placed.length > 0 ? setAskStartOver(true) : startOver())}>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => (placed.length > 0 ? setAskStartOver(true) : beginAnew('Started a new round.'))}
+                >
                   Start over
                 </button>
               )}
@@ -849,15 +920,25 @@ export function InvestPage() {
                 <button type="button" className="small" autoFocus onClick={() => setAskStartOver(false)}>
                   Keep this round
                 </button>
-                <button type="button" className="secondary small" onClick={() => startOver()}>
+                <button type="button" className="secondary small" onClick={() => beginAnew('Started a new round.')}>
                   Start over
                 </button>
               </div>
             </div>
           )}
-          {clearedNote && (
+          {cleared && (
             <p className="receipt-hint" role="status">
-              {clearedNote}
+              {cleared.text}{' '}
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  restoreRound(cleared.round);
+                  focusPageTitle();
+                }}
+              >
+                Undo
+              </button>
             </p>
           )}
           <div className="receipt-line amount-line">
@@ -875,7 +956,7 @@ export function InvestPage() {
             <NumberField
               className="big"
               id="invest-amount"
-              value={total}
+              value={nextTotal ? nextTotal.total : total}
               onChange={changeTotal}
               prefix="₪"
               aria-label="Amount to invest in ILS"
@@ -884,6 +965,8 @@ export function InvestPage() {
             />
           </div>
           {unreadable.has('total') && <div className="error-text line-error">{UNREADABLE}</div>}
+          {!nextTotal && (
+            <>
           {categories.map((c) => (
             <CategoryLine
               key={c.id}
@@ -942,10 +1025,48 @@ export function InvestPage() {
               <span className="num">{holding ? '—' : fmtIls(toInvest)}</span>
             </div>
           )}
+            </>
+          )}
         </section>
 
-        {blockers}
-        {blockers.length === 0 && !started && (
+        {nextTotal ? (
+          <div className="banner warn receipt-note old-round" role="alert">
+            <p>
+              On {fmtDate(placedDay ?? new Date().toISOString())} you ticked {placedList} as placed and didn't record{' '}
+              {placedShares(placed).size === 1 ? 'it' : 'them'}. What about {placedShares(placed).size === 1 ? 'that order' : 'those orders'}?
+            </p>
+            <div className="row">
+              <button type="button" className="small" disabled={!roundPlan} onClick={() => setRecording(roundPlan)}>
+                Record that purchase
+              </button>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => {
+                  const next = nextTotal.total;
+                  beginAnew('The ticked orders were cleared, and a new round started.');
+                  setTotal(next);
+                }}
+              >
+                I didn't buy {placedShares(placed).size === 1 ? 'it' : 'them'}
+              </button>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => {
+                  sameRoundOn.current = new Date().toISOString();
+                  setTotal(nextTotal.total);
+                  setNextTotal(null);
+                }}
+              >
+                It's the same round
+              </button>
+            </div>
+          </div>
+        ) : (
+          blockers
+        )}
+        {blockers.length === 0 && !started && !nextTotal && (
           <div className="receipt-section receipt-empty">
             <p>Enter an amount to see what to buy.</p>
             <div className="empty-actions">
@@ -962,12 +1083,30 @@ export function InvestPage() {
             </div>
           </div>
         )}
-        {!plan && placed.length > 0 && (
+        {!plan && placed.length > 0 && !nextTotal && (
           <p className="warn-text receipt-note" role="status">
             You already placed {placedList}.{total === null && ' Enter the amount you invest to see the orders again and record it.'}
           </p>
         )}
-        {frozen && shown && (outdated || frozenBy.startsWith('undo') || !sameDay(frozen.savedAt, new Date())) && (
+        {swapped && !frozen && plan && JSON.stringify(plan.orders) === swapped.ordersKey && (
+          <p className="change-note receipt-note" role="status">
+            {swapped.text}{' '}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setFrozen(swapped.from);
+                setFrozenBy(swapped.by);
+                saveDraft({ inputs, settings: settingsOptions, placed, saved: toKeep(swapped.from) });
+                setSwapped(null);
+              }}
+            >
+              Back to the orders from before
+            </button>
+          </p>
+        )}
+        {/* (with everything placed there is nothing to work out again: only to record) */}
+        {frozen && shown && (undone || (!allPlaced && (outdated || !sameDay(frozen.savedAt, new Date())))) && (
           <div className="banner info receipt-note" role="status">
             {frozenBy === 'undo purchase'
               ? `The purchase was undone. Here are its orders again${placed.length > 0 ? ', with your ticks' : ''}.`
@@ -978,10 +1117,26 @@ export function InvestPage() {
                 : frozenBy === 'prices' && outdated
                   ? `${pricesChanged ? 'Prices' : 'The exchange rate'} changed after these orders were worked out. They stay as they were, so you can keep placing them.`
                   : `These orders are from ${fmtDateTime(frozen.savedAt)}${outdated && fromThen.length > 0 ? `, with the ${listWords(fromThen)} from then` : ''}.`}{' '}
-            {outdated && (
-              <button type="button" className="link-button" onClick={() => setFrozen(null)}>
-                {newer.length > 0 ? `Use ${listWords(newer)}` : 'Work them out again'}
-              </button>
+            {outdated && !allPlaced && (
+              <>
+                {newerChanges.length > 0 && (
+                  <>
+                    With {newer.length > 0 ? listWords(newer) : 'what is set now'}: {newerChanges.join('; ')}.{' '}
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    setFrozen(null);
+                    if (livePlan && newerChanges.length > 0) {
+                      setSwapped({ from: frozen, by: frozenBy, text: `The orders changed: ${newerChanges.join('; ')}.`, ordersKey: JSON.stringify(livePlan.orders) });
+                    }
+                  }}
+                >
+                  {newer.length > 0 ? `Use ${listWords(newer)}` : 'Work them out again'}
+                </button>
+              </>
             )}
           </div>
         )}
@@ -997,8 +1152,11 @@ export function InvestPage() {
             onSkip={(t) => setExcluded((xs) => (xs.includes(t) ? xs : [...xs, t].sort()))}
             onUnskip={(t) => setExcluded((xs) => xs.filter((x) => x !== t))}
             placed={placed}
-            onTogglePlaced={(o) => setPlaced((ps) => togglePlaced(ps, o))}
-            onNotPlaced={(t) => setPlaced((ps) => notPlaced(ps, t))}
+            onTogglePlaced={toggleOrder}
+            onNotPlaced={(t) => {
+              setPlaced(notPlaced(placed, t));
+              setFrozen(null);
+            }}
             previewSkipped={(skipped) => (mismatch ? null : planWith(skipped, chosen))}
             sold={sold}
             held={
@@ -1017,10 +1175,14 @@ export function InvestPage() {
             beyond={{ orders: beyond, ils: beyondIls }}
             buysOtherwise={plan.orders.length === 0 && (planWith([], null, [])?.orders.length ?? 0) > 0}
             stillOverspent={stillOverspent}
-            pricesNote={<PricesNote asOf={ordersAsOf} />}
+            placedOn={placedDay && !sameDay(placedDay, new Date()) ? fmtDate(placedDay) : null}
+            pricesNote={allPlaced ? null : <PricesNote asOf={ordersAsOf} />}
             oldPrices={
+              allPlaced ? null :
               <OldPrices
                 asOf={ordersAsOf}
+                rateAsOf={rateOverride === null && !frozen ? (data.fx?.asOf ?? null) : null}
+                onRate={setRateOverride}
                 // For a kept plan the way to newer prices is said above it.
                 onRefresh={
                   frozen && outdated
@@ -1059,6 +1221,7 @@ export function InvestPage() {
         rate={rateOverride}
         onRate={setRateOverride}
         onUpdatePrices={priceTickers.length > 0 ? () => setPricing(true) : undefined}
+        asked={numbersMissing && !nextTotal}
       />
 
       <details className="card fold options">
@@ -1181,7 +1344,8 @@ export function InvestPage() {
           placed={placed}
           plan={recording.plan}
           newMoneyIls={recording.newMoneyIls}
-          usdIls={recording.usdIls}
+          // (the rate typed for this purchase, also when it was typed after the orders were placed)
+          usdIls={rateOverride ?? recording.usdIls}
           fxFeePercent={recording.fxFeePercent}
           onClose={() => setRecording(null)}
           onRecorded={(txId) => afterRecording('purchase', txId)}
@@ -1203,53 +1367,87 @@ function PricesNote({ asOf }: { asOf: string | null }) {
   return `Prices from ${sameDay(asOf, new Date()) ? `today, ${time}` : fmtDateTime(asOf)}.`;
 }
 
-/** A warning above orders worked out with prices that are more than a day old, and a way to newer ones. */
+/** Warnings above orders worked out with prices or a rate more than a day old, and a way to newer ones. */
 function OldPrices({
   asOf,
   others,
+  rateAsOf,
+  onRate,
   onRefresh,
   onType,
 }: {
   asOf: string | null;
+  /** When the exchange rate was fetched or typed (null: it isn't asked about here). */
+  rateAsOf: string | null;
+  onRate: (rate: number) => void;
   /** The other stocks whose prices count: they are weighed against, and not bought now. */
   others: string[];
   onRefresh?: () => void;
   onType?: () => void;
 }) {
   const { data, market } = useApp();
-  if (market.loading || !asOf) return null;
+  const [typingRate, setTypingRate] = useState(false);
+  const [rate, setRate] = useState<number | null>(null);
+  if (market.loading) return null;
   const typed = data.settings.priceProvider === 'manual';
-  if (!isOld(asOf)) {
-    // The orders' own prices are new: only name the ones that aren't.
-    const old = others.filter((t) => data.prices[t] && isOld(data.prices[t].asOf));
-    if (old.length === 0) return null;
-    const one = old.length === 1;
-    return (
-      <p className="warn-text old-prices" role="status">
-        {one ? `The price of ${old[0]} is from ${fmtAgo(data.prices[old[0]].asOf)}` : `The prices of ${listWords(old)} are more than a day old`}
-        , so the balance may be a little off.{' '}
-        {onType && (
-          <button type="button" className="link-button" onClick={onType}>
-            {one ? 'Type it' : 'Type them'}
-          </button>
-        )}
-      </p>
-    );
-  }
+  const ordersOld = asOf !== null && isOld(asOf);
+  // When the orders' own prices are new, only the stocks whose prices aren't are named.
+  const old = ordersOld || !asOf ? [] : others.filter((t) => data.prices[t] && isOld(data.prices[t].asOf));
+  const one = old.length === 1;
   return (
-    <p className="warn-text old-prices" role="status">
-      These prices are from {fmtAgo(asOf)}, so the number of shares may be off.{' '}
-      {!typed && onRefresh && (
-        <button type="button" className="link-button" onClick={onRefresh}>
-          Refresh prices
-        </button>
+    <>
+      {ordersOld && (
+        <p className="warn-text old-prices" role="status">
+          These prices are from {fmtAgo(asOf)}, so the number of shares may be off.{' '}
+          {!typed && onRefresh && (
+            <button type="button" className="link-button" onClick={onRefresh}>
+              Refresh prices
+            </button>
+          )}
+          {!typed && onRefresh && onType && ' or '}
+          {onType && (
+            <button type="button" className="link-button" onClick={onType}>
+              {typed ? 'Update prices' : 'type them'}
+            </button>
+          )}
+        </p>
       )}
-      {!typed && onRefresh && onType && ' or '}
-      {onType && (
-        <button type="button" className="link-button" onClick={onType}>
-          {typed ? 'Update prices' : 'type them'}
-        </button>
+      {old.length > 0 && (
+        <p className="warn-text old-prices" role="status">
+          {one ? `The price of ${old[0]} is from ${fmtAgo(data.prices[old[0]].asOf)}` : `The prices of ${listWords(old)} are more than a day old`}
+          , so the balance may be a little off.{' '}
+          {onType && (
+            <button type="button" className="link-button" onClick={onType}>
+              {one ? 'Type it' : 'Type them'}
+            </button>
+          )}
+        </p>
       )}
-    </p>
+      {rateAsOf !== null && isOld(rateAsOf) && (
+        <div className="warn-text old-prices" role="status">
+          The exchange rate is from {fmtAgo(rateAsOf)}, so the number of shares may be off.{' '}
+          {typingRate ? (
+            <form
+              className="inline-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (rate === null || !(rate > 0)) return;
+                onRate(rate);
+                focusSoon('#orders-title');
+              }}
+            >
+              <NumberField value={rate} onChange={setRate} className="narrow" aria-label="Today's USD/ILS rate" placeholder="e.g. 3.70" autoFocus />
+              <button type="submit" className="small" disabled={rate === null || !(rate > 0)}>
+                Use this rate
+              </button>
+            </form>
+          ) : (
+            <button type="button" className="link-button" onClick={() => setTypingRate(true)}>
+              Type today's rate
+            </button>
+          )}
+        </div>
+      )}
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import type { Tick } from '../lib/placed';
 import { useState } from 'react';
 import type { Category } from '../types';
 import { mergedTargets, type PlanResult } from '../engine';
@@ -17,8 +18,8 @@ interface Props {
   /** The plan with only these stocks (null when it can't be worked out now). */
   planFor: (chosen: string[]) => PlanResult | null;
   wholeShares: boolean;
-  /** Orders marked as placed in the broker (`orderKey`). */
-  placed: string[];
+  /** Orders marked as placed in the broker. */
+  placed: Tick[];
   /** Stocks sold in the last 30 days, with the date. */
   sold: Map<string, string>;
   onChoose: (chosen: string[]) => void;

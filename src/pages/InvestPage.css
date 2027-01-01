@@ -290,8 +290,20 @@
   gap: 0.4rem;
   margin-top: 0.5rem;
 }
-.missing-prices .ticker {
-  min-width: 4rem;
+/* The names and the fields each share a column. */
+.missing-row {
+  display: grid;
+  grid-template-columns: 7rem auto;
+  align-items: center;
+  justify-content: start;
+  gap: 0.6rem;
+}
+.missing-prices > button {
+  align-self: flex-start;
+  margin-top: 0.25rem;
+}
+.missing-prices + .price-setup {
+  margin-top: 0.75rem;
 }
 
 @media (max-width: 640px) {

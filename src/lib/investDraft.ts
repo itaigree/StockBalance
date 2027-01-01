@@ -1,5 +1,6 @@
 import type { BuyStrategy, Category, Transaction } from '../types';
 import { fingerprint } from './fingerprint';
+import { readTicks, type Tick } from './placed';
 import type { PlanResult } from '../engine';
 
 const KEY = 'stockbalance:invest-draft';
@@ -133,8 +134,8 @@ export interface InvestDraft {
   /** The options as they were in Settings when it was saved (missing in older drafts). */
   settings?: InvestOptions;
   saved: SavedPlan;
-  /** Orders the user marked as placed in the broker (`ticker@shares`; missing in older drafts). */
-  placed?: string[];
+  /** Orders the user marked as placed in the broker (missing in older drafts). */
+  placed?: Tick[];
 }
 
 /**
@@ -146,7 +147,7 @@ export interface TypedRound {
   inputs: InvestInputs;
   /** The options as they were in Settings then. */
   settings: InvestOptions;
-  placed: string[];
+  placed: Tick[];
   /** `purchasesKey` then: once a purchase was recorded or undone, this round is over. */
   purchasesKey: string;
 }
@@ -167,7 +168,7 @@ function readTyped(storage: Storage | null): TypedRound | null {
       typeof t.inputs.overrides === 'object' &&
       typeof t.settings === 'object' &&
       Array.isArray(t.placed);
-    return looksValid ? t : null;
+    return looksValid ? { ...t, placed: readTicks(t.placed) } : null;
   } catch {
     return null;
   }
@@ -214,7 +215,7 @@ function write(key: string, value: string | null, storage: Storage | null): void
  * Remember which orders are placed, in what is already saved: also while something else on the page can't be
  * saved (a number that can't be read), since these are facts about the broker.
  */
-export function savePlaced(placed: string[], storage: Storage | null = safeStorage()): void {
+export function savePlaced(placed: Tick[], storage: Storage | null = safeStorage()): void {
   const draft = loadDraft(storage);
   if (draft) saveDraft({ ...draft, placed }, storage);
   const typed = readTyped(storage);
@@ -241,7 +242,7 @@ export function loadDraft(storage: Storage | null = safeStorage()): InvestDraft 
       p.categories.every((c) => Array.isArray(c.buys) && Array.isArray(c.before?.positions) && Array.isArray(c.after?.positions)) &&
       typeof d.inputs === 'object' &&
       d.inputs !== null;
-    return looksValid ? d : null;
+    return looksValid ? { ...d, placed: readTicks(d.placed) } : null;
   } catch {
     return null;
   }

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Category } from '../types';
-import { mergedTargets, roundWeights, type CategoryPlan, type PlanResult } from '../engine';
+import { mergedTargets, roundWeights, type CategoryPlan, type PlannedOrder, type PlanResult } from '../engine';
 import { fmtDate, fmtIls, fmtOrderShares, fmtPercent, fmtRate, fmtShares, fmtUsd, isZeroMoney, listWords } from '../lib/format';
-import { placedShares, placedState } from '../lib/placed';
+import { placedShares, placedState, type Tick } from '../lib/placed';
 import { groupOf } from '../lib/targetGroups';
 import { clearFrom } from '../lib/washSale';
 import { BoughtBackNote } from './WashSaleNote';
@@ -58,8 +58,8 @@ interface OrdersProps {
   /** The plan as it would be with these stocks skipped (null when it can't be worked out now). */
   previewSkipped?: (skipped: string[]) => PlanResult | null;
   /** Orders ticked as placed in the broker, also before the plan changed (`lib/placed`). */
-  placed: string[];
-  onTogglePlaced: (order: { ticker: string; shares: number }) => void;
+  placed: Tick[];
+  onTogglePlaced: (order: PlannedOrder) => void;
   /** Forget that a stock was placed. */
   onNotPlaced: (ticker: string) => void;
   /** Stocks sold in the last 30 days, with the date (`soldNear`). */
@@ -86,6 +86,8 @@ interface OrdersProps {
   wholeShares: boolean;
   /** Shares placed that these orders don't count (any more), and what they cost with the fee. */
   beyond: { orders: { ticker: string; shares: number; costUsd: number }[]; ils: number };
+  /** The day the orders were placed, when that wasn't today. */
+  placedOn: string | null;
   /** With no order: something would be bought if no stock were skipped or left out. */
   buysOtherwise: boolean;
 }
@@ -122,6 +124,7 @@ export function ReceiptOrders({
   wholeShares,
   beyond,
   buysOtherwise,
+  placedOn,
 }: OrdersProps) {
   /** What the copy confirmation says; `value` when copying failed, to select by hand. */
   const [copied, setCopied] = useState<{ text: string; value?: string } | null>(null);
@@ -293,6 +296,11 @@ export function ReceiptOrders({
           {moreToBuy && ' Skip some of these, or buy fewer shares.'}
         </div>
       )}
+      {beyond.orders.length === 0 && staysIls < 0 && !isZeroMoney(staysIls) && (
+        <div className="banner warn receipt-note" role="status">
+          What you already placed costs {fmtIls(-staysIls)} more than the money of this round, so nothing more is bought.
+        </div>
+      )}
 
       {simple ? (
         <div className="receipt-section">
@@ -316,7 +324,7 @@ export function ReceiptOrders({
           {plan.orders.length > 0 && (
             <p className="receipt-hint orders-how">
               {allPlaced
-                ? 'Now record the purchase, so your shares and cash are right.'
+                ? `${placedOn ? `You placed ${plan.orders.length === 1 ? 'it' : 'these'} on ${placedOn}. ` : ''}Now record the purchase, so your shares and cash are right.`
                 : firstTime
                   ? "Buy these in your broker's app and tick each one. Tap a number to copy it."
                   : 'Tap a number to copy it.'}{' '}
@@ -409,6 +417,8 @@ export function ReceiptOrders({
                             </span>
                           ))}
                         </span>
+                        {/* (what is bought can't be skipped any more) */}
+                        {!state.done && (
                         <button
                           type="button"
                           className="link-button"
@@ -418,6 +428,7 @@ export function ReceiptOrders({
                         >
                           Skip
                         </button>
+                        )}
                       </div>
                       {(part || state.extra > 0) && (
                         <div className="placed-before">
@@ -459,7 +470,7 @@ export function ReceiptOrders({
                           Skip <strong>{o.ticker}</strong> this round?{' '}
                           {state.have > 0 && (
                             <strong className="placed-warning">
-                              You already placed {fmtOrderShares(state.have)} of it, and that money would be planned again.{' '}
+                              The {fmtOrderShares(state.have)} you already placed {state.have === 1 ? 'stays' : 'stay'}; no more of it is bought.{' '}
                             </strong>
                           )}
                           {staysAsCash
@@ -527,7 +538,7 @@ export function ReceiptOrders({
               {excluded.map((t) => (
                 <LeftOutRow key={t} ticker={t}>
                   <span className="muted">
-                    Skipped this round.
+                    {plan.orders.some((o) => o.ticker === t) ? 'No more of it this round.' : 'Skipped this round.'}
                   </span>{' '}
                   <button type="button" className="link-button" aria-label={`Buy again: ${t}`} onClick={() => onUnskip(t)}>
                     Buy again
@@ -593,7 +604,10 @@ export function ReceiptOrders({
             <ul className={`receipt-grand-sub${leftovers.length > 3 ? ' one-each' : ''}`}>
               {leftovers.map((c) => (
                 <li key={c.categoryId}>
-                  <span>{nameOf(c.categoryId)}</span> <span className="num">{fmtIls(c.leftoverIls)}</span>
+                  <span>{nameOf(c.categoryId)}</span>{' '}
+                  <span className={`num${c.leftoverIls < 0 ? ' bad-text' : ''}`}>
+                    {c.leftoverIls < 0 ? `${fmtIls(-c.leftoverIls)} overspent` : fmtIls(c.leftoverIls)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -771,7 +785,7 @@ function CategoryPlanCard({
 export function orderChanges(
   before: { ticker: string; shares: number }[],
   after: { ticker: string; shares: number }[],
-  placed: string[],
+  placed: Tick[],
 ): { ticker: string; text: string; placed: boolean }[] {
   const out: { ticker: string; text: string; placed: boolean }[] = [];
   const already = placedShares(placed);

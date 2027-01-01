@@ -7,9 +7,9 @@ import { TickerList } from './TickerList';
  * A hosted copy (a phone) has nowhere to get prices from until the user sets it up: says so once for all
  * the stocks, with the ways to go on. `step`: on the Categories page, as the step after the first
  * category, with the key's field already open. `when`: whether this is the place to ask now; what was
- * chosen here is followed to its end either way.
+ * chosen here is followed to its end either way. `beside`: under fields to type the prices in, as the other way.
  */
-export function PriceSetup({ when, step = false }: { when: boolean; step?: boolean }) {
+export function PriceSetup({ when, step = false, beside = false }: { when: boolean; step?: boolean; beside?: boolean }) {
   const { data, actions, market } = useApp();
   const missing = missingPrices(data);
   const [open, setOpen] = useState(false);
@@ -108,6 +108,16 @@ export function PriceSetup({ when, step = false }: { when: boolean; step?: boole
                 I'll type prices myself
               </button>
             </p>
+          </>
+        ) : beside ? (
+          <>
+            {rejected && !open && <p className="error-text">{REJECTED}</p>}
+            <p>
+              <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+                {rejected || getting ? 'Change the key' : 'Or have them looked up, with a free key'}
+              </button>
+            </p>
+            {open && form}
           </>
         ) : (
           <>

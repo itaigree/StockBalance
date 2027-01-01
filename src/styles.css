@@ -372,6 +372,9 @@ h2.row {
   margin: 0.25rem 0 0;
   padding-left: 1.2rem;
 }
+.banner > p:last-child {
+  margin-bottom: 0;
+}
 .banner.info {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
@@ -661,7 +664,9 @@ label {
 .rate-form .number-field.narrow input[type='text'] {
   width: 6.8rem;
 }
-.number-field.invalid {
+.number-field.invalid,
+input[aria-invalid='true']:not(.number-field input),
+select[aria-invalid='true'] {
   border-color: var(--bad);
 }
 .number-field .affix {
@@ -1198,6 +1203,14 @@ main:has(+ .notice) {
 .paid-list .amount-line-row {
   grid-template-columns: 1fr auto;
 }
+/* What the total means for this round's money, and numbers that look like a slip. */
+.paid-check {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.93rem;
+}
+.paid-check.short,
 .paid-list,
 .paid-total.short {
   max-width: 24rem;

@@ -9,6 +9,9 @@
 }
 .receipt .orders tbody tr.skip-confirm td {
   border-top: none;
+  padding: 0.65rem 0.75rem !important;
+  background: var(--surface-2);
+  border-radius: 8px;
 }
 .orders .placed-col {
   width: 44px;
@@ -204,225 +207,6 @@
 .skip-confirm td {
   border-top: none;
 }
-.orders .placed-col {
-  width: 44px;
-  padding-left: 0;
-}
-.placed-toggle {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-left: -0.5rem;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 50%;
-}
-.placed-toggle:hover {
-  filter: none;
-}
-.placed-toggle svg {
-  box-sizing: border-box;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0.25rem;
-  border: 2px solid var(--muted);
-  border-radius: 50%;
-  fill: none;
-  stroke: transparent;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition:
-    background-color 150ms ease-out,
-    border-color 150ms ease-out;
-}
-.placed-toggle:hover svg {
-  border-color: var(--good);
-}
-.placed-toggle[aria-pressed='true'] svg {
-  background: var(--good);
-  border-color: var(--good);
-  stroke: var(--surface);
-}
-.orders .ticker {
-  font-size: 1.05rem;
-}
-.orders tr.placed td {
-  background: var(--good-soft);
-}
-.orders tr.placed .ticker,
-.orders tr.placed .order-cost {
-  color: var(--muted);
-}
-/* The line under an order: whose it is, Skip, and what was placed before the plan changed. */
-.receipt .orders tbody tr.order-more td {
-  padding-top: 0;
-  padding-bottom: 0.45rem;
-  border-top: none;
-}
-.order-more-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  font-size: 0.93rem;
-}
-.order-owners {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.1rem 0.75rem;
-  color: var(--muted);
-}
-.order-owner {
-  overflow-wrap: anywhere;
-}
-.order-more-line .link-button {
-  flex: none;
-}
-.placed-before {
-  margin-top: 0.15rem;
-  color: var(--warn);
-}
-.placed-before .copy-num {
-  font-size: 1.15rem;
-  min-height: 44px;
-  margin-block: -0.5rem;
-}
-/* A number that isn't for the broker: part of it was placed already. */
-.order-number {
-  padding: 0 0.3rem;
-  font-size: 1.15rem;
-  color: var(--muted);
-}
-.receipt .orders thead th {
-  padding: 0.35rem 0.3rem 0;
-  border-bottom: none;
-}
-.receipt .orders thead th.placed-col {
-  padding-left: 0;
-}
-.receipt .orders thead th:last-child {
-  padding-right: 0;
-}
-.orders-how {
-  margin: 0;
-}
-.old-prices {
-  margin: 0.25rem 0 0;
-}
-.copy-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0.25rem 0.3rem;
-  background: none;
-  border: none;
-  border-radius: 6px;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-decoration: underline dashed;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.3em;
-}
-.copy-num:hover,
-.copy-num.flash {
-  filter: none;
-  background: var(--accent-soft);
-}
-.order-shares .copy-num {
-  font-size: 1.15rem;
-}
-.orders .order-price {
-  white-space: nowrap;
-}
-.orders .order-price::before {
-  content: '×';
-  color: var(--muted);
-}
-.orders .order-cost {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.receipt .orders td:last-child {
-  padding-right: 0;
-}
-/* Narrow phone, long order: two lines per order, the cost under the price on the receipt's right edge. */
-.receipt .orders-stacked tbody td.order-price {
-  padding-right: 0;
-  vertical-align: top;
-}
-.receipt .orders-stacked thead th:nth-child(4) {
-  padding-right: 0;
-}
-.receipt .orders-stacked thead th.order-cost,
-.receipt .orders-stacked tbody td.order-cost {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-/* Two-line rows are for long text: the shares step down to the subhead size so long fractions fit. */
-.orders-stacked .order-shares .copy-num {
-  font-size: 1.05rem;
-}
-.order-cost-under::before {
-  content: '= ';
-  font-weight: 400;
-  color: var(--muted);
-}
-.order-cost-under {
-  display: block;
-  margin: -0.4rem 0 0.35rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.orders tr.placed .order-cost-under {
-  color: var(--muted);
-}
-.more-button {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  /* Drawn 32px wide so the row fits a narrow phone; the tap area below is still 44px. */
-  width: 32px;
-  height: 44px;
-  margin: -0.25rem 0 -0.25rem 0.15rem;
-  vertical-align: middle;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 8px;
-  color: var(--muted);
-}
-.more-button::after {
-  content: '';
-  position: absolute;
-  inset: 0 -6px;
-}
-.more-button svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  fill: currentColor;
-}
-.more-button:hover,
-.more-button[aria-expanded='true'] {
-  filter: none;
-  background: var(--surface-2);
-}
-.skip-confirm td {
-  padding: 0.65rem 0.75rem !important;
-  background: var(--surface-2);
-  border-radius: 8px;
-}
 .skip-confirm p {
   margin: 0 0 0.5rem;
 }
@@ -501,7 +285,7 @@
   gap: 1rem;
   white-space: normal;
 }
-.receipt-empty + button,
+.receipt-section > button,
 .receipt-grand > button {
   margin-top: 0.75rem;
 }
@@ -521,15 +305,23 @@
 }
 .copy-fallback {
   display: block;
-  margin-top: 0.35rem;
+  margin: 0.35rem auto 0;
   font: inherit;
   font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
   padding: 0.3rem 0.5rem;
+  /* (16px: a phone zooms the whole page into a smaller field) */
+  font-size: 16px;
+  min-height: 44px;
+}
+/* With the field in it, it is a box, not a pill. */
+.copy-note:has(.copy-fallback) {
+  border-radius: var(--radius);
+  text-align: center;
 }
 .change-note {
   margin: 0.15rem 0 0.35rem;
@@ -629,6 +421,7 @@ details[open] > summary .chevron {
   }
 }
 @media (max-width: 400px) {
+  .receipt .orders thead th,
   .receipt .orders td {
     padding-left: 0.15rem;
     padding-right: 0.15rem;
@@ -638,5 +431,25 @@ details[open] > summary .chevron {
   .chevron,
   .placed-toggle svg {
     transition: none;
+  }
+}
+/* Links and numbers on a placed order's wash, as on any other. */
+.orders tr.placed :is(.copy-num, .link-button) {
+  color: var(--accent-on-wash);
+}
+/* The price ends where the cost under it does. */
+.orders-stacked .order-price .copy-num {
+  margin-right: -0.3rem;
+}
+@media (pointer: coarse) {
+  /* Rows with a link each: far enough apart for the tap areas. */
+  .receipt .orders .excluded-row td {
+    padding-block: 0.95rem;
+  }
+}
+/* A very narrow phone with long tickers and big prices: the orders scroll, not the page. */
+@media (max-width: 340px) {
+  .receipt-section:has(.orders) {
+    overflow-x: auto;
   }
 }

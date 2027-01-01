@@ -253,7 +253,8 @@ export function ReceiptOrders({
   const choice = chosen ? (
     <p className="choose-line">
       You chose what to buy this round.{' '}
-      {gotNothing.length > 0 && `${listWords(gotNothing)} ${gotNothing.length === 1 ? 'gets' : 'get'} nothing with these amounts. `}
+      {gotNothing.length > 0 &&
+        `${listWords(gotNothing)} ${gotNothing.length === 1 ? 'gets' : 'get'} nothing with these amounts. `}
       {notChosen.length > 0 && `Not chosen: ${listWords(notChosen)}. `}
       {onChoose && (
         <>
@@ -394,7 +395,9 @@ export function ReceiptOrders({
                       <span className="ticker order-ticker">{o.ticker}</span>
                     </td>
                     {/* Partly placed: the number to copy is what is left to buy, in the line below. */}
-                    <td className="num order-shares">{part || state.extra > 0 ? <span className="order-number">{shares}</span> : shareCount(o.shares)}</td>
+                    <td className="num order-shares">
+                      {part || state.extra > 0 ? <span className="order-number">{shares}</span> : shareCount(o.shares)}
+                    </td>
                     <td className="num order-price">
                       <button
                         type="button"
@@ -428,15 +431,15 @@ export function ReceiptOrders({
                         </span>
                         {/* (what is bought can't be skipped any more) */}
                         {!state.done && (
-                        <button
-                          type="button"
-                          className="link-button"
-                          aria-label={`Skip ${o.ticker}…`}
-                          aria-expanded={asking === o.ticker}
-                          onClick={() => setAsking(asking === o.ticker ? null : o.ticker)}
-                        >
-                          Skip
-                        </button>
+                          <button
+                            type="button"
+                            className="link-button"
+                            aria-label={`Skip ${o.ticker}…`}
+                            aria-expanded={asking === o.ticker}
+                            onClick={() => setAsking(asking === o.ticker ? null : o.ticker)}
+                          >
+                            Skip
+                          </button>
                         )}
                       </div>
                       {(part || state.extra > 0) && (
@@ -479,7 +482,8 @@ export function ReceiptOrders({
                           Skip <strong>{o.ticker}</strong> this round?{' '}
                           {state.have > 0 && (
                             <strong className="placed-warning">
-                              The {fmtOrderShares(state.have)} you already placed {state.have === 1 ? 'stays' : 'stay'}; no more of it is bought.{' '}
+                              The {fmtOrderShares(state.have)} you already placed {state.have === 1 ? 'stays' : 'stay'}; no more
+                              of it is bought.{' '}
                             </strong>
                           )}
                           {staysAsCash
@@ -489,7 +493,8 @@ export function ReceiptOrders({
                               : 'Its money goes to the other stocks.'}{' '}
                           {placedHit.length > 0 ? (
                             <strong className="placed-warning">
-                              This changes orders you already placed: {placedHit.map((c) => c.text.replace(' (placed)', '')).join('; ')}.
+                              This changes orders you already placed:{' '}
+                              {placedHit.map((c) => c.text.replace(' (placed)', '')).join('; ')}.
                             </strong>
                           ) : plan.orders.length === 1 && staysAsCash ? (
                             'Nothing is bought then.'
@@ -541,7 +546,12 @@ export function ReceiptOrders({
                   <span className="warn-text">
                     You already placed {fmtOrderShares(n)} {t}, and this plan doesn't buy it.
                   </span>{' '}
-                  <button type="button" className="link-button" aria-label={`I didn't place it: ${t}`} onClick={() => onNotPlaced(t)}>
+                  <button
+                    type="button"
+                    className="link-button"
+                    aria-label={`I didn't place it: ${t}`}
+                    onClick={() => onNotPlaced(t)}
+                  >
                     I didn't place it
                   </button>
                 </LeftOutRow>
@@ -559,8 +569,8 @@ export function ReceiptOrders({
               {held.map((t) => (
                 <LeftOutRow key={t} ticker={t}>
                   <span className="muted">
-                    Left out: sold on {fmtDate(sold.get(t)!)}. If that was at a loss, US tax won't count the loss when it is bought
-                    before {fmtDate(clearFrom(sold.get(t)!))} (a "wash sale").
+                    Left out: sold on {fmtDate(sold.get(t)!)}. If that was at a loss, US tax won't count the loss when it is
+                    bought before {fmtDate(clearFrom(sold.get(t)!))} (a "wash sale").
                   </span>{' '}
                   <button type="button" className="link-button" aria-label={`Buy anyway: ${t}`} onClick={() => onBuyBack(t)}>
                     Buy anyway
@@ -569,21 +579,21 @@ export function ReceiptOrders({
               ))}
             </tbody>
             {plan.orders.length > 0 && (
-            <tfoot>
-              <tr>
-                <td />
-                <td colSpan={stacked ? 2 : 3}>
-                  Orders
-                  <span className="orders-ils">
-                    ≈ {fmtIls(plan.totals.spentIls)} (rate {fmtRate(usdIls)}
-                    {fxFeePercent ? ` + ${fxFeePercent}% fee` : ''})
-                  </span>
-                </td>
-                <td className="num" colSpan={stacked ? 2 : 1}>
-                  {fmtUsd(plan.totals.spentUsd)}
-                </td>
-              </tr>
-            </tfoot>
+              <tfoot>
+                <tr>
+                  <td />
+                  <td colSpan={stacked ? 2 : 3}>
+                    Orders
+                    <span className="orders-ils">
+                      ≈ {fmtIls(plan.totals.spentIls)} (rate {fmtRate(usdIls)}
+                      {fxFeePercent ? ` + ${fxFeePercent}% fee` : ''})
+                    </span>
+                  </td>
+                  <td className="num" colSpan={stacked ? 2 : 1}>
+                    {fmtUsd(plan.totals.spentUsd)}
+                  </td>
+                </tr>
+              </tfoot>
             )}
           </table>
           {plan.orders.length === 0 && (
@@ -595,7 +605,9 @@ export function ReceiptOrders({
                   }${onKeepCash ? ', or keep the money as cash for next time' : ''}.`}
             </p>
           )}
-          <BoughtBackNote sold={new Map(plan.orders.flatMap((o) => (sold.has(o.ticker) ? [[o.ticker, sold.get(o.ticker)!]] : [])))} />
+          <BoughtBackNote
+            sold={new Map(plan.orders.flatMap((o) => (sold.has(o.ticker) ? [[o.ticker, sold.get(o.ticker)!]] : [])))}
+          />
           {choice}
         </section>
       )}
@@ -683,8 +695,7 @@ export function CategoryDetails({
       </summary>
       {wholeShares && plan.orders.length > 0 && (
         <p className="muted note">
-          All categories share one broker account, so one order can be split between them and a category may get part of
-          a share.
+          All categories share one broker account, so one order can be split between them and a category may get part of a share.
         </p>
       )}
       {funded.map((c) => (
@@ -761,12 +772,19 @@ function CategoryPlanCard({
                 <tr key={p.ticker} className={b ? 'buying' : undefined}>
                   <td>
                     <span className="ticker">{p.ticker}</span>
-                    {category && groupOf(category, p.ticker) && <div className="muted small-text">{groupOf(category, p.ticker)}</div>}
+                    {category && groupOf(category, p.ticker) && (
+                      <div className="muted small-text">{groupOf(category, p.ticker)}</div>
+                    )}
                   </td>
                   <td className="num gets">{b ? fmtShares(b.shares) : <span className="muted">—</span>}</td>
                   <td className="num hide-sm">{b ? fmtUsd(b.costUsd) : ''}</td>
                   <td className="bar-col hide-sm">
-                    <WeightBar current={before?.weightPercent ?? 0} after={p.weightPercent} target={p.targetPercent} color={color} />
+                    <WeightBar
+                      current={before?.weightPercent ?? 0}
+                      after={p.weightPercent}
+                      target={p.targetPercent}
+                      color={color}
+                    />
                   </td>
                   <td className="num">{before?.weightPercent != null ? fmtPercent(before.weightPercent) : '—'}</td>
                   <td className="num">
@@ -774,9 +792,7 @@ function CategoryPlanCard({
                   </td>
                   <td className="num target-cell">
                     <span className="own-target">{p.targetPercent > 0 ? fmtPercent(p.targetPercent) : '—'}</span>
-                    {roundTarget && p.targetPercent > 0 && skipped.has(p.ticker) && (
-                      <span className="round-target">skipped</span>
-                    )}
+                    {roundTarget && p.targetPercent > 0 && skipped.has(p.ticker) && <span className="round-target">skipped</span>}
                     {roundTarget &&
                       !skipped.has(p.ticker) &&
                       roundTarget.has(p.ticker) &&
@@ -808,7 +824,11 @@ export function orderChanges(
     const name = `${b.ticker}${wasPlaced ? ' (placed)' : ''}`;
     if (!a) out.push({ ticker: b.ticker, text: `${name} drops out`, placed: wasPlaced });
     else if (a.shares !== b.shares)
-      out.push({ ticker: b.ticker, text: `${name} ${fmtOrderShares(b.shares)} → ${fmtOrderShares(a.shares)}`, placed: wasPlaced });
+      out.push({
+        ticker: b.ticker,
+        text: `${name} ${fmtOrderShares(b.shares)} → ${fmtOrderShares(a.shares)}`,
+        placed: wasPlaced,
+      });
   }
   for (const a of after) {
     if (!before.some((b) => b.ticker === a.ticker))

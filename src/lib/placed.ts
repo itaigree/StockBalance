@@ -60,7 +60,11 @@ export function placedPrice(placed: Tick[], ticker: string): number | undefined 
 }
 
 /** The last day something was ticked. */
-export const placedAt = (placed: Tick[]): string | undefined => placed.flatMap((t) => t.at ?? []).sort().at(-1);
+export const placedAt = (placed: Tick[]): string | undefined =>
+  placed
+    .flatMap((t) => t.at ?? [])
+    .sort()
+    .at(-1);
 
 export interface PlacedState {
   /** Shares already placed (0: none). */
@@ -115,10 +119,20 @@ export function boughtByCategory(
     const priceUsd = placedPrice(placed, ticker) ?? prices[ticker];
     if (!(priceUsd > 0)) return [];
     const known = placed.filter((t) => t.ticker === ticker).at(-1)!.split;
-    const weights = known && Object.keys(known).every((id) => categories.some((c) => c.id === id)) ? known : guess(ticker, categories, budgetsIls);
+    const weights =
+      known && Object.keys(known).every((id) => categories.some((c) => c.id === id))
+        ? known
+        : guess(ticker, categories, budgetsIls);
     const total = Object.values(weights).reduce((a, b) => a + b, 0);
     if (!(total > 0)) return [];
-    return [{ ticker, shares, priceUsd, split: Object.fromEntries(Object.entries(weights).map(([id, w]) => [id, (shares * w) / total])) }];
+    return [
+      {
+        ticker,
+        shares,
+        priceUsd,
+        split: Object.fromEntries(Object.entries(weights).map(([id, w]) => [id, (shares * w) / total])),
+      },
+    ];
   });
 }
 
@@ -139,6 +153,8 @@ export function placedBeyond(
   return [...placedShares(placed)].flatMap(([ticker, have]) => {
     const order = orders.find((o) => o.ticker === ticker);
     const shares = order ? placedState(order, placed).extra : have;
-    return shares > SAME ? [{ ticker, shares, costUsd: shares * (placedPrice(placed, ticker) ?? order?.priceUsd ?? prices[ticker] ?? 0) }] : [];
+    return shares > SAME
+      ? [{ ticker, shares, costUsd: shares * (placedPrice(placed, ticker) ?? order?.priceUsd ?? prices[ticker] ?? 0) }]
+      : [];
   });
 }

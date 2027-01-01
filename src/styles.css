@@ -451,7 +451,8 @@ button,
 button:hover:not(:disabled) {
   filter: brightness(1.07);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -493,6 +494,7 @@ button.small {
   .page-actions button,
   .modal-footer button,
   .market-bar button.secondary,
+  button:not([class]),
   .checkbox,
   .tabs a,
   input[type='text'],
@@ -507,8 +509,12 @@ button.small {
     align-items: center;
   }
   .market-bar .failures summary {
-    padding-block: 12px;
-    margin-block: -12px;
+    padding-block: 13px;
+    margin-block: -6px;
+  }
+  .recap-actions a {
+    padding: 14px 10px;
+    margin: -14px -10px;
   }
   .link-button {
     padding: 14px 10px;
@@ -663,6 +669,9 @@ label {
 /* Wide enough for "e.g. 3.70". */
 .rate-form .number-field.narrow input[type='text'] {
   width: 6.8rem;
+}
+.banner .number-field:not(.invalid) {
+  border-color: var(--muted);
 }
 .number-field.invalid,
 input[aria-invalid='true']:not(.number-field input),
@@ -843,6 +852,10 @@ select[aria-invalid='true'] {
   border-radius: var(--radius);
   background: var(--good-soft);
   box-shadow: 0 4px 12px rgba(16, 24, 40, 0.18);
+}
+/* A control reached with Tab stops above it, not behind it. */
+html:has(.notice) {
+  scroll-padding-bottom: 6rem;
 }
 /* The end of the page can be scrolled clear of it. */
 main:has(+ .notice) {
@@ -1237,8 +1250,17 @@ main:has(+ .notice) {
   border-top: 1px dashed var(--border);
   font-weight: 700;
 }
+.paid-total .num {
+  text-align: right;
+}
+/* (under the dollars, so they end where the costs above them do) */
 .paid-total .muted {
+  display: block;
   font-weight: 400;
+}
+.record-table th:nth-last-child(1),
+.record-planned td:last-child {
+  padding-right: 0;
 }
 
 .back-link {
@@ -1306,4 +1328,10 @@ main:has(+ .notice) {
 .choice > span {
   display: flex;
   flex-direction: column;
+}
+/* On a very narrow phone the four tabs fit without scrolling. */
+@media (max-width: 340px) {
+  .tabs a {
+    padding-inline: 0.55rem;
+  }
 }

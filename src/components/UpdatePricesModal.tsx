@@ -20,7 +20,9 @@ export function UpdatePricesModal({
   tickers: string[];
   /** How many of them, from the start, are in the orders; the others only count in the balance. */
   ordered: number;
-  onClose: () => void; onSave: (changed: boolean) => void }) {
+  onClose: () => void;
+  onSave: (changed: boolean) => void;
+}) {
   const { data, actions } = useApp();
   /** Only what was typed: the other fields follow prices that arrive while this is open. */
   const [typed, setTyped] = useState<Record<string, number | null>>({});
@@ -74,29 +76,29 @@ export function UpdatePricesModal({
         <div className="amount-lines">
           {tickers.map((t, i) => (
             <Fragment key={t}>
-            {i === ordered && ordered > 0 && <p className="price-others">Also counted in the balance</p>}
-            <label className="amount-line-row price-row">
-              <span className="amount-line-name">
-                <span className="ticker">{t}</span>
-                {data.prices[t] && (
-                  <span className="muted small-text">
-                    {' '}
-                    {fmtUsd(data.prices[t].priceUsd)}, {fmtAgo(data.prices[t].asOf)}
-                  </span>
-                )}
-              </span>
-              <NumberField
-                className="narrow"
-                prefix="$"
-                decimals={2}
-                value={priceOf(t)}
-                aria-label={`Price of ${t} in USD`}
-                aria-invalid={wrong.includes(t) || undefined}
-                autoFocus={i === 0}
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(v) => setTyped((x) => ({ ...x, [t]: v }))}
-              />
-            </label>
+              {i === ordered && ordered > 0 && <p className="price-others">Also counted in the balance</p>}
+              <label className="amount-line-row price-row">
+                <span className="amount-line-name">
+                  <span className="ticker">{t}</span>
+                  {data.prices[t] && (
+                    <span className="muted small-text">
+                      {' '}
+                      {fmtUsd(data.prices[t].priceUsd)}, {fmtAgo(data.prices[t].asOf)}
+                    </span>
+                  )}
+                </span>
+                <NumberField
+                  className="narrow"
+                  prefix="$"
+                  decimals={2}
+                  value={priceOf(t)}
+                  aria-label={`Price of ${t} in USD`}
+                  aria-invalid={wrong.includes(t) || undefined}
+                  autoFocus={i === 0}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(v) => setTyped((x) => ({ ...x, [t]: v }))}
+                />
+              </label>
             </Fragment>
           ))}
         </div>

@@ -27,7 +27,7 @@ export interface ExtraRow {
 export interface RecordForm {
   mode: 'exact' | 'different';
   /** Shares and prices of the planned orders, by stock. */
-  rows: { ticker: string; shares: number | null; price: number | null }[];
+  rows: { ticker: string; shares: number | null; price: number | null; /** The price was typed here. */ typed?: boolean }[];
   extras: ExtraRow[];
   /** The rate, the fee and the date only when they were changed here: otherwise they follow the plan and the day. */
   rate?: number | null;
@@ -52,7 +52,10 @@ interface Saved {
 function load(plan: PlanResult): Saved | null {
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Saved | null;
-    return saved?.plan === planKey(plan) && Array.isArray(saved.form?.rows) && Array.isArray(saved.form.extras) && Array.isArray(saved.form.placed)
+    return saved?.plan === planKey(plan) &&
+      Array.isArray(saved.form?.rows) &&
+      Array.isArray(saved.form.extras) &&
+      Array.isArray(saved.form.placed)
       ? saved
       : null;
   } catch {

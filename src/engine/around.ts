@@ -6,16 +6,18 @@ const SAME = 1e-9;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 /**
- * The plan, when some shares were already bought this round. As long as the plan buys at least those, it is the
- * plan itself. When it would buy fewer of a stock (the amount, the prices or the choices changed since), the
- * shares that were bought stay as they are, their cost is taken off the money, and only what is left is planned.
+ * The plan, when some shares were already bought this round. As long as the plan buys at least those, at the price
+ * that was paid, it is the plan itself. When it would buy fewer of a stock, or its price changed since, the shares
+ * that were bought stay as they are, what they cost is taken off the money, and only what is left is planned.
  * See docs/CALCULATION.md, "Planning around what was bought".
  */
 export function planAround(input: PlanInput, bought: Bought[]): PlanResult {
   const plain = planPurchase(input);
   if (plain.errors.length > 0) return plain;
-  let fixed: Bought[] = [];
-  let result = plain;
+  /** Bought at another price than today's: what was paid counts. */
+  const otherPrice = (b: Bought) => Math.abs(b.priceUsd / (input.prices[b.ticker] ?? b.priceUsd) - 1) > 1e-6;
+  let fixed = bought.filter(otherPrice);
+  let result = fixed.length > 0 ? planRest(input, plain, fixed) : plain;
   // Each round settles at least one more stock, since settling one can leave too little for another.
   for (;;) {
     const planned = new Map(result.orders.map((o) => [o.ticker, o.shares]));
@@ -65,12 +67,25 @@ function planRest(input: PlanInput, plain: PlanResult, fixed: Bought[]): PlanRes
       const shares = b.split[c.categoryId] ?? 0;
       if (!(shares > 0)) continue;
       const extra = buys.get(b.ticker);
-      buys.set(b.ticker, { ticker: b.ticker, shares: shares + (extra?.shares ?? 0), costUsd: shares * b.priceUsd + (extra?.costUsd ?? 0) });
+      buys.set(b.ticker, {
+        ticker: b.ticker,
+        shares: shares + (extra?.shares ?? 0),
+        costUsd: shares * b.priceUsd + (extra?.costUsd ?? 0),
+      });
     }
     const list = [...buys.values()].sort((a, b) => b.costUsd - a.costUsd || a.ticker.localeCompare(b.ticker));
     const spentUsd = sum(list.map((x) => x.costUsd));
     const { budgetIls, budgetUsd, before } = plain.categories[i];
-    return { ...c, budgetIls, budgetUsd, before, buys: list, spentUsd, spentIls: spentUsd * rate, leftoverIls: budgetIls - spentUsd * rate };
+    return {
+      ...c,
+      budgetIls,
+      budgetUsd,
+      before,
+      buys: list,
+      spentUsd,
+      spentIls: spentUsd * rate,
+      leftoverIls: budgetIls - spentUsd * rate,
+    };
   });
   const spentUsd = sum(categories.map((c) => c.spentUsd));
   const bought = new Set(fixed.flatMap((b) => Object.keys(b.split)));

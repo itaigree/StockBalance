@@ -23,11 +23,25 @@ const input = (budgets: Record<string, number>, options: Partial<PlanInput['opti
 const shares = (r: ReturnType<typeof planAround>) => Object.fromEntries(r.orders.map((o) => [o.ticker, o.shares]));
 
 describe('planning around what was already bought', () => {
-  it('is the plan itself while it buys at least that', () => {
+  it('is the plan itself while it buys at least that, at the price that was paid', () => {
     const plain = planPurchase(input({ p: 400, q: 600 }));
-    const some: Bought[] = plain.orders.map((o) => ({ ticker: o.ticker, shares: Math.ceil(o.shares / 2), priceUsd: 1, split: { p: Math.ceil(o.shares / 2) } }));
+    const some: Bought[] = plain.orders.map((o) => ({
+      ticker: o.ticker,
+      shares: Math.ceil(o.shares / 2),
+      priceUsd: o.priceUsd,
+      split: { p: Math.ceil(o.shares / 2) },
+    }));
     expect(planAround(input({ p: 400, q: 600 }), some)).toEqual(plain);
     expect(planAround(input({ p: 400, q: 600 }), [])).toEqual(plain);
+  });
+
+  it('counts what was paid when the price changed since', () => {
+    // 10 A at 12, while A costs 10 now: 280 of the 400 are left.
+    const r = planAround(input({ p: 400, q: 0 }), [{ ticker: 'A', shares: 10, priceUsd: 12, split: { p: 10 } }]);
+    const a = r.orders.find((o) => o.ticker === 'A')!;
+    expect(a.costUsd).toBe(10 * 12 + (a.shares - 10) * 10);
+    expect(r.totals.spentIls).toBeCloseTo(r.orders.reduce((s, o) => s + o.costUsd, 0), 9);
+    expect(r.totals.leftoverIls).toBeGreaterThanOrEqual(0);
   });
 
   it('keeps those shares and plans only what is left of the money', () => {

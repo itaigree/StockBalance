@@ -781,6 +781,10 @@ describe('a round that is not straightforward', () => {
     expect(screen.getByText(/^The orders changed: /)).toBeInTheDocument();
     await press(user, 'Back to the orders from before');
     expect(orders()).toEqual(before);
+    // Not once one of the new orders is ticked: the ones from before don't know it.
+    await press(user, 'Use the newer prices');
+    await user.click(placed('BND'));
+    expect(screen.queryByRole('button', { name: 'Back to the orders from before' })).not.toBeInTheDocument();
   });
 
   it('leaves placed orders alone when the rate the broker gave is typed, and records with it', async () => {
@@ -805,6 +809,24 @@ describe('a round that is not straightforward', () => {
     await press(user, 'Use these prices');
     const dialog = await record(user);
     expect(within(dialog).getByLabelText('Price paid for BND')).toHaveValue('73.00');
+  });
+
+  it('forgets the price of a tick that was taken back', async () => {
+    const { user } = await start('10000', aged(0, (d) => (d.settings.priceProvider = 'manual')));
+    await user.click(placed('BND'));
+    await press(user, 'Update prices');
+    await retype(user, screen.getByLabelText('Price of BND in USD'), '70');
+    await press(user, 'Use these prices');
+    let dialog = await record(user);
+    expect(within(dialog).getByLabelText('Price paid for BND')).toHaveValue('73.00');
+    await user.type(within(dialog).getByLabelText('Note (optional)'), 'x');
+    await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
+    // One Undo on the page: the purchase's, not the one of the prices typed before.
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+    await press(user, 'Undo');
+    await user.click(screen.queryByRole('button', { name: "I didn't place it: BND" }) ?? placed('BND'));
+    dialog = await record(user);
+    expect(within(dialog).getByLabelText('Price paid for BND')).toHaveValue('70.00');
   });
 
   it('asks about a total, a price or a rate that looks like a slip, and still records it', async () => {

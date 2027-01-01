@@ -2,12 +2,18 @@ import { useState, type Ref } from 'react';
 import { allTickers, missingPrices, useApp } from '../state/AppState';
 import { fmtAgo, fmtRate } from '../lib/format';
 import { useClock } from '../lib/useClock';
+import { focusSoon } from '../lib/focus';
 import { NumberField } from './NumberField';
 import { Chevron } from './PlanResultView';
 import { PriceSetup } from './PriceSetup';
 import { TickerList } from './TickerList';
 
-const FX_SOURCE_LABEL = { yahoo: 'Yahoo', frankfurter: 'Frankfurter (ECB)', 'open-er-api': 'open.er-api', manual: 'entered manually' };
+const FX_SOURCE_LABEL = {
+  yahoo: 'Yahoo',
+  frankfurter: 'Frankfurter (ECB)',
+  'open-er-api': 'open.er-api',
+  manual: 'entered manually',
+};
 
 /** Stocks that failed for the same reason together, so each reason is said once. */
 function byReason(failures: [string, string][]): [string, string[]][] {
@@ -101,6 +107,10 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
   const [editingFx, setEditingFx] = useState(false);
   const shownRate = round?.rate ?? data.fx?.usdIls ?? null;
   const [fxDraft, setFxDraft] = useState<number | null>(shownRate);
+  const doneWithRate = () => {
+    setEditingFx(false);
+    focusSoon('.market-rate .link-button');
+  };
   const editRate = () => {
     setFxDraft(shownRate);
     setEditingFx(true);
@@ -108,7 +118,7 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
 
   return (
     <>
-      <div className="market-item">
+      <div className="market-item market-rate">
         <span className="muted">{folded ? 'USD/ILS rate' : 'USD/ILS'}</span>{' '}
         {editingFx ? (
           <form
@@ -117,13 +127,16 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
               e.preventDefault();
               if (fxDraft !== null && fxDraft > 0 && round) {
                 round.onRate(fxDraft === data.fx?.usdIls ? null : fxDraft);
-                setEditingFx(false);
+                doneWithRate();
               } else if (fxDraft !== null && fxDraft > 0) {
-                actions.change(`The USD/ILS rate is now ${fmtRate(fxDraft)}${data.fx ? ` (it was ${fmtRate(data.fx.usdIls)})` : ''}.`, {
-                  type: 'setFx',
-                  fx: { usdIls: fxDraft, asOf: new Date().toISOString(), source: 'manual' },
-                });
-                setEditingFx(false);
+                actions.change(
+                  `The USD/ILS rate is now ${fmtRate(fxDraft)}${data.fx ? ` (it was ${fmtRate(data.fx.usdIls)})` : ''}.`,
+                  {
+                    type: 'setFx',
+                    fx: { usdIls: fxDraft, asOf: new Date().toISOString(), source: 'manual' },
+                  },
+                );
+                doneWithRate();
               }
             }}
           >
@@ -138,7 +151,7 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
             <button type="submit" className="small" disabled={fxDraft === null || fxDraft <= 0}>
               Save
             </button>
-            <button type="button" className="small secondary" onClick={() => setEditingFx(false)}>
+            <button type="button" className="small secondary" onClick={doneWithRate}>
               Cancel
             </button>
           </form>
@@ -148,7 +161,14 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
             <button type="button" className="link-button" onClick={editRate}>
               Change
             </button>{' '}
-            <button type="button" className="link-button" onClick={() => round.onRate(null)}>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                round.onRate(null);
+                focusSoon('.market-rate .link-button');
+              }}
+            >
               Use the latest rate
             </button>
           </>
@@ -166,11 +186,7 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
             ) : (
               `${data.fx.source === 'manual' ? '' : 'from '}${FX_SOURCE_LABEL[data.fx.source]}, ${fmtAgo(data.fx.asOf)}`
             )}{' '}
-            <button
-              type="button"
-              className="link-button"
-              onClick={editRate}
-            >
+            <button type="button" className="link-button" onClick={editRate}>
               {round ? 'Change' : 'edit'}
             </button>
           </>
@@ -203,7 +219,7 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
             </ul>
           </details>
         )}
-        {market.fxError && !round?.asked && <div className="warn-text small-text">Exchange rate: {market.fxError}</div>}
+        {market.fxError && !round?.asked && <div className="warn-text small-text">The dollar rate couldn't be updated now. You can type the one your broker shows.</div>}
         <PriceSetup when={round ? !round.asked : !folded || missing.length === 0} />
       </div>
       <div className="market-buttons">
@@ -215,9 +231,14 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
         <button
           type="button"
           className="secondary small"
-          onClick={() => void actions.refreshMarket()}
-          disabled={market.loading}
-          title={data.settings.priceProvider === 'manual' ? 'Prices are manual (see Settings); only the exchange rate is fetched' : undefined}
+          // (not disabled while it works: that would throw the keyboard's focus off the page)
+          onClick={() => !market.loading && void actions.refreshMarket()}
+          aria-disabled={market.loading || undefined}
+          title={
+            data.settings.priceProvider === 'manual'
+              ? 'Prices are manual (see Settings); only the exchange rate is fetched'
+              : undefined
+          }
         >
           {market.loading ? 'Refreshing…' : data.settings.priceProvider === 'manual' ? 'Refresh rate' : 'Refresh prices'}
         </button>

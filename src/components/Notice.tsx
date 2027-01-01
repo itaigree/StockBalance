@@ -1,4 +1,5 @@
 import { useApp } from '../state/AppState';
+import { focusPageTitle } from '../lib/focus';
 
 /**
  * What the last change did ("Sale recorded: 5 AAPL…"), with Undo, and Redo after it. It floats at the bottom of the screen, since the
@@ -16,7 +17,15 @@ export function Notice() {
       <button type="button" className="secondary small" onClick={actions.undoChange}>
         {notice.undone ? 'Redo' : 'Undo'}
       </button>
-      <button type="button" className="icon-button" aria-label="Dismiss" onClick={actions.dismissNotice}>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Dismiss"
+        onClick={() => {
+          actions.dismissNotice();
+          focusPageTitle();
+        }}
+      >
         ×
       </button>
     </div>

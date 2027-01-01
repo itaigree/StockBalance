@@ -239,6 +239,9 @@
   html:has(.record-bar) {
     scroll-padding-bottom: 6rem;
   }
+  html:has(.record-bar):has(.notice) {
+    scroll-padding-bottom: 10.5rem;
+  }
   body:has(.record-bar) .notice {
     bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
@@ -358,4 +361,38 @@
 /* The message after an undo says the same as the floating notice, which would cover the orders it is about. */
 body:has(.undo-undo) .notice {
   display: none;
+}
+/* Where a field can't grow with its number (an older browser), it is wide enough for a big one. */
+@supports not (field-sizing: content) {
+  .category-line .number-field input[type='text'] {
+    width: 7.4rem;
+  }
+  .number-field.big input[type='text'] {
+    width: 12rem;
+  }
+}
+@media (pointer: coarse) {
+  /* Their tap areas lie over the plain text around them, not under it. */
+  .checkbox.receipt-check,
+  .head-link,
+  .excluded-row .link-button {
+    position: relative;
+    z-index: 1;
+  }
+  .banner .mismatch-other {
+    margin-top: 1.1rem;
+  }
+  /* Links close to a field or to each other: room for their tap areas. */
+  .head-links {
+    column-gap: 1.75rem;
+  }
+  .receipt-section:first-child {
+    padding-top: 0.4rem;
+  }
+  .receipt-section:first-child .receipt-head-row {
+    margin-bottom: 0.45rem;
+  }
+  .invest-page .market-bar {
+    row-gap: 0.9rem;
+  }
 }

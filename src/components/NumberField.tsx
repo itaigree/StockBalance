@@ -17,6 +17,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
    * away doesn't report anything: the form knows whether its value still counts.
    */
   onValidityChange?: (valid: boolean, text: string) => void;
+  /** An amount of money: whole, or with both decimals ("6,303.50", not "6,303.5"). */
+  money?: boolean;
   /** Text to show at first instead of the value, e.g. unreadable text the form kept while the field was hidden. */
   initialText?: string;
   /** What is in it (or that it is empty) has to be corrected: marked like text that can't be read. */
@@ -41,7 +43,8 @@ export function NumberField({
   onChange,
   prefix,
   suffix,
-  decimals = 0,
+  decimals: always = 0,
+  money = false,
   className,
   onBlur,
   onFocus,
@@ -50,14 +53,15 @@ export function NumberField({
   wrong = false,
   ...rest
 }: Props) {
-  const [text, setText] = useState(() => initialText ?? (value === null ? '' : format(value, decimals)));
+  const show = (n: number) => format(n, money && n % 1 !== 0 ? 2 : always);
+  const [text, setText] = useState(() => initialText ?? (value === null ? '' : show(value)));
   const lastEmitted = useRef<number | null>(value);
   const focused = useRef(false);
 
   useEffect(() => {
     if (value === lastEmitted.current) return;
     if (focused.current && lastEmitted.current === null && value !== null) return;
-    setText(value === null ? '' : format(value, decimals));
+    setText(value === null ? '' : show(value));
     lastEmitted.current = value;
   }, [value]);
 
@@ -96,9 +100,9 @@ export function NumberField({
           const n = parseNumber(text);
           if (value !== lastEmitted.current) {
             // The value changed (or was filled in by the parent) while typing: show it now.
-            setText(value === null ? '' : format(value, decimals));
+            setText(value === null ? '' : show(value));
             lastEmitted.current = value;
-          } else if (n !== null) setText(format(n, decimals));
+          } else if (n !== null) setText(show(n));
           onBlur?.(e);
         }}
       />

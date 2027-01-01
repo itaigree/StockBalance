@@ -62,7 +62,11 @@ export function atRate(saved: SavedPlan, usdIls: number): SavedPlan {
   if (saved.usdIls === usdIls) return saved;
   const times = usdIls / saved.usdIls;
   const { plan } = saved;
-  const categories = plan.categories.map((c) => ({ ...c, spentIls: c.spentIls * times, leftoverIls: c.budgetIls - c.spentIls * times }));
+  const categories = plan.categories.map((c) => ({
+    ...c,
+    spentIls: c.spentIls * times,
+    leftoverIls: c.budgetIls - c.spentIls * times,
+  }));
   const spentIls = plan.totals.spentIls * times;
   return {
     ...saved,
@@ -254,7 +258,9 @@ export function loadDraft(storage: Storage | null = safeStorage()): InvestDraft 
       typeof d.saved.newMoneyIls === 'object' &&
       Array.isArray(p?.orders) &&
       Array.isArray(p?.categories) &&
-      p.categories.every((c) => Array.isArray(c.buys) && Array.isArray(c.before?.positions) && Array.isArray(c.after?.positions)) &&
+      p.categories.every(
+        (c) => Array.isArray(c.buys) && Array.isArray(c.before?.positions) && Array.isArray(c.after?.positions),
+      ) &&
       typeof d.inputs === 'object' &&
       d.inputs !== null;
     return looksValid ? { ...d, placed: readTicks(d.placed) } : null;

@@ -217,10 +217,10 @@ whatever the plan is now. It keeps the price, the day and each category's part o
 first tick on the orders stay as they are, until something is changed. When the plan then buys more of the stock,
 the order says how many more to buy ("You already placed 22. Buy 2 more."). A later tick is for all of the order's shares.
 
-**Planning around what was bought** (`planAround`). When the plan would buy fewer of a stock than was placed, the
-placed shares stay as they are:
-1. The plan is made as if nothing was placed. Every stock of which it buys fewer than was placed is fixed at those
-   shares, at the price they were ticked at.
+**Planning around what was bought** (`planAround`). When the plan would buy fewer of a stock than was placed, or its
+price changed since, the placed shares stay as they are, at what was paid:
+1. The plan is made as if nothing was placed. Every stock of which it buys fewer than was placed, or that was placed at
+   another price than today's, is fixed at those shares and the price they were ticked at.
 2. Their cost (with the fee) is taken off the money of the categories they were for, and the shares are added to what
    those own. When a category spent more than it gets this round, the others keep that much back (in proportion to
    what they have left), so what is still bought never costs more than there is.

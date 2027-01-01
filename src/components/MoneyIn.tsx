@@ -44,10 +44,10 @@ export function CategoryLine({
   const rule = isRest
     ? 'takes whatever the others leave'
     : changed
-    ? `changed from ${fmtIls(usual, usual % 1 === 0)}`
-    : restTaken && category.contribution.kind === 'remainder'
-      ? 'stays as it is this round'
-      : shortRule(category.contribution);
+      ? `changed from ${fmtIls(usual, usual % 1 === 0)}`
+      : restTaken && category.contribution.kind === 'remainder'
+        ? 'stays as it is this round'
+        : shortRule(category.contribution);
   // The amount and the words after it: the amount never breaks across lines, the words may.
   const cashNote: [string, string] | null = isZeroMoney(cash)
     ? null
@@ -101,7 +101,7 @@ export function CategoryLine({
         {isRest ? (
           <span className="rest-amount" role="group" aria-label={`New money for ${category.name}`}>
             <span className="affix">₪</span>
-            {amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+            {amount.toLocaleString('en-US', { minimumFractionDigits: amount % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}
           </span>
         ) : (
           <NumberField
@@ -111,6 +111,7 @@ export function CategoryLine({
             prefix="₪"
             aria-label={`New money for ${category.name}`}
             id={`amount-${category.id}`}
+            money
             wrong={amount < 0}
             aria-describedby={unreadable || amount < 0 ? `amount-error-${category.id}` : undefined}
             onValidityChange={onValidityChange}
@@ -177,7 +178,7 @@ export function Mismatch({
         </div>
       )}
       {sum > 0 && (
-        <div className="row">
+        <div className="row mismatch-other">
           <button type="button" className="link-button" onClick={onChangeTotal}>
             {able.length > 0 ? 'Or change' : 'Change'} the amount to invest to {fmtIls(sum)}
           </button>
@@ -199,7 +200,10 @@ export function MissingNumbers({ rate: noRate, tickers }: { rate: boolean; ticke
   const rateTyped = noRate && rate !== null && rate > 0;
   /** Why they couldn't be fetched, when it is the same for all of them. */
   const reasons = [...new Set(tickers.map((t) => market.priceFailures[t]).filter(Boolean))];
-  const what = [noRate && 'the dollar rate', tickers.length > 0 && (tickers.length === 1 ? 'a price' : `${tickers.length} prices`)].filter((x) => x !== false);
+  const what = [
+    noRate && 'the dollar rate',
+    tickers.length > 0 && (tickers.length === 1 ? 'a price' : `${tickers.length} prices`),
+  ].filter((x) => x !== false);
   const use = () => {
     if (!rateTyped && typed.length === 0) return;
     const said = [
@@ -219,7 +223,9 @@ export function MissingNumbers({ rate: noRate, tickers }: { rate: boolean; ticke
     <section className="banner error receipt-note" role="alert">
       <p>
         <strong>{market.loading ? 'Getting prices…' : `Missing: ${listWords(what)}.`}</strong>{' '}
-        {!market.loading && !market.priceSetup && (reasons.length === 1 ? `They couldn't be fetched: ${reasons[0]} ` : "They couldn't be fetched. ")}
+        {!market.loading &&
+          !market.priceSetup &&
+          (reasons.length === 1 ? `They couldn't be fetched: ${reasons[0]} ` : "They couldn't be fetched. ")}
         Type what your broker shows:
       </p>
       <form

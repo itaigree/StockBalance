@@ -57,6 +57,20 @@ export interface SavedPlan {
   purchasesKey?: string;
 }
 
+/** The same orders at another exchange rate: what they cost in shekels, and what is left then. */
+export function atRate(saved: SavedPlan, usdIls: number): SavedPlan {
+  if (saved.usdIls === usdIls) return saved;
+  const times = usdIls / saved.usdIls;
+  const { plan } = saved;
+  const categories = plan.categories.map((c) => ({ ...c, spentIls: c.spentIls * times, leftoverIls: c.budgetIls - c.spentIls * times }));
+  const spentIls = plan.totals.spentIls * times;
+  return {
+    ...saved,
+    usdIls,
+    plan: { ...plan, categories, totals: { ...plan.totals, spentIls, leftoverIls: plan.totals.budgetIls - spentIls } },
+  };
+}
+
 type Recorded = Pick<Transaction, 'id' | 'kind'>;
 
 /**
@@ -117,7 +131,8 @@ export function startingOptions(draft: Pick<InvestDraft, 'inputs' | 'settings'> 
 }
 
 const OPTIONS = ['wholeShares', 'minOrder', 'maxTickers', 'feePercent', 'strategy'] as const;
-const ENTERED = ['total', 'overrides', 'restId', 'useCash', 'rateOverride', 'excluded', 'chosen', 'buyBack'] as const;
+/** (Not the rate: one typed after orders were ticked leaves them as they are, and the page says it changed.) */
+const ENTERED = ['total', 'overrides', 'restId', 'useCash', 'excluded', 'chosen', 'buyBack'] as const;
 
 /**
  * Whether two saved copies are of the same round: the person entered the same. An option that only follows

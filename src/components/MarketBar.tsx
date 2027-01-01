@@ -206,20 +206,22 @@ function MarketControls({ folded = false, round }: { folded?: boolean; round?: R
         {market.fxError && !round?.asked && <div className="warn-text small-text">Exchange rate: {market.fxError}</div>}
         <PriceSetup when={round ? !round.asked : !folded || missing.length === 0} />
       </div>
-      {round?.onUpdatePrices && !round.asked && (
-        <button type="button" className="secondary small" onClick={round.onUpdatePrices}>
-          {data.settings.priceProvider === 'manual' ? 'Update prices' : 'Type prices'}
+      <div className="market-buttons">
+        {round?.onUpdatePrices && !round.asked && (
+          <button type="button" className="secondary small" onClick={round.onUpdatePrices}>
+            {data.settings.priceProvider === 'manual' ? 'Update prices' : 'Type prices'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() => void actions.refreshMarket()}
+          disabled={market.loading}
+          title={data.settings.priceProvider === 'manual' ? 'Prices are manual (see Settings); only the exchange rate is fetched' : undefined}
+        >
+          {market.loading ? 'Refreshing…' : data.settings.priceProvider === 'manual' ? 'Refresh rate' : 'Refresh prices'}
         </button>
-      )}
-      <button
-        type="button"
-        className="secondary small"
-        onClick={() => void actions.refreshMarket()}
-        disabled={market.loading}
-        title={data.settings.priceProvider === 'manual' ? 'Prices are manual (see Settings); only the exchange rate is fetched' : undefined}
-      >
-        {market.loading ? 'Refreshing…' : data.settings.priceProvider === 'manual' ? 'Refresh rate' : 'Refresh prices'}
-      </button>
+      </div>
     </>
   );
 }

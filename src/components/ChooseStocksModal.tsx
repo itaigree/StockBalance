@@ -1,4 +1,4 @@
-import type { Tick } from '../lib/placed';
+import { placedShares, type Tick } from '../lib/placed';
 import { useState } from 'react';
 import type { Category } from '../types';
 import { mergedTargets, type PlanResult } from '../engine';
@@ -42,12 +42,13 @@ export function ChooseStocksModal({ stocks, categories, current, planFor, wholeS
       return next;
     });
   /** Not every ticked stock gets an order: the button says how many do. */
+  const bought = (plan?.orders ?? []).filter((o) => ticked.has(o.ticker)).length;
   const buyLabel =
-    !plan || plan.orders.length === ticked.size
+    !plan || bought === ticked.size
       ? 'Buy these'
-      : plan.orders.length === 0
+      : bought === 0
         ? 'Use these'
-        : `Buy ${plan.orders.length} of the ${ticked.size} ticked`;
+        : `Buy ${bought} of the ${ticked.size} ticked`;
   const blockedBecause = chosen.length === 0 ? 'Tick at least one stock.' : !plan ? "It can't be worked out now." : null;
 
   return (
@@ -123,12 +124,21 @@ export function ChooseStocksModal({ stocks, categories, current, planFor, wholeS
         </div>
         {without.length > 0 && (
           <p className="muted small-text">
-            {listWords(without)} {without.length === 1 ? 'gets' : 'get'} nothing: the other stocks you ticked are further
-            below their targets{wholeShares ? ", or what's left isn't enough for a share" : ''}.
+            {listWords(without)} {without.length === 1 ? 'gets' : 'get'} nothing
+            {placed.length > 0
+              ? ' with the money that is left'
+              : `: the other stocks you ticked are further below their targets${wholeShares ? ", or what's left isn't enough for a share" : ''}`}
+            .
+          </p>
+        )}
+        {placed.length > 0 && (
+          <p className="muted small-text">
+            You already placed {listWords([...placedShares(placed)].map(([t, n]) => `${fmtOrderShares(n)} ${t}`))}. That stays, ticked here or
+            not: only the money that is left is divided.
           </p>
         )}
         {placedChanges.length > 0 && (
-          <div className="banner warn">You already placed: {placedChanges.map((c) => c.text).join('; ')}.</div>
+          <div className="banner warn">This changes orders you already placed: {placedChanges.map((c) => c.text.replace(' (placed)', '')).join('; ')}.</div>
         )}
         {plan && (
           <div className="banner info" role="status">

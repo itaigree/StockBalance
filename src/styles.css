@@ -746,7 +746,10 @@ select[aria-invalid='true'] {
 .market-bar .market-item:empty {
   display: none;
 }
-.market-bar > button {
+.market-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-left: auto;
 }
 .market-bar .failures summary {
@@ -959,7 +962,7 @@ main:has(+ .notice) {
   td {
     padding: 0.4rem 0.45rem;
   }
-  .market-bar > button {
+  .market-buttons {
     margin-left: 0;
   }
   .page-actions {
@@ -1064,6 +1067,10 @@ main:has(+ .notice) {
   flex-direction: column;
   gap: 0.4rem;
 }
+.record-table .error-text {
+  white-space: normal;
+  text-align: left;
+}
 /* The record dialog's tables, as stacked labelled rows on a phone. */
 @media (max-width: 640px) {
   .record-table thead {
@@ -1111,6 +1118,7 @@ main:has(+ .notice) {
   }
   /* The two fields share the whole line, so a long number of shares fits; what is only read is on one line each. */
   .record-planned tbody tr {
+    align-items: start;
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
       'ticker planned'

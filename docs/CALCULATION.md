@@ -193,11 +193,13 @@ change while there are orders on the page, the orders and the saved plan both st
 user chooses to use the newer ones (the page says whether the prices, the rate or the options differ). Two
 kinds of prices are followed at once: the ones typed on this page (*Update prices*, also when that is undone),
 and, while nothing is ticked as placed, the ones that were still on their way when the amount was typed or
-that were asked for above the orders. Only what that one refresh brings is followed, not a later one. A rate typed on this page is for this purchase only: the orders follow it, and a later
-refresh doesn't replace it. The plan also keeps a fingerprint of all the purchases, so a purchase recorded or undone
+that were asked for above the orders. Only what that one refresh brings is followed, not a later one. A rate typed on this page is for this purchase only, and a later
+refresh doesn't replace it. The orders follow it, unless one is ticked as placed: the broker's rate is often known
+only after placing, so then it is used when recording, and the page offers to work the orders out with it. The plan also keeps a fingerprint of all the purchases, so a purchase recorded or undone
 since (also an older one) means nothing is restored. After a reload — which also refreshes prices — that saved plan is shown and recorded
 as it was, instead of a recalculation with new prices; when it differs from what would be worked out now,
-or is from another day, the page says so. Settings changed meanwhile don't make it another round. If the
+or is from another day, the page says so, and what the newer prices would change, before they are used (and the
+way back after). With every order placed there is nothing to work out again, only to record. Settings changed meanwhile don't make it another round. If the
 categories changed since (edited, deleted, merged, a backup restored…), the saved plan is not used:
 the inputs come back and the plan is made again for the categories as they are. If a purchase was
 recorded or undone since (e.g. in another tab), nothing is restored, and an open Invest page starts
@@ -206,20 +208,34 @@ these fingerprints) are restored when all their categories still exist.
 
 What was typed is also saved by itself, so it is still there after leaving the page while there is no plan
 (a price is missing, the amounts don't add up yet). *Start over* clears it all, and the cash from before
-counts again. So does typing a new amount on a later day than the last change, which is a new round, unless
-orders were ticked as placed.
+counts again. So does typing a new amount on a later day than the last change, which is a new round. Both can be
+undone. When orders were ticked on an earlier day and never recorded, a new amount isn't planned before the person
+says what about those: record them (with their day, shares and prices), they weren't bought, or it is the same round.
 
 **Ticked orders.** A tick says that a number of shares of a stock was placed in the broker ("22 BND"),
-whatever the plan is now. When the plan changes, that order says how many more to buy ("You already placed
-22. Buy 2 more."), or that more was placed than it buys; a stock that isn't in the plan any more is
-listed too, also when the plan buys nothing at all, and can then still be recorded. A later tick is for all of
-the order's shares.
+whatever the plan is now. It keeps the price, the day and each category's part of the shares as they were. From the
+first tick on the orders stay as they are, until something is changed. When the plan then buys more of the stock,
+the order says how many more to buy ("You already placed 22. Buy 2 more."). A later tick is for all of the order's shares.
 
-Shares that were placed beyond what the plan buys now (all of a stock that left it, or the surplus of one it buys
-less of) cost money that the plan doesn't count. Their cost, at today's price with the fee, is taken off what
-stays as cash, and when that isn't enough the page says by how much the orders would cost more than there is.
-The planner itself doesn't buy around them. When recording, ticks say what was bought: an order that isn't ticked starts at 0 shares,
-and a ticked stock that left the plan is filled in as an added one. Without any tick, all the orders are.
+**Planning around what was bought** (`planAround`). When the plan would buy fewer of a stock than was placed, the
+placed shares stay as they are:
+1. The plan is made as if nothing was placed. Every stock of which it buys fewer than was placed is fixed at those
+   shares, at the price they were ticked at.
+2. Their cost (with the fee) is taken off the money of the categories they were for, and the shares are added to what
+   those own. When a category spent more than it gets this round, the others keep that much back (in proportion to
+   what they have left), so what is still bought never costs more than there is.
+3. Only the rest is planned, with the same options; a fixed stock counts as one of the "max different stocks". This is
+   repeated while the new plan buys fewer of another placed stock.
+
+So the orders only cost more than the money when what was placed alone does, and then nothing more is bought. Ticks of
+older versions don't know whose the shares were: they are divided between the categories that want the stock, by money
+and target. A placed stock that no category has isn't planned around; its cost is taken off what stays as cash.
+
+When recording, ticks say what was bought and at what price: an order that isn't ticked starts at 0 shares, and a
+ticked stock that isn't in the plan is filled in as an added one. Without any tick, all the orders are. The day is the
+one of the last tick. The dialog compares the total with the money of the round, and a price or a rate that is far
+from the expected one (20%, 10%) is pointed out; neither stops the recording. An added stock goes to the category that
+has it, when only one does.
 
 **Money that no category gets.** When the categories' amounts don't add up to the amount to invest, typed
 or by their rules, nothing is planned. One press gives the difference to a category, or takes it off one.
@@ -238,7 +254,8 @@ earlier purchases (only an empty amount means "not started"; the page suggests 0
 category has cash left).
 The record dialog records the plan as it was when "I made a purchase" was pressed, even if prices
 or the rate change while it is open; it closes when any purchase is recorded or undone elsewhere,
-and an added stock's price that can't be read isn't replaced by the market price. What is typed in it is
+and an added stock's price that can't be read isn't replaced by the market price, which is filled in when a known
+ticker is typed. What is typed in it is
 kept in the browser with the orders it is for: after a reload the dialog opens again with it, and it is
 forgotten when it is discarded or the orders change. The
 "Purchase recorded" banner's Undo undoes the purchase this page recorded, and goes away once another

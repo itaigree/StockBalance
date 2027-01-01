@@ -7,6 +7,7 @@ import { focusPageTitle, focusSoon } from '../lib/focus';
 import { fmtAgo, fmtDate, fmtDateTime, fmtIls, fmtOrderShares, fmtUsd, isZeroMoney, listWords } from '../lib/format';
 import { newId } from '../lib/ids';
 import {
+  atRate,
   categoriesKey,
   clearDraft,
   clearTyped,
@@ -425,7 +426,7 @@ export function InvestPage() {
   const roundPlan: SavedPlan | null =
     unreadableShown.length > 0 || mismatch
       ? null
-      : (frozen ??
+      : ((frozen && (placed.length > 0 && rateOverride !== null && rateOverride > 0 ? atRate(frozen, rateOverride) : frozen)) ??
         (livePlan && usdIls !== null
           ? { savedAt: '', plan: livePlan, newMoneyIls: newMoney, usdIls, fxFeePercent: feePercent ?? 0, pricesAsOf, pricesKey }
           : null));
@@ -1117,7 +1118,7 @@ export function InvestPage() {
                 : frozenBy === 'prices' && outdated
                   ? `${pricesChanged ? 'Prices' : 'The exchange rate'} changed after these orders were worked out. They stay as they were, so you can keep placing them.`
                   : `These orders are from ${fmtDateTime(frozen.savedAt)}${outdated && fromThen.length > 0 ? `, with the ${listWords(fromThen)} from then` : ''}.`}{' '}
-            {outdated && !allPlaced && (
+            {outdated && !allPlaced && livePlan && (
               <>
                 {newerChanges.length > 0 && (
                   <>

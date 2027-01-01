@@ -90,12 +90,14 @@ describe('choosing what to buy', () => {
     const dialog = screen.getByRole('dialog');
     expect(tick('VOO')).not.toBeChecked();
     await user.click(tick('VOO'));
-    expect(dialog).toHaveTextContent('VOO gets nothing: the other stocks you ticked are further below their targets.');
-    expect(dialog).not.toHaveTextContent('already placed');
+    // BND took all the money, and that is spent: also without its tick nothing is left for VOO.
     await user.click(tick('BND'));
-    expect(dialog).toHaveTextContent('You already placed: BND (placed) drops out.');
-    // Alone, it takes all the money although it is above its target.
-    await user.click(within(dialog).getByRole('button', { name: 'Buy these' }));
+    expect(dialog).toHaveTextContent('VOO gets nothing with the money that is left.');
+    expect(dialog).toHaveTextContent(/You already placed [\d.]+ BND\. That stays, ticked here or not/);
+    await user.click(within(dialog).getByRole('button', { name: 'Use these' }));
+    expect(orders().map((o) => o.split(' ')[0])).toEqual(['BND']);
+    // It wasn't placed after all. Alone, VOO takes all the money although it is above its target.
+    await user.click(screen.getByRole('button', { name: 'Placed BND' }));
     expect(orders().map((o) => o.split(' ')[0])).toEqual(['VOO']);
   });
 

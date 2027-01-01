@@ -133,7 +133,9 @@ describe('InvestPage', () => {
 
     // The phone closed the app, or another page was opened, while the orders were being placed.
     const { user } = renderApp('invest', savedData());
-    expect(screen.getByText(/These orders are from/)).toBeInTheDocument();
+    // All of them are placed: there is nothing to work out again, only to record.
+    expect(screen.queryByText(/These orders are from/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Use / })).not.toBeInTheDocument();
     expect(orderRows()).toEqual(before);
     for (const t of tickers) expect(screen.getByRole('button', { name: `Placed ${t}` })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
@@ -276,11 +278,23 @@ describe('InvestPage', () => {
   });
 
   it('says in the record dialog when a ticked order is no longer in the plan', async () => {
-    const { user } = renderApp('invest', sample());
+    const { user, unmount } = renderApp('invest', sample());
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
     await user.click(screen.getByRole('button', { name: 'Placed VOO' }));
-    await user.click(screen.getByRole('button', { name: 'Skip VOO…' }));
-    await user.click(screen.getByRole('button', { name: 'Skip VOO anyway' }));
+    // (what is bought can't be skipped; here no category has the stock any more)
+    expect(screen.queryByRole('button', { name: 'Skip VOO…' })).not.toBeInTheDocument();
+    const changed = savedData();
+    for (const c of changed.categories) {
+      c.targets = [{ ticker: 'BND', percent: 100 }];
+      c.holdings = {};
+    }
+    act(() => {
+      const typed = JSON.parse(window.localStorage.getItem('stockbalance:invest-typed')!);
+      for (const t of typed.placed) delete t.split;
+      window.localStorage.setItem('stockbalance:invest-typed', JSON.stringify(typed));
+    });
+    unmount();
+    renderApp('invest', changed);
     await user.click(screen.getByRole('button', { name: 'I made a purchase' }));
     const dialog = screen.getByRole('dialog', { name: 'Record the purchase' });
     expect(within(dialog).getByText(/You ticked 2 VOO as placed, but it isn't in the plan any more/)).toBeInTheDocument();
@@ -421,11 +435,14 @@ describe('InvestPage', () => {
     delete data.prices.GLD;
     const { user } = renderApp('invest', data);
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '10000');
-    expect(screen.getByText('Some prices are missing.')).toBeInTheDocument();
+    expect(screen.getByText('Missing: a price.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Orders to place' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Price of GLD in USD'), '300');
     await user.click(screen.getByRole('button', { name: 'Use this price' }));
-    expect(screen.queryByText('Some prices are missing.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Missing:/)).not.toBeInTheDocument();
+    // A slip can be taken back, and corrected.
+    expect(screen.getByText('GLD is $300.00 now.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^(Type|Update) prices$/ })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Orders to place' })).toBeInTheDocument();
   });
 
@@ -433,7 +450,7 @@ describe('InvestPage', () => {
     const data = { ...sample(), fx: null };
     const { user } = renderApp('invest', data);
     await user.type(screen.getByLabelText('Amount to invest in ILS'), '5000');
-    expect(screen.getByText('The USD/ILS exchange rate is missing.')).toBeInTheDocument();
+    expect(screen.getByText('Missing: the dollar rate.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('USD/ILS rate'), '3.6');
     await user.click(screen.getByRole('button', { name: 'Use this rate' }));
     expect(screen.getByRole('region', { name: 'Orders to place' })).toBeInTheDocument();
@@ -886,8 +903,13 @@ describe('InvestPage', () => {
       await user.click(within(dialog).getByRole('button', { name: '+ Add a stock I bought instead' }));
       await user.type(within(dialog).getByLabelText('Added stock 1'), 'voo');
       await user.type(within(dialog).getByLabelText('Shares of added stock 1'), '1');
+      await user.selectOptions(within(dialog).getByLabelText('Category for added stock 1'), 'Kids');
+      // The price known is filled in, to be corrected.
+      expect(within(dialog).getByLabelText('Price of added stock 1')).not.toHaveValue('');
+      await user.clear(within(dialog).getByLabelText('Price of added stock 1'));
       await user.type(within(dialog).getByLabelText('Price of added stock 1'), '500,5');
-      expect(within(dialog).getByText('Enter the price in numbers only (e.g. 27.50).')).toBeInTheDocument();
+      expect(within(dialog).getByText(/^Not a number/)).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Price of added stock 1')).toHaveAttribute('aria-invalid', 'true');
       await user.click(within(dialog).getByRole('button', { name: 'Record purchase' }));
       expect(savedData().transactions).toHaveLength(0);
     });

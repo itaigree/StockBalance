@@ -540,7 +540,7 @@ async function setUpGroups(page: Page) {
 
 /** Types AMZN's price on the Invest page, as the market has none. */
 async function typeMissingAmznPrice(page: Page) {
-  const banner = page.getByRole('alert').filter({ hasText: 'Some prices are missing.' });
+  const banner = page.getByRole('alert').filter({ hasText: 'Missing: a price.' });
   await expect(banner).toBeVisible();
   await banner.getByLabel('Price of AMZN in USD').fill(String(AMZN_PRICE));
   await banner.getByRole('button', { name: 'Use this price' }).click();

@@ -298,7 +298,9 @@ export function ReceiptOrders({
       )}
       {beyond.orders.length === 0 && staysIls < 0 && !isZeroMoney(staysIls) && (
         <div className="banner warn receipt-note" role="status">
-          What you already placed costs {fmtIls(-staysIls)} more than the money of this round, so nothing more is bought.
+          {moreToBuy
+            ? `At this exchange rate, all of these cost ${fmtIls(-staysIls)} more than you have.`
+            : `What you already placed costs ${fmtIls(-staysIls)} more than the money of this round${plan.around ? ', so nothing more is bought' : ''}.`}
         </div>
       )}
 
